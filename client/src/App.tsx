@@ -8,6 +8,7 @@ import GameUI from "./components/GameUI";
 import SoundManager from "./components/SoundManager";
 import Lobby from "./components/Lobby";
 import SlotGame2D from "./components/SlotGame2D";
+import JackpotBar from "./components/JackpotBar";
 
 type Screen = "lobby" | "game3d" | "game2d";
 
@@ -28,8 +29,8 @@ function PostEffects() {
 function SlotGame3D({ onBack }: { onBack: () => void }) {
   return (
     <div style={{
-      width: "100vw",
-      height: "100vh",
+      width: "100%",
+      height: "100%",
       position: "relative",
       overflow: "hidden",
       background: "linear-gradient(135deg, #0a0a1a, #16213e, #0a0a1a)",
@@ -121,8 +122,23 @@ function App() {
       height: "100vh",
       position: "relative",
       overflow: "hidden",
+      display: "flex",
+      flexDirection: "column",
     }}>
       <SoundManager />
+
+      <div style={{
+        position: "relative",
+        zIndex: 100,
+        background: "linear-gradient(180deg, #0a0520 0%, #110830 100%)",
+        borderBottom: "1px solid rgba(138,43,226,0.3)",
+        boxShadow: "0 4px 20px rgba(0,0,0,0.5), 0 0 30px rgba(138,43,226,0.15)",
+        flexShrink: 0,
+      }}>
+        <JackpotBar />
+      </div>
+
+      <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
 
       {screen === "lobby" && (
         <Lobby
@@ -143,6 +159,8 @@ function App() {
       {screen === "game2d" && (
         <SlotGame2D onBack={() => handleNavigate("lobby")} />
       )}
+
+      </div>
 
       {(fadeOut || fadeIn) && (
         <div style={{

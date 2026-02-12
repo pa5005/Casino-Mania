@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
-import JackpotBar from "./JackpotBar";
+
 
 const SYMBOL_IMAGES = [
   { id: "10", src: "/images/slots/sym_10.png", name: "10", pay3: 5, pay4: 15, pay5: 50, weight: 28 },
@@ -654,8 +654,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
   return (
     <div style={{
-      width: "100vw",
-      height: "100vh",
+      width: "100%",
+      height: "100%",
       position: "relative",
       overflow: "hidden",
       background: "#050510",
