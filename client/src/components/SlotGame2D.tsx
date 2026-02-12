@@ -16,9 +16,11 @@ const SYMBOL_IMAGES = [
 
 const REEL_COUNT = 5;
 const ROW_COUNT = 3;
-const SYMBOL_HEIGHT = 100;
-const SYMBOL_WIDTH = 100;
-const REEL_GAP = 4;
+const GRID_WIDTH = 900;
+const GRID_HEIGHT = 900;
+const SYMBOL_WIDTH = Math.floor((GRID_WIDTH - (REEL_COUNT - 1) * 5) / REEL_COUNT);
+const SYMBOL_HEIGHT = GRID_HEIGHT / ROW_COUNT;
+const REEL_GAP = 5;
 const VISIBLE_BUFFER = 2;
 const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
 
@@ -291,8 +293,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     };
   }, []);
 
-  const gridWidth = REEL_COUNT * SYMBOL_WIDTH + (REEL_COUNT - 1) * REEL_GAP;
-  const gridHeight = ROW_COUNT * SYMBOL_HEIGHT;
+  const gridWidth = GRID_WIDTH;
+  const gridHeight = GRID_HEIGHT;
 
   return (
     <div style={{
@@ -372,7 +374,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          width: `${gridWidth + 200}px`,
+          width: `1100px`,
           maxWidth: "95vw",
           padding: "6px 0 8px",
         }}>
@@ -437,8 +439,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                 top: "50%",
                 left: "50%",
                 transform: "translate(-50%, -50%)",
-                width: `${gridWidth + 260}px`,
-                height: `${gridHeight + 220}px`,
+                width: `1100px`,
+                height: `1100px`,
                 objectFit: "fill",
                 zIndex: 20,
                 pointerEvents: "none",
