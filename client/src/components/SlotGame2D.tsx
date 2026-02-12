@@ -433,10 +433,11 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             alt=""
             style={{
               position: "absolute",
-              top: `${-gridHeight * 0.28}px`,
-              left: `${-gridWidth * 0.18}px`,
-              width: `${gridWidth * 1.36}px`,
-              height: `${gridHeight * 1.56}px`,
+              top: "50%",
+              left: "50%",
+              transform: "translate(-50%, -50%)",
+              width: `${gridWidth + 240}px`,
+              height: `${gridHeight + 200}px`,
               objectFit: "fill",
               zIndex: 20,
               pointerEvents: "none",
