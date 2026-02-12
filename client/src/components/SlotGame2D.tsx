@@ -432,7 +432,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          padding: `${gridHeight * 0.28}px ${gridWidth * 0.18}px ${gridHeight * 0.15}px`,
+          padding: `${gridHeight * 0.38}px ${gridWidth * 0.20}px ${gridHeight * 0.22}px`,
         }}>
           <img
             src="/images/slots/frame.png"
