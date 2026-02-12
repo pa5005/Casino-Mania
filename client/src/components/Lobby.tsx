@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 
 interface GameCard {
@@ -57,8 +57,120 @@ const GAMES: GameCard[] = [
 
 type TabType = "all" | "new" | "hot" | "lucky" | "lastPlayed";
 
-function GameCardItem({ game, onPlay }: { game: GameCard; onPlay: () => void }) {
+interface Particle {
+  id: number;
+  x: number;
+  y: number;
+  size: number;
+  duration: number;
+  delay: number;
+  color: string;
+  drift: number;
+}
+
+function FloatingParticles() {
+  const particles = useMemo<Particle[]>(() => {
+    const colors = ["#ffd700", "#ff8c00", "#8a2be2", "#4a9eff", "#e74c3c", "#ffd700"];
+    return Array.from({ length: 35 }, (_, i) => ({
+      id: i,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      size: 2 + Math.random() * 4,
+      duration: 8 + Math.random() * 12,
+      delay: Math.random() * -20,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      drift: (Math.random() - 0.5) * 60,
+    }));
+  }, []);
+
+  return (
+    <div style={{
+      position: "absolute",
+      top: 0, left: 0, right: 0, bottom: 0,
+      overflow: "hidden",
+      pointerEvents: "none",
+      zIndex: 5,
+    }}>
+      {particles.map(p => (
+        <div
+          key={p.id}
+          className="lobby-particle"
+          style={{
+            position: "absolute",
+            left: `${p.x}%`,
+            bottom: `-5%`,
+            width: `${p.size}px`,
+            height: `${p.size}px`,
+            borderRadius: "50%",
+            background: p.color,
+            boxShadow: `0 0 ${p.size * 2}px ${p.color}, 0 0 ${p.size * 4}px ${p.color}40`,
+            animation: `particleFloat ${p.duration}s ${p.delay}s linear infinite`,
+            opacity: 0,
+            ["--drift" as any]: `${p.drift}px`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface LightRay {
+  id: number;
+  x: number;
+  width: number;
+  delay: number;
+  duration: number;
+  color: string;
+}
+
+function NeonRays() {
+  const rays = useMemo<LightRay[]>(() => {
+    const colors = ["rgba(138,43,226,0.08)", "rgba(255,215,0,0.06)", "rgba(74,158,255,0.06)", "rgba(231,76,60,0.05)"];
+    return Array.from({ length: 6 }, (_, i) => ({
+      id: i,
+      x: 10 + i * 16,
+      width: 2 + Math.random() * 3,
+      delay: i * 1.2,
+      duration: 4 + Math.random() * 3,
+      color: colors[i % colors.length],
+    }));
+  }, []);
+
+  return (
+    <div style={{
+      position: "absolute",
+      top: 0, left: 0, right: 0, bottom: 0,
+      overflow: "hidden",
+      pointerEvents: "none",
+      zIndex: 3,
+    }}>
+      {rays.map(r => (
+        <div
+          key={r.id}
+          style={{
+            position: "absolute",
+            left: `${r.x}%`,
+            top: 0,
+            width: `${r.width}%`,
+            height: "100%",
+            background: `linear-gradient(to bottom, transparent, ${r.color}, transparent)`,
+            animation: `rayPulse ${r.duration}s ${r.delay}s ease-in-out infinite`,
+            transform: "skewX(-5deg)",
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => void; index: number }) {
   const [hover, setHover] = useState(false);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 150 + index * 120);
+    return () => clearTimeout(timer);
+  }, [index]);
 
   return (
     <div
@@ -67,101 +179,134 @@ function GameCardItem({ game, onPlay }: { game: GameCard; onPlay: () => void }) 
         width: "180px",
         minWidth: "180px",
         borderRadius: "16px",
-        overflow: "hidden",
+        overflow: "visible",
         cursor: "pointer",
-        transition: "all 0.3s ease",
-        transform: hover ? "translateY(-8px) scale(1.03)" : "translateY(0) scale(1)",
-        boxShadow: hover
-          ? "0 12px 40px rgba(138, 43, 226, 0.5), 0 0 20px rgba(255, 215, 0, 0.3)"
-          : "0 4px 20px rgba(0, 0, 0, 0.4)",
-        border: "2px solid",
-        borderColor: hover ? "rgba(255, 215, 0, 0.6)" : "rgba(138, 43, 226, 0.4)",
+        transition: "all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)",
+        transform: visible
+          ? hover ? "translateY(-12px) scale(1.05)" : "translateY(0) scale(1)"
+          : "translateY(40px) scale(0.9)",
+        opacity: visible ? 1 : 0,
       }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onClick={onPlay}
     >
+      <div className={hover ? "card-glow-active" : "card-glow-idle"} style={{
+        position: "absolute",
+        top: -2, left: -2, right: -2, bottom: -2,
+        borderRadius: "18px",
+        zIndex: -1,
+        transition: "all 0.4s ease",
+      }} />
+
       <div style={{
-        width: "100%",
-        height: "220px",
-        backgroundImage: `url(${game.image})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        position: "relative",
+        borderRadius: "16px",
+        overflow: "hidden",
+        border: "2px solid transparent",
+        borderImage: hover
+          ? "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700, #ff8c00) 1"
+          : undefined,
+        borderColor: hover ? undefined : "rgba(138, 43, 226, 0.4)",
+        boxShadow: hover
+          ? "0 15px 50px rgba(138, 43, 226, 0.5), 0 0 30px rgba(255, 215, 0, 0.25), inset 0 0 30px rgba(255,215,0,0.05)"
+          : "0 5px 25px rgba(0, 0, 0, 0.5), 0 0 15px rgba(138,43,226,0.15)",
+        transition: "all 0.4s ease",
       }}>
-        {game.tag && (
+        <div style={{
+          width: "100%",
+          height: "220px",
+          backgroundImage: `url(${game.image})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          position: "relative",
+        }}>
+          {hover && (
+            <div style={{
+              position: "absolute",
+              top: 0, left: 0, right: 0, bottom: 0,
+              background: "linear-gradient(135deg, rgba(255,215,0,0.1), transparent, rgba(138,43,226,0.1))",
+              animation: "shimmerOverlay 2s linear infinite",
+              backgroundSize: "200% 200%",
+            }} />
+          )}
+
+          {game.tag && (
+            <div style={{
+              position: "absolute",
+              top: "8px",
+              right: "8px",
+              background: `linear-gradient(135deg, ${game.tagColor || "#e74c3c"}, ${game.tagColor || "#e74c3c"}dd)`,
+              color: "#fff",
+              fontSize: "10px",
+              fontWeight: "bold",
+              padding: "4px 10px",
+              borderRadius: "12px",
+              letterSpacing: "1px",
+              boxShadow: `0 2px 12px ${game.tagColor || "#e74c3c"}80`,
+              animation: "tagPulse 2s ease-in-out infinite",
+            }}>
+              {game.tag}
+            </div>
+          )}
+
           <div style={{
             position: "absolute",
-            top: "8px",
-            right: "8px",
-            background: game.tagColor || "#e74c3c",
-            color: "#fff",
-            fontSize: "10px",
-            fontWeight: "bold",
-            padding: "3px 8px",
-            borderRadius: "10px",
-            letterSpacing: "1px",
-            boxShadow: `0 2px 8px ${game.tagColor || "#e74c3c"}80`,
+            bottom: 0, left: 0, right: 0,
+            background: "linear-gradient(to top, rgba(10,5,30,0.98) 0%, rgba(10,5,30,0.7) 50%, transparent 100%)",
+            padding: "35px 12px 10px",
+            textAlign: "center",
           }}>
-            {game.tag}
-          </div>
-        )}
-
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          background: "linear-gradient(to top, rgba(10,5,30,0.95) 0%, rgba(10,5,30,0.7) 50%, transparent 100%)",
-          padding: "30px 12px 10px",
-          textAlign: "center",
-        }}>
-          <div style={{
-            color: "#ffd700",
-            fontSize: "16px",
-            fontWeight: "bold",
-            textShadow: "0 2px 8px rgba(0,0,0,0.8)",
-            lineHeight: "1.1",
-          }}>
-            {game.title}
-          </div>
-          <div style={{
-            color: "#fff",
-            fontSize: "14px",
-            fontWeight: "bold",
-            textShadow: "0 2px 8px rgba(0,0,0,0.8)",
-          }}>
-            {game.subtitle}
+            <div style={{
+              color: "#ffd700",
+              fontSize: "17px",
+              fontWeight: "bold",
+              textShadow: "0 0 15px rgba(255,215,0,0.5), 0 2px 8px rgba(0,0,0,0.8)",
+              lineHeight: "1.1",
+            }}>
+              {game.title}
+            </div>
+            <div style={{
+              color: "#fff",
+              fontSize: "15px",
+              fontWeight: "bold",
+              textShadow: "0 2px 8px rgba(0,0,0,0.8)",
+            }}>
+              {game.subtitle}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div style={{
-        background: "linear-gradient(135deg, rgba(20,10,50,0.95), rgba(30,15,60,0.95))",
-        padding: "8px",
-        textAlign: "center",
-      }}>
-        <button
-          style={{
-            width: "100%",
-            padding: "8px 16px",
-            background: hover
-              ? "linear-gradient(135deg, #ffd700, #ff8c00)"
-              : "linear-gradient(135deg, rgba(138,43,226,0.4), rgba(100,30,180,0.4))",
-            border: "1px solid",
-            borderColor: hover ? "rgba(255,215,0,0.8)" : "rgba(138,43,226,0.5)",
-            borderRadius: "20px",
-            color: hover ? "#000" : "#fff",
-            fontSize: "13px",
-            fontWeight: "bold",
-            letterSpacing: "2px",
-            cursor: "pointer",
-            transition: "all 0.3s ease",
-            textTransform: "uppercase",
-          }}
-        >
-          PLAY
-        </button>
+        <div style={{
+          background: "linear-gradient(135deg, rgba(15,8,40,0.98), rgba(25,12,55,0.98))",
+          padding: "8px",
+          textAlign: "center",
+        }}>
+          <button
+            className={hover ? "play-btn-hover" : "play-btn-idle"}
+            style={{
+              width: "100%",
+              padding: "9px 16px",
+              background: hover
+                ? "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)"
+                : "linear-gradient(135deg, rgba(138,43,226,0.5), rgba(100,30,180,0.5))",
+              backgroundSize: hover ? "200% 100%" : "100% 100%",
+              border: "1px solid",
+              borderColor: hover ? "rgba(255,215,0,0.9)" : "rgba(138,43,226,0.5)",
+              borderRadius: "20px",
+              color: hover ? "#000" : "#fff",
+              fontSize: "13px",
+              fontWeight: "bold",
+              letterSpacing: "3px",
+              cursor: "pointer",
+              transition: "all 0.3s ease",
+              textTransform: "uppercase",
+              boxShadow: hover ? "0 0 20px rgba(255,215,0,0.4)" : "none",
+              animation: hover ? "btnShimmer 1.5s linear infinite" : "none",
+            }}
+          >
+            PLAY
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -171,7 +316,22 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
   const balance = useSlots(state => state.balance);
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [scrollPos, setScrollPos] = useState(0);
+  const [balanceAnim, setBalanceAnim] = useState(false);
+  const [titleReady, setTitleReady] = useState(false);
+  const [topBarReady, setTopBarReady] = useState(false);
+  const [tabsReady, setTabsReady] = useState(false);
+
+  useEffect(() => {
+    setTimeout(() => setTopBarReady(true), 200);
+    setTimeout(() => setTitleReady(true), 500);
+    setTimeout(() => setTabsReady(true), 900);
+  }, []);
+
+  useEffect(() => {
+    setBalanceAnim(true);
+    const timer = setTimeout(() => setBalanceAnim(false), 600);
+    return () => clearTimeout(timer);
+  }, [balance]);
 
   const tabs: { id: TabType; label: string; icon: string }[] = [
     { id: "all", label: "ALL", icon: "🎮" },
@@ -187,43 +347,33 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
     activeTab === "lucky" ? GAMES.slice(2, 5) :
     GAMES.slice(0, 3);
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const handleScroll = () => setScrollPos(el.scrollLeft);
-    el.addEventListener("scroll", handleScroll);
-    return () => el.removeEventListener("scroll", handleScroll);
-  }, []);
-
   return (
     <div style={{
       width: "100vw",
       height: "100vh",
       position: "relative",
       overflow: "hidden",
-      background: "#050510",
+      background: "#030308",
       fontFamily: "'Inter', sans-serif",
     }}>
       <div style={{
         position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
+        top: 0, left: 0, right: 0, bottom: 0,
         backgroundImage: "url(/images/lobby-bg.png)",
         backgroundSize: "cover",
         backgroundPosition: "center",
-        opacity: 0.5,
+        opacity: 0.45,
+        animation: "bgZoom 30s ease-in-out infinite alternate",
       }} />
 
       <div style={{
         position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: "linear-gradient(to bottom, rgba(5,5,16,0.3) 0%, rgba(5,5,16,0.5) 40%, rgba(5,5,16,0.85) 70%, rgba(5,5,16,0.98) 100%)",
+        top: 0, left: 0, right: 0, bottom: 0,
+        background: "linear-gradient(to bottom, rgba(3,3,8,0.2) 0%, rgba(3,3,8,0.45) 35%, rgba(3,3,8,0.82) 65%, rgba(3,3,8,0.97) 100%)",
       }} />
+
+      <NeonRays />
+      <FloatingParticles />
 
       <div style={{
         position: "relative",
@@ -237,27 +387,33 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
           justifyContent: "space-between",
           alignItems: "center",
           padding: "16px 20px",
+          transform: topBarReady ? "translateY(0)" : "translateY(-30px)",
+          opacity: topBarReady ? 1 : 0,
+          transition: "all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)",
         }}>
           <div style={{
             display: "flex",
             alignItems: "center",
             gap: "12px",
           }}>
-            <div style={{
-              background: "linear-gradient(135deg, rgba(20,10,50,0.9), rgba(30,15,60,0.9))",
+            <div className="balance-container" style={{
+              background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
               border: "1px solid rgba(255,215,0,0.4)",
               borderRadius: "25px",
-              padding: "8px 18px",
+              padding: "8px 20px",
               display: "flex",
               alignItems: "center",
               gap: "8px",
-              backdropFilter: "blur(10px)",
+              backdropFilter: "blur(15px)",
+              boxShadow: "0 4px 20px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)",
+              animation: balanceAnim ? "balancePop 0.5s ease" : "none",
             }}>
-              <span style={{ fontSize: "16px" }}>💰</span>
+              <span style={{ fontSize: "18px", animation: "coinSpin 3s linear infinite" }}>💰</span>
               <span style={{
                 color: "#ffd700",
-                fontSize: "16px",
+                fontSize: "17px",
                 fontWeight: "bold",
+                textShadow: "0 0 10px rgba(255,215,0,0.4)",
               }}>
                 ${balance.toFixed(2)}
               </span>
@@ -269,12 +425,12 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
             alignItems: "center",
             gap: "10px",
           }}>
-            <button style={{
-              background: "rgba(255,255,255,0.1)",
-              border: "1px solid rgba(255,255,255,0.2)",
+            <button className="icon-btn" style={{
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.15)",
               borderRadius: "50%",
-              width: "38px",
-              height: "38px",
+              width: "40px",
+              height: "40px",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -282,15 +438,16 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
               color: "#fff",
               fontSize: "16px",
               backdropFilter: "blur(10px)",
+              transition: "all 0.3s ease",
             }}>
               🔍
             </button>
-            <button style={{
-              background: "rgba(255,255,255,0.1)",
-              border: "1px solid rgba(255,255,255,0.2)",
+            <button className="icon-btn" style={{
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.15)",
               borderRadius: "50%",
-              width: "38px",
-              height: "38px",
+              width: "40px",
+              height: "40px",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -298,6 +455,7 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
               color: "#fff",
               fontSize: "16px",
               backdropFilter: "blur(10px)",
+              transition: "all 0.3s ease",
             }}>
               ⚙️
             </button>
@@ -306,30 +464,42 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
 
         <div style={{
           textAlign: "center",
-          padding: "10px 20px 20px",
+          padding: "5px 20px 15px",
+          transform: titleReady ? "translateY(0) scale(1)" : "translateY(20px) scale(0.9)",
+          opacity: titleReady ? 1 : 0,
+          transition: "all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)",
         }}>
-          <h1 style={{
-            color: "#ffd700",
-            fontSize: "clamp(28px, 5vw, 42px)",
+          <h1 className="lobby-title" style={{
+            fontSize: "clamp(30px, 6vw, 48px)",
             fontWeight: "900",
             margin: 0,
-            textShadow: "0 0 20px rgba(255,215,0,0.5), 0 4px 12px rgba(0,0,0,0.8)",
-            letterSpacing: "3px",
-            background: "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)",
+            letterSpacing: "4px",
+            background: "linear-gradient(135deg, #ffd700 0%, #ff8c00 25%, #ffd700 50%, #fff 60%, #ffd700 75%, #ff8c00 100%)",
+            backgroundSize: "300% 100%",
             WebkitBackgroundClip: "text",
             WebkitTextFillColor: "transparent",
+            animation: "titleShimmer 4s linear infinite",
+            filter: "drop-shadow(0 0 20px rgba(255,215,0,0.4))",
           }}>
             MEGA SLOTS
           </h1>
           <p style={{
-            color: "rgba(255,255,255,0.6)",
-            fontSize: "13px",
-            margin: "4px 0 0",
-            letterSpacing: "4px",
+            color: "rgba(255,255,255,0.5)",
+            fontSize: "12px",
+            margin: "6px 0 0",
+            letterSpacing: "6px",
             textTransform: "uppercase",
+            animation: "subtitleGlow 3s ease-in-out infinite",
           }}>
             Choose Your Fortune
           </p>
+          <div style={{
+            width: "120px",
+            height: "2px",
+            background: "linear-gradient(90deg, transparent, #ffd700, transparent)",
+            margin: "10px auto 0",
+            animation: "lineExpand 2s ease-in-out infinite",
+          }} />
         </div>
 
         <div style={{
@@ -338,43 +508,62 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
           flexDirection: "column",
           justifyContent: "center",
           overflow: "hidden",
+          position: "relative",
         }}>
+          <div style={{
+            position: "absolute",
+            left: 0, top: 0, bottom: 0,
+            width: "40px",
+            background: "linear-gradient(to right, rgba(3,3,8,0.9), transparent)",
+            zIndex: 20,
+            pointerEvents: "none",
+          }} />
+          <div style={{
+            position: "absolute",
+            right: 0, top: 0, bottom: 0,
+            width: "40px",
+            background: "linear-gradient(to left, rgba(3,3,8,0.9), transparent)",
+            zIndex: 20,
+            pointerEvents: "none",
+          }} />
+
           <div
             ref={scrollRef}
             style={{
               display: "flex",
-              gap: "16px",
-              padding: "20px 24px",
+              gap: "18px",
+              padding: "25px 30px",
               overflowX: "auto",
               scrollSnapType: "x mandatory",
               scrollbarWidth: "none",
               msOverflowStyle: "none",
             }}
           >
-            <style>{`
-              div::-webkit-scrollbar { display: none; }
-            `}</style>
-            {filteredGames.map((game) => (
+            {filteredGames.map((game, i) => (
               <div key={game.id} style={{ scrollSnapAlign: "center" }}>
-                <GameCardItem game={game} onPlay={onStartGame} />
+                <GameCardItem game={game} onPlay={onStartGame} index={i} />
               </div>
             ))}
           </div>
         </div>
 
         <div style={{
-          padding: "16px 20px 24px",
+          padding: "12px 20px 22px",
           display: "flex",
           justifyContent: "center",
+          transform: tabsReady ? "translateY(0)" : "translateY(30px)",
+          opacity: tabsReady ? 1 : 0,
+          transition: "all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)",
         }}>
           <div style={{
             display: "flex",
-            gap: "8px",
-            background: "rgba(10,5,30,0.8)",
+            gap: "6px",
+            background: "rgba(8,4,25,0.85)",
             borderRadius: "30px",
-            padding: "6px",
-            border: "1px solid rgba(138,43,226,0.3)",
-            backdropFilter: "blur(15px)",
+            padding: "5px",
+            border: "1px solid rgba(138,43,226,0.25)",
+            backdropFilter: "blur(20px)",
+            boxShadow: "0 8px 30px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.03)",
           }}>
             {tabs.map((tab) => (
               <button
@@ -383,22 +572,25 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "6px",
+                  gap: "5px",
                   padding: "10px 16px",
                   borderRadius: "24px",
                   border: "none",
                   cursor: "pointer",
-                  fontSize: "12px",
+                  fontSize: "11px",
                   fontWeight: "bold",
                   letterSpacing: "1px",
-                  transition: "all 0.3s ease",
+                  transition: "all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)",
                   background: activeTab === tab.id
-                    ? "linear-gradient(135deg, #8a2be2, #6a1b9a)"
+                    ? "linear-gradient(135deg, #8a2be2, #6a1b9a, #8a2be2)"
                     : "transparent",
-                  color: activeTab === tab.id ? "#fff" : "rgba(255,255,255,0.5)",
+                  backgroundSize: activeTab === tab.id ? "200% 100%" : "100%",
+                  animation: activeTab === tab.id ? "tabActive 3s linear infinite" : "none",
+                  color: activeTab === tab.id ? "#fff" : "rgba(255,255,255,0.4)",
                   boxShadow: activeTab === tab.id
-                    ? "0 4px 15px rgba(138,43,226,0.4)"
+                    ? "0 4px 18px rgba(138,43,226,0.45), inset 0 1px 0 rgba(255,255,255,0.15)"
                     : "none",
+                  transform: activeTab === tab.id ? "scale(1.05)" : "scale(1)",
                 }}
               >
                 <span style={{ fontSize: "14px" }}>{tab.icon}</span>
@@ -407,36 +599,83 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
             ))}
           </div>
         </div>
-
-        <div style={{
-          position: "absolute",
-          bottom: "90px",
-          left: "20px",
-          display: "flex",
-          alignItems: "flex-end",
-          gap: "6px",
-          opacity: 0.7,
-        }}>
-          {[8, 12, 16, 12, 8].map((h, i) => (
-            <div key={i} style={{
-              width: "8px",
-              height: `${h}px`,
-              background: "#ffd700",
-              borderRadius: "4px",
-            }} />
-          ))}
-        </div>
       </div>
 
       <style>{`
-        @keyframes float {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-10px); }
+        @keyframes particleFloat {
+          0% { transform: translateY(0) translateX(0); opacity: 0; }
+          10% { opacity: 0.8; }
+          90% { opacity: 0.6; }
+          100% { transform: translateY(-110vh) translateX(var(--drift)); opacity: 0; }
         }
-        @keyframes shimmer {
-          0% { background-position: -200% 0; }
-          100% { background-position: 200% 0; }
+        @keyframes rayPulse {
+          0%, 100% { opacity: 0; }
+          50% { opacity: 1; }
         }
+        @keyframes bgZoom {
+          0% { transform: scale(1); }
+          100% { transform: scale(1.08); }
+        }
+        @keyframes titleShimmer {
+          0% { background-position: 0% 50%; }
+          100% { background-position: 300% 50%; }
+        }
+        @keyframes subtitleGlow {
+          0%, 100% { opacity: 0.5; letter-spacing: 6px; }
+          50% { opacity: 0.8; letter-spacing: 8px; }
+        }
+        @keyframes lineExpand {
+          0%, 100% { width: 80px; opacity: 0.4; }
+          50% { width: 160px; opacity: 1; }
+        }
+        @keyframes shimmerOverlay {
+          0% { background-position: -100% -100%; }
+          100% { background-position: 200% 200%; }
+        }
+        @keyframes tagPulse {
+          0%, 100% { transform: scale(1); box-shadow: 0 2px 8px currentColor; }
+          50% { transform: scale(1.08); box-shadow: 0 2px 16px currentColor; }
+        }
+        @keyframes btnShimmer {
+          0% { background-position: 0% 50%; }
+          100% { background-position: 200% 50%; }
+        }
+        @keyframes balancePop {
+          0% { transform: scale(1); }
+          50% { transform: scale(1.1); }
+          100% { transform: scale(1); }
+        }
+        @keyframes coinSpin {
+          0%, 100% { transform: rotateY(0deg); }
+          50% { transform: rotateY(180deg); }
+        }
+        @keyframes tabActive {
+          0% { background-position: 0% 50%; }
+          100% { background-position: 200% 50%; }
+        }
+        .card-glow-active {
+          background: conic-gradient(from 0deg, #ffd700, #ff8c00, #e74c3c, #8a2be2, #4a9eff, #ffd700);
+          animation: borderRotate 3s linear infinite;
+          filter: blur(8px);
+          opacity: 0.6;
+        }
+        .card-glow-idle {
+          background: conic-gradient(from 0deg, rgba(138,43,226,0.3), transparent, rgba(138,43,226,0.3), transparent);
+          animation: borderRotate 8s linear infinite;
+          filter: blur(6px);
+          opacity: 0.3;
+        }
+        @keyframes borderRotate {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+        .icon-btn:hover {
+          background: rgba(138,43,226,0.3) !important;
+          border-color: rgba(138,43,226,0.6) !important;
+          transform: scale(1.1);
+          box-shadow: 0 0 15px rgba(138,43,226,0.3);
+        }
+        div::-webkit-scrollbar { display: none; }
       `}</style>
     </div>
   );
