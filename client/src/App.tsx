@@ -572,25 +572,24 @@ function SlotGame3D({ onBack }: { onBack: () => void }) {
         onClick={onBack}
         style={{
           position: "absolute",
-          top: "12px",
-          left: "12px",
-          background: "rgba(15,15,40,0.9)",
+          top: "6px",
+          left: "6px",
+          background: "rgba(15,8,40,0.9)",
           border: "1px solid rgba(138,43,226,0.4)",
-          borderRadius: "12px",
-          padding: "10px 18px",
+          borderRadius: "8px",
+          padding: "6px 10px",
           color: "#fff",
           cursor: "pointer",
-          fontSize: "14px",
+          fontSize: "11px",
           display: "flex",
           alignItems: "center",
-          gap: "6px",
+          gap: "4px",
           backdropFilter: "blur(10px)",
           transition: "all 0.2s ease",
           zIndex: 50,
         }}
       >
-        <span style={{ fontSize: "16px" }}>←</span>
-        <span>Lobby</span>
+        <span style={{ fontSize: "12px" }}>←</span>
       </button>
     </div>
   );
