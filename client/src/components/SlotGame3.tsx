@@ -692,50 +692,6 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
             </span>
           </div>
 
-          {!isMobile && (
-          <div style={{
-            background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
-            border: "1px solid rgba(138,43,226,0.4)",
-            borderRadius: "20px",
-            padding: "6px 8px",
-            display: "flex", alignItems: "center", gap: "8px",
-          }}>
-            <button onClick={() => {
-              if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
-              else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
-            }} disabled={spinning} style={{
-              width: "32px", height: "32px",
-              borderRadius: "50%",
-              background: "rgba(138,43,226,0.3)",
-              border: "1px solid rgba(138,43,226,0.5)",
-              color: "#fff", fontSize: "18px",
-              cursor: spinning ? "not-allowed" : "pointer",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              opacity: spinning ? 0.5 : 1,
-              padding: 0,
-            }}>−</button>
-            <div style={{ textAlign: "center", minWidth: "90px" }}>
-              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
-              <div style={{ color: "#fff", fontSize: "15px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
-              <div style={{ color: "rgba(255,255,255,0.35)", fontSize: "7px" }}>LV{betLevel} · {coinValue.toFixed(2)}</div>
-            </div>
-            <button onClick={() => {
-              if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
-              else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
-            }} disabled={spinning} style={{
-              width: "32px", height: "32px",
-              borderRadius: "50%",
-              background: "rgba(138,43,226,0.3)",
-              border: "1px solid rgba(138,43,226,0.5)",
-              color: "#fff", fontSize: "18px",
-              cursor: spinning ? "not-allowed" : "pointer",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              opacity: spinning ? 0.5 : 1,
-              padding: 0,
-            }}>+</button>
-          </div>
-          )}
-
           {isMobile && (
             <div style={{
               background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
@@ -988,6 +944,49 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
             background: "rgba(138,43,226,0.3)",
             border: "1px solid rgba(138,43,226,0.5)",
             color: "#fff", fontSize: isRotatedMobile ? "10px" : "11px",
+            cursor: spinning ? "not-allowed" : "pointer",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            opacity: spinning ? 0.5 : 1,
+            padding: 0,
+          }}>+</button>
+        </div>
+        )}
+
+        {!isMobile && (
+        <div style={{
+          background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+          border: "1px solid rgba(138,43,226,0.4)",
+          borderRadius: "12px",
+          padding: "4px 6px",
+          display: "flex", alignItems: "center", gap: "6px",
+        }}>
+          <button onClick={() => {
+            if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
+            else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
+          }} disabled={spinning} style={{
+            width: "28px", height: "28px",
+            borderRadius: "50%",
+            background: "rgba(138,43,226,0.3)",
+            border: "1px solid rgba(138,43,226,0.5)",
+            color: "#fff", fontSize: "16px",
+            cursor: spinning ? "not-allowed" : "pointer",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            opacity: spinning ? 0.5 : 1,
+            padding: 0,
+          }}>−</button>
+          <div style={{ textAlign: "center", minWidth: "70px" }}>
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
+            <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+          </div>
+          <button onClick={() => {
+            if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
+            else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
+          }} disabled={spinning} style={{
+            width: "28px", height: "28px",
+            borderRadius: "50%",
+            background: "rgba(138,43,226,0.3)",
+            border: "1px solid rgba(138,43,226,0.5)",
+            color: "#fff", fontSize: "16px",
             cursor: spinning ? "not-allowed" : "pointer",
             display: "flex", alignItems: "center", justifyContent: "center",
             opacity: spinning ? 0.5 : 1,
