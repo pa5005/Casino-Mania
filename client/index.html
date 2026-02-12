@@ -16,8 +16,6 @@
       }
       body {
         background: #050510;
-        overscroll-behavior: none;
-        -webkit-overflow-scrolling: touch;
       }
       #root {
         position: fixed;
@@ -26,11 +24,21 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
+        z-index: 1;
+      }
+      #scroll-spacer {
+        display: none;
+        width: 100%;
+        height: 300vh;
+        pointer-events: none;
+        position: relative;
+        z-index: 0;
       }
     </style>
   </head>
-  <body>
+  <body class="locked">
     <div id="root"></div>
+    <div id="scroll-spacer"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

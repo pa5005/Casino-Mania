@@ -343,6 +343,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
     }
 
     const body = document.body;
+    const spacer = document.getElementById('scroll-spacer');
 
     const enableScroll = () => {
       handledRef.current = false;
@@ -354,20 +355,20 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
         preventScrollRef.current = null;
       }
 
-      body.style.height = '300vh';
-      body.style.overflow = 'auto';
-      body.style.overflowX = 'hidden';
-      body.style.overflowY = 'scroll';
+      body.classList.remove('locked');
+      body.classList.add('scrollable');
+      if (spacer) spacer.style.display = 'block';
+
       window.scrollTo(0, 0);
     };
 
     const lockScreen = () => {
       handledRef.current = true;
 
-      body.style.height = '100%';
-      body.style.overflow = 'hidden';
-      body.style.overflowX = '';
-      body.style.overflowY = '';
+      body.classList.remove('scrollable');
+      body.classList.add('locked');
+      if (spacer) spacer.style.display = 'none';
+
       window.scrollTo(0, 0);
 
       fullscreenHeightRef.current = window.innerHeight;
@@ -390,8 +391,8 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
     enableScroll();
 
     const onScroll = () => {
-      if (window.scrollY > 3 && !handledRef.current) {
-        setTimeout(lockScreen, 300);
+      if (window.scrollY > 5 && !handledRef.current) {
+        setTimeout(lockScreen, 350);
       }
     };
 
@@ -399,7 +400,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
       if (!handledRef.current) return;
       const currentH = window.innerHeight;
       const savedH = fullscreenHeightRef.current;
-      if (savedH > 0 && currentH < savedH - 40) {
+      if (savedH > 0 && currentH < savedH - 50) {
         enableScroll();
       } else if (currentH > savedH) {
         fullscreenHeightRef.current = currentH;
@@ -415,10 +416,9 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
       if (preventScrollRef.current) {
         document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
       }
-      body.style.height = '';
-      body.style.overflow = '';
-      body.style.overflowX = '';
-      body.style.overflowY = '';
+      body.classList.remove('scrollable');
+      body.classList.add('locked');
+      if (spacer) spacer.style.display = 'none';
     };
   }, [isMobile]);
 

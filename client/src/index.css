@@ -11,9 +11,19 @@
     @apply font-sans antialiased bg-background text-foreground;
     margin: 0;
     padding: 0;
-    overflow: hidden;
     width: 100vw;
+    min-height: 100vh;
+  }
+
+  body.locked {
+    overflow: hidden;
     height: 100vh;
+  }
+
+  body.scrollable {
+    overflow-y: scroll;
+    height: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
 
