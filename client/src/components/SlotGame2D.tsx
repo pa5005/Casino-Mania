@@ -4,9 +4,18 @@ import { useAudio } from "../lib/stores/useAudio";
 import BigWinAnimation from "./BigWinAnimation";
 
 function useResponsiveSize() {
-  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const getSize = () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const isMobilePortrait = w < 1024 && h > w && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    if (isMobilePortrait) {
+      return { w: h, h: w };
+    }
+    return { w, h };
+  };
+  const [size, setSize] = useState(getSize);
   useLayoutEffect(() => {
-    const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    const onResize = () => setSize(getSize());
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
