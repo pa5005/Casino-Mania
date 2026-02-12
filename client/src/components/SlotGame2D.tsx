@@ -736,13 +736,13 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
   const topBarHeight = isRotatedMobile ? 16 : isMobile ? 18 : 50;
   const bottomControlsHeight = isRotatedMobile ? 30 : isMobile ? 34 : 90;
-  const frameBorderSpace = isRotatedMobile ? 10 : isMobile ? 12 : 24;
-  const framePadding = isRotatedMobile ? 24 : isMobile ? 30 : 40;
+  const frameBorderSpace = isRotatedMobile ? 18 : isMobile ? 22 : 50;
+  const framePadding = isRotatedMobile ? 28 : isMobile ? 34 : 50;
   const availableHeight = vh - topBarHeight - bottomControlsHeight - framePadding - frameBorderSpace;
   const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
 
-  const maxGridWidth = Math.min(vw - (isMobile ? 20 : 24), 740);
-  const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap - frameBorderSpace) / REEL_COUNT);
+  const maxGridWidth = Math.min(vw - (isMobile ? 50 : 60), 680);
+  const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
   const maxSymCap = isRotatedMobile ? 55 : isMobile ? 60 : SYMBOL_HEIGHT;
   const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, maxSymCap));
   const gridWidth = REEL_COUNT * actualSymSize + (REEL_COUNT - 1) * reelGap;
@@ -1013,10 +1013,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               alt=""
               style={{
                 position: "absolute",
-                top: isRotatedMobile ? "-21px" : isMobile ? "-27px" : "-54px",
-                left: isRotatedMobile ? "-24px" : isMobile ? "-30px" : "-63px",
-                width: `calc(100% + ${isRotatedMobile ? 48 : isMobile ? 60 : 126}px)`,
-                height: `calc(100% + ${isRotatedMobile ? 42 : isMobile ? 54 : 108}px)`,
+                top: isRotatedMobile ? "-16px" : isMobile ? "-20px" : "-40px",
+                left: isRotatedMobile ? "-18px" : isMobile ? "-22px" : "-44px",
+                width: `calc(100% + ${isRotatedMobile ? 36 : isMobile ? 44 : 88}px)`,
+                height: `calc(100% + ${isRotatedMobile ? 32 : isMobile ? 40 : 80}px)`,
                 objectFit: "fill",
                 pointerEvents: "none",
                 zIndex: 13,
