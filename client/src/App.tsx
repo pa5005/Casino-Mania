@@ -52,6 +52,16 @@ const ALL_SOUNDS = [
   "/sounds/success.mp3",
   "/sounds/whoosh.mp3",
   "/sounds/win.mp3",
+  "/sounds/bw-gong.mp3",
+  "/sounds/bw-sweep.mp3",
+  "/sounds/bw-orchestral.mp3",
+  "/sounds/bw-coins.mp3",
+  "/sounds/bw-counter.mp3",
+  "/sounds/bw-explosion.mp3",
+  "/sounds/bw-sparkle.mp3",
+  "/sounds/bw-whoosh.mp3",
+  "/sounds/bw-resonance.mp3",
+  "/sounds/bw-finish.mp3",
 ];
 
 const TOTAL_ASSETS = ALL_IMAGES.length + ALL_SOUNDS.length;

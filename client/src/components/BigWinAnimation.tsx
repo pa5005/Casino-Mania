@@ -4,6 +4,82 @@ const ASSET_PATH = "/images/bigwin";
 
 const NUMBER_IMAGES = Array.from({ length: 10 }, (_, i) => `${ASSET_PATH}/BW-Number-${i}.png`);
 
+const BW_SOUNDS = {
+  gong: "/sounds/bw-gong.mp3",
+  sweep: "/sounds/bw-sweep.mp3",
+  orchestral: "/sounds/bw-orchestral.mp3",
+  coins: "/sounds/bw-coins.mp3",
+  counter: "/sounds/bw-counter.mp3",
+  explosion: "/sounds/bw-explosion.mp3",
+  sparkle: "/sounds/bw-sparkle.mp3",
+  whoosh: "/sounds/bw-whoosh.mp3",
+  resonance: "/sounds/bw-resonance.mp3",
+  finish: "/sounds/bw-finish.mp3",
+};
+
+let bwAudioCtx: AudioContext | null = null;
+const bwBufferCache = new Map<string, AudioBuffer>();
+const bwActiveNodes: AudioBufferSourceNode[] = [];
+
+function getBwCtx(): AudioContext {
+  if (!bwAudioCtx) bwAudioCtx = new AudioContext();
+  if (bwAudioCtx.state === "suspended") bwAudioCtx.resume();
+  return bwAudioCtx;
+}
+
+async function loadBwBuffer(src: string): Promise<AudioBuffer | null> {
+  if (bwBufferCache.has(src)) return bwBufferCache.get(src)!;
+  try {
+    const ctx = getBwCtx();
+    const resp = await fetch(src);
+    const ab = await resp.arrayBuffer();
+    const buf = await ctx.decodeAudioData(ab);
+    bwBufferCache.set(src, buf);
+    return buf;
+  } catch {
+    return null;
+  }
+}
+
+function playBwSound(src: string, volume = 0.5): AudioBufferSourceNode | null {
+  const buf = bwBufferCache.get(src);
+  if (!buf) {
+    loadBwBuffer(src).then(b => {
+      if (b) playBwDirect(b, volume);
+    });
+    return null;
+  }
+  return playBwDirect(buf, volume);
+}
+
+function playBwDirect(buf: AudioBuffer, volume: number): AudioBufferSourceNode {
+  const ctx = getBwCtx();
+  const source = ctx.createBufferSource();
+  source.buffer = buf;
+  const gain = ctx.createGain();
+  gain.gain.value = volume;
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  source.start(0);
+  bwActiveNodes.push(source);
+  source.onended = () => {
+    const idx = bwActiveNodes.indexOf(source);
+    if (idx >= 0) bwActiveNodes.splice(idx, 1);
+  };
+  return source;
+}
+
+function stopAllBwSounds() {
+  bwActiveNodes.forEach(n => {
+    try { n.stop(); } catch {}
+  });
+  bwActiveNodes.length = 0;
+}
+
+function preloadAllBwSounds() {
+  Object.values(BW_SOUNDS).forEach(src => loadBwBuffer(src));
+}
+
 interface BigWinAnimationProps {
   visible: boolean;
   winAmount: number;
@@ -109,8 +185,13 @@ export default function BigWinAnimation({ visible, winAmount, onComplete }: BigW
   }, []);
 
   useEffect(() => {
+    preloadAllBwSounds();
+  }, []);
+
+  useEffect(() => {
     if (!visible) {
       cleanup();
+      stopAllBwSounds();
       setPhase(0);
       setCounterValue(0);
       setScreenShake(false);
@@ -119,15 +200,31 @@ export default function BigWinAnimation({ visible, winAmount, onComplete }: BigW
     }
 
     setPhase(1);
+    playBwSound(BW_SOUNDS.gong, 0.7);
+    playBwSound(BW_SOUNDS.whoosh, 0.4);
 
     addTimeout(() => setPhase(2), 300);
-    addTimeout(() => setPhase(3), 800);
-    addTimeout(() => setPhase(4), 1500);
-    addTimeout(() => setPhase(5), 2000);
+
+    addTimeout(() => {
+      setPhase(3);
+      playBwSound(BW_SOUNDS.sweep, 0.5);
+    }, 800);
+
+    addTimeout(() => {
+      setPhase(4);
+      playBwSound(BW_SOUNDS.orchestral, 0.5);
+    }, 1500);
+
+    addTimeout(() => {
+      setPhase(5);
+      playBwSound(BW_SOUNDS.coins, 0.45);
+    }, 2000);
+
     addTimeout(() => setPhase(6), 2200);
 
     addTimeout(() => {
       setPhase(7);
+      playBwSound(BW_SOUNDS.counter, 0.4);
       counterStartRef.current = performance.now();
       const counterDuration = 3000;
 
@@ -164,12 +261,23 @@ export default function BigWinAnimation({ visible, winAmount, onComplete }: BigW
     addTimeout(() => {
       setPhase(8);
       setScreenShake(true);
+      playBwSound(BW_SOUNDS.explosion, 0.6);
+      playBwSound(BW_SOUNDS.sparkle, 0.5);
       addTimeout(() => setScreenShake(false), 300);
     }, 5500);
 
-    addTimeout(() => setPhase(9), 6500);
-    addTimeout(() => setPhase(10), 7000);
     addTimeout(() => {
+      setPhase(9);
+      playBwSound(BW_SOUNDS.resonance, 0.4);
+    }, 6500);
+
+    addTimeout(() => {
+      setPhase(10);
+      playBwSound(BW_SOUNDS.finish, 0.5);
+    }, 7000);
+
+    addTimeout(() => {
+      stopAllBwSounds();
       setPhase(0);
       onCompleteRef.current();
     }, 7500);
