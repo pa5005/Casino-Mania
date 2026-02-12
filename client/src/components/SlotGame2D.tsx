@@ -25,27 +25,27 @@ function useResponsiveSize() {
 
 
 const SYMBOL_IMAGES = [
-  { id: "bar1", src: "/images/slots/bar1.png", name: "BAR", pay3: 5, pay4: 15, pay5: 50, weight: 28 },
-  { id: "bar2", src: "/images/slots/bar2.png", name: "2xBAR", pay3: 5, pay4: 15, pay5: 50, weight: 24 },
-  { id: "bar3", src: "/images/slots/bar3.png", name: "3xBAR", pay3: 5, pay4: 20, pay5: 60, weight: 18 },
-  { id: "emerald", src: "/images/slots/emerald.png", name: "Emerald", pay3: 10, pay4: 25, pay5: 100, weight: 13 },
-  { id: "sapphire", src: "/images/slots/sapphire.png", name: "Sapphire", pay3: 10, pay4: 30, pay5: 120, weight: 10 },
-  { id: "amethyst", src: "/images/slots/amethyst.png", name: "Amethyst", pay3: 15, pay4: 50, pay5: 200, weight: 7 },
-  { id: "ruby", src: "/images/slots/ruby.png", name: "Ruby", pay3: 20, pay4: 75, pay5: 300, weight: 4 },
-  { id: "7lucky", src: "/images/slots/7lucky.png", name: "Lucky 7", pay3: 0, pay4: 0, pay5: 0, weight: 2 },
-  { id: "diamond", src: "/images/slots/diamond.png", name: "Diamond", pay3: 50, pay4: 200, pay5: 1000, weight: 1 },
-  { id: "wild", src: "/images/slots/wild.png", name: "WILD", pay3: 50, pay4: 200, pay5: 1000, weight: 3 },
+  { id: "10", src: "/images/slots/sym_10.png", name: "10", pay3: 5, pay4: 15, pay5: 50, weight: 28 },
+  { id: "j", src: "/images/slots/sym_j.png", name: "J", pay3: 5, pay4: 15, pay5: 50, weight: 24 },
+  { id: "q", src: "/images/slots/sym_q.png", name: "Q", pay3: 5, pay4: 15, pay5: 50, weight: 18 },
+  { id: "k", src: "/images/slots/sym_k.png", name: "K", pay3: 10, pay4: 25, pay5: 100, weight: 13 },
+  { id: "a", src: "/images/slots/sym_a.png", name: "A", pay3: 10, pay4: 25, pay5: 100, weight: 7 },
+  { id: "frog", src: "/images/slots/sym_frog.png", name: "Frog", pay3: 15, pay4: 50, pay5: 200, weight: 4 },
+  { id: "coin", src: "/images/slots/sym_coin.png", name: "Coin", pay3: 20, pay4: 75, pay5: 300, weight: 2 },
+  { id: "lion", src: "/images/slots/sym_lion.png", name: "Lion", pay3: 0, pay4: 0, pay5: 0, weight: 2 },
+  { id: "dragon", src: "/images/slots/sym_dragon.png", name: "Dragon", pay3: 50, pay4: 200, pay5: 1000, weight: 1 },
+  { id: "wild", src: "/images/slots/sym_wild.png", name: "WILD", pay3: 50, pay4: 200, pay5: 1000, weight: 3 },
 ];
 
 const TOTAL_WEIGHT = SYMBOL_IMAGES.reduce((sum, s) => sum + s.weight, 0);
 
-const SCATTER_INDEX = 7;
+const LION_INDEX = 7;
 const WILD_INDEX = 9;
 const REEL_COUNT = 5;
 const ROW_COUNT = 3;
-const SYMBOL_HEIGHT = 180;
-const SYMBOL_WIDTH = 180;
-const REEL_GAP = 4;
+const SYMBOL_HEIGHT = 140;
+const SYMBOL_WIDTH = 140;
+const REEL_GAP = 8;
 const VISIBLE_BUFFER = 2;
 const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
 const PAYLINE_COUNT = 25;
