@@ -3,16 +3,18 @@ import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
 
 const SYMBOL_IMAGES = [
-  { id: "10", src: "/images/slots/sym_10.png", name: "10", payout: 2 },
-  { id: "j", src: "/images/slots/sym_j.png", name: "J", payout: 3 },
-  { id: "q", src: "/images/slots/sym_q.png", name: "Q", payout: 4 },
-  { id: "k", src: "/images/slots/sym_k.png", name: "K", payout: 5 },
-  { id: "a", src: "/images/slots/sym_a.png", name: "A", payout: 8 },
-  { id: "frog", src: "/images/slots/sym_frog.png", name: "Frog", payout: 12 },
-  { id: "coin", src: "/images/slots/sym_coin.png", name: "Coin", payout: 15 },
-  { id: "lion", src: "/images/slots/sym_lion.png", name: "Lion", payout: 20 },
-  { id: "dragon", src: "/images/slots/sym_dragon.png", name: "Dragon", payout: 50 },
+  { id: "10", src: "/images/slots/sym_10.png", name: "10", payout: 2, weight: 25 },
+  { id: "j", src: "/images/slots/sym_j.png", name: "J", payout: 3, weight: 22 },
+  { id: "q", src: "/images/slots/sym_q.png", name: "Q", payout: 4, weight: 18 },
+  { id: "k", src: "/images/slots/sym_k.png", name: "K", payout: 5, weight: 14 },
+  { id: "a", src: "/images/slots/sym_a.png", name: "A", payout: 8, weight: 9 },
+  { id: "frog", src: "/images/slots/sym_frog.png", name: "Frog", payout: 12, weight: 5 },
+  { id: "coin", src: "/images/slots/sym_coin.png", name: "Coin", payout: 15, weight: 3 },
+  { id: "lion", src: "/images/slots/sym_lion.png", name: "Lion", payout: 20, weight: 3 },
+  { id: "dragon", src: "/images/slots/sym_dragon.png", name: "Dragon", payout: 50, weight: 1 },
 ];
+
+const TOTAL_WEIGHT = SYMBOL_IMAGES.reduce((sum, s) => sum + s.weight, 0);
 
 const LION_INDEX = 7;
 const REEL_COUNT = 5;
@@ -24,7 +26,12 @@ const VISIBLE_BUFFER = 2;
 const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
 
 function getRandomSymbolIndex(): number {
-  return Math.floor(Math.random() * SYMBOL_IMAGES.length);
+  let rand = Math.random() * TOTAL_WEIGHT;
+  for (let i = 0; i < SYMBOL_IMAGES.length; i++) {
+    rand -= SYMBOL_IMAGES[i].weight;
+    if (rand <= 0) return i;
+  }
+  return 0;
 }
 
 function generateSymbols(count: number): number[] {
@@ -85,10 +92,12 @@ function countLionsInGrid(grid: number[][]): { count: number; positions: [number
 
 function getFreeSpinsCount(lionCount: number): number {
   if (lionCount >= 5) return 15;
-  if (lionCount >= 4) return 10;
-  if (lionCount >= 3) return 5;
+  if (lionCount >= 4) return 12;
+  if (lionCount >= 3) return 8;
   return 0;
 }
+
+const FREE_SPIN_MULTIPLIER = 2;
 
 enum ReelPhase {
   IDLE = 0,
@@ -200,9 +209,11 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   }, [reelsStopped, triggerReelStopEffect]);
 
   const processSpinResult = useCallback((grid: number[][], isFreeSpinMode: boolean) => {
-    const { wins: w, totalWin: tw } = calculateWins(grid, bet);
+    const { wins: w, totalWin: baseTw } = calculateWins(grid, bet);
     const { count: lCount, positions: lPositions } = countLionsInGrid(grid);
     const awardedFreeSpins = getFreeSpinsCount(lCount);
+
+    const tw = isFreeSpinMode ? baseTw * FREE_SPIN_MULTIPLIER : baseTw;
 
     const lp = new Set<string>();
     lPositions.forEach(([rx, ry]) => lp.add(`${rx}-${ry}`));
@@ -330,6 +341,22 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     const totalLions = countLionsInGrid(finalGrid);
     const willSlowMo = totalLions.count >= 2;
 
+    let nearMissReel = -1;
+    for (let row = 0; row < ROW_COUNT; row++) {
+      const sym = finalGrid[0][row];
+      if (SYMBOL_IMAGES[sym].payout >= 8) {
+        let matchCount = 1;
+        for (let r = 1; r < REEL_COUNT - 1; r++) {
+          if (finalGrid[r][row] === sym) matchCount++;
+          else break;
+        }
+        if (matchCount >= 2 && finalGrid[REEL_COUNT - 1][row] !== sym) {
+          nearMissReel = REEL_COUNT - 1;
+          break;
+        }
+      }
+    }
+
     const now = performance.now();
     const newReelData: ReelData[] = [];
     const newStrips: number[][] = [];
@@ -370,9 +397,12 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     const decelDur = willSlowMo ? DECEL_DURATION_SLOW : DECEL_DURATION;
     currentDecelDuration.current = decelDur;
 
-    const stopTimes = Array.from({ length: REEL_COUNT }, (_, i) =>
-      now + ACCEL_DURATION + 500 + i * stagger
-    );
+    const NEAR_MISS_EXTRA_DELAY = 800;
+    const stopTimes = Array.from({ length: REEL_COUNT }, (_, i) => {
+      const baseTime = now + ACCEL_DURATION + 500 + i * stagger;
+      if (i === nearMissReel) return baseTime + NEAR_MISS_EXTRA_DELAY;
+      return baseTime;
+    });
 
     let slowMoTriggered = false;
     let lionsRevealed = 0;
@@ -1003,6 +1033,17 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           </div>
         )}
 
+        {showWin && totalWin > 0 && zoomState === "big-win" && (
+          <div style={{
+            position: "absolute",
+            inset: 0,
+            background: "rgba(0,0,0,0.7)",
+            zIndex: 28,
+            pointerEvents: "none",
+            animation: "slot2d-darken-in 0.5s ease-out forwards",
+          }} />
+        )}
+
         {showWin && totalWin > 0 && (
           <div style={{
             position: "absolute",
@@ -1014,35 +1055,56 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             pointerEvents: "none",
           }}>
             <div style={{
-              background: "linear-gradient(135deg, rgba(15,8,40,0.97), rgba(25,12,55,0.97))",
+              background: zoomState === "big-win"
+                ? "linear-gradient(135deg, rgba(10,2,30,0.98), rgba(40,10,80,0.98))"
+                : "linear-gradient(135deg, rgba(15,8,40,0.97), rgba(25,12,55,0.97))",
               border: zoomState === "big-win" ? "3px solid #ffd700" : "2px solid #ffd700",
               borderRadius: "24px",
-              padding: zoomState === "big-win" ? "28px 50px" : "20px 40px",
+              padding: zoomState === "big-win" ? "36px 60px" : "20px 40px",
               boxShadow: zoomState === "big-win"
-                ? "0 0 60px rgba(255,215,0,0.6), 0 0 120px rgba(138,43,226,0.4), 0 0 200px rgba(255,140,0,0.2)"
+                ? "0 0 80px rgba(255,215,0,0.7), 0 0 160px rgba(138,43,226,0.5), 0 0 250px rgba(255,140,0,0.3), inset 0 0 40px rgba(255,215,0,0.1)"
                 : "0 0 40px rgba(255,215,0,0.4), 0 0 80px rgba(138,43,226,0.3)",
             }}>
               <div style={{
-                color: "#ffd700", fontSize: zoomState === "big-win" ? "18px" : "14px",
-                letterSpacing: "5px", textTransform: "uppercase", marginBottom: "6px",
-                animation: "slot2d-text-pulse 0.6s ease-in-out infinite",
-                textShadow: "0 0 15px rgba(255,215,0,0.5)",
-              }}>{zoomState === "big-win" ? "🎰 BIG WIN 🎰" : "YOU WIN"}</div>
+                color: "#ffd700", fontSize: zoomState === "big-win" ? "22px" : "14px",
+                letterSpacing: zoomState === "big-win" ? "8px" : "5px",
+                textTransform: "uppercase", marginBottom: zoomState === "big-win" ? "12px" : "6px",
+                animation: zoomState === "big-win" ? "slot2d-text-pulse 0.4s ease-in-out infinite" : "slot2d-text-pulse 0.6s ease-in-out infinite",
+                textShadow: zoomState === "big-win" ? "0 0 30px rgba(255,215,0,0.8), 0 0 60px rgba(255,140,0,0.4)" : "0 0 15px rgba(255,215,0,0.5)",
+                fontWeight: "bold",
+              }}>{zoomState === "big-win" ? "MEGA WIN" : "YOU WIN"}</div>
               <div style={{
-                fontSize: zoomState === "big-win" ? "48px" : "36px",
+                fontSize: zoomState === "big-win" ? "56px" : "36px",
                 fontWeight: "900",
-                background: "linear-gradient(135deg, #ffd700, #ff8c00, #ff4444, #ffd700)",
+                background: zoomState === "big-win"
+                  ? "linear-gradient(135deg, #ffd700, #ffec8b, #ff8c00, #ff4444, #ffd700)"
+                  : "linear-gradient(135deg, #ffd700, #ff8c00, #ff4444, #ffd700)",
                 backgroundSize: "300% 100%",
                 WebkitBackgroundClip: "text",
                 WebkitTextFillColor: "transparent",
-                filter: "drop-shadow(0 4px 12px rgba(255,215,0,0.6))",
+                filter: zoomState === "big-win"
+                  ? "drop-shadow(0 4px 20px rgba(255,215,0,0.8))"
+                  : "drop-shadow(0 4px 12px rgba(255,215,0,0.6))",
                 animation: zoomState === "big-win" ? "slot2d-big-number 1.5s linear infinite" : "none",
               }}>${(zoomState === "big-win" ? bigWinCounter : totalWin).toFixed(2)}</div>
+              {zoomState === "big-win" && (
+                <div style={{
+                  color: "rgba(255,215,0,0.6)", fontSize: "12px", marginTop: "8px",
+                  letterSpacing: "3px", textTransform: "uppercase",
+                  animation: "slot2d-text-pulse 0.8s ease-in-out infinite",
+                }}>{totalWin >= bet * 20 ? "LEGENDARY" : "INCREDIBLE"}</div>
+              )}
               {wins.map((w, i) => (
                 <div key={i} style={{ color: "rgba(255,255,255,0.7)", fontSize: "11px", marginTop: "4px" }}>
                   {w.count}x {SYMBOL_IMAGES.find(s => s.id === w.symbolId)?.name} — Row {w.row + 1}
                 </div>
               ))}
+              {isFreeSpinMode && (
+                <div style={{
+                  color: "#00ff88", fontSize: "11px", marginTop: "8px",
+                  textShadow: "0 0 10px rgba(0,255,136,0.5)",
+                }}>x{FREE_SPIN_MULTIPLIER} FREE SPIN MULTIPLIER</div>
+              )}
             </div>
           </div>
         )}
@@ -1383,6 +1445,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           50% { transform: translate(-50%, -50%) scale(1.15); }
           70% { transform: translate(-50%, -50%) scale(0.95); }
           100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        @keyframes slot2d-darken-in {
+          0% { opacity: 0; }
+          100% { opacity: 1; }
         }
         @keyframes slot2d-big-win-popup {
           0% { transform: translate(-50%, -50%) scale(0.1) rotate(-10deg); opacity: 0; }
