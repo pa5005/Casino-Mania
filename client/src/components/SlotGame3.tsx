@@ -37,8 +37,8 @@ const SYMBOLS = [
 const WILD_INDEX = 9;
 const REEL_COUNT = 5;
 const ROW_COUNT = 3;
-const SYMBOL_SIZE = 180;
-const REEL_GAP = 4;
+const SYMBOL_SIZE = 140;
+const REEL_GAP = 8;
 const VISIBLE_BUFFER = 2;
 const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
 const STRIP_LENGTH = 40;
@@ -161,8 +161,8 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
   const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playBetChange, playWhoosh, playCoinExplosion, isMuted, toggleMute } = useAudio();
 
   const { w, h } = useResponsiveSize();
-  const isMobile = w < 768;
-  const isRotatedMobile = w < 1024 && w > 500 && h < 500;
+  const isRotatedMobile = window.innerWidth < 1024 && window.innerHeight > window.innerWidth && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  const isMobile = w < 800 || isRotatedMobile;
 
   const [coinValueIdx, setCoinValueIdx] = useState(2);
   const [betLevel, setBetLevel] = useState(1);
@@ -209,20 +209,21 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
     frameImg.src = "/images/slots3/frame.png";
   }, []);
 
-  const actualSymSize = useMemo(() => {
-    const maxGridW = w - (isMobile ? 20 : 60);
-    const maxGridH = h - (isMobile ? 160 : 200);
-    const symW = Math.floor((maxGridW - REEL_GAP * (REEL_COUNT - 1)) / REEL_COUNT);
-    const symH = Math.floor(maxGridH / ROW_COUNT);
-    const s = Math.min(symW, symH, SYMBOL_SIZE);
-    return Math.max(s, isRotatedMobile ? 36 : isMobile ? 50 : 80);
-  }, [w, h, isMobile, isRotatedMobile]);
+  const reelGap = isMobile ? 3 : REEL_GAP;
+  const topBarHeight = isMobile ? 32 : 50;
+  const bottomControlsHeight = isMobile ? 58 : 90;
+  const framePadding = isMobile ? 10 : 28;
+  const availableHeight = h - topBarHeight - bottomControlsHeight - framePadding;
+  const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
+  const maxGridWidth = Math.min(w - (isMobile ? 12 : 24), 740);
+  const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
+  const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, SYMBOL_SIZE));
 
   useEffect(() => {
     scaleRef.current = actualSymSize / SYMBOL_SIZE;
   }, [actualSymSize]);
 
-  const gridWidth = actualSymSize * REEL_COUNT + REEL_GAP * (REEL_COUNT - 1);
+  const gridWidth = actualSymSize * REEL_COUNT + (REEL_COUNT - 1) * reelGap;
   const gridHeight = actualSymSize * ROW_COUNT;
 
   const triggerReelStopEffect = useCallback((reelIdx: number) => {
@@ -515,18 +516,18 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
     };
   }, []);
 
-  const btnSize = isRotatedMobile ? 48 : isMobile ? 64 : 90;
-
   return (
     <div style={{
-      position: "absolute",
-      inset: 0,
-      background: "linear-gradient(180deg, #050510 0%, #0c0624 40%, #120930 100%)",
+      width: "100%",
+      height: "100%",
+      position: "relative",
+      overflow: "hidden",
+      background: "#050510",
+      fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
-      fontFamily: "'Inter', sans-serif",
-      overflow: "hidden",
+      justifyContent: "center",
     }}>
       <BigWinAnimation
         visible={showBigWinAnim}
@@ -703,7 +704,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
             marginTop: isMobile ? "15px" : "30px",
             marginLeft: isMobile ? "15px" : "30px",
             display: "flex",
-            gap: `${REEL_GAP}px`,
+            gap: `${reelGap}px`,
             zIndex: 3,
             overflow: "hidden",
             borderRadius: "4px",
