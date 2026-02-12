@@ -526,8 +526,6 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
       fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
     }}>
       <BigWinAnimation
         visible={showBigWinAnim}
@@ -600,20 +598,17 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
       )}
 
       <div style={{
-        position: "relative",
+        flexShrink: 0,
         zIndex: 10,
         display: "flex",
-        flexDirection: "column",
+        justifyContent: "space-between",
         alignItems: "center",
+        width: "100%",
+        maxWidth: "95vw",
+        margin: "0 auto",
+        padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
+        boxSizing: "border-box",
       }}>
-        <div style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          width: `${gridWidth}px`,
-          maxWidth: "95vw",
-          padding: isRotatedMobile ? "2px 0 3px" : isMobile ? "4px 0 6px" : "10px 0 12px",
-        }}>
           <div style={{
             background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
             border: "1px solid rgba(255,215,0,0.4)",
@@ -668,7 +663,15 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
               padding: 0,
             }}>+</button>
           </div>
-        </div>
+      </div>
+
+      <div style={{
+        flex: 1,
+        overflow: "hidden",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}>
 
       <div style={{
         display: "flex",
@@ -822,8 +825,6 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      </div>
-
       {showWin && totalWin > 0 && !showBigWinAnim && (
         <div style={{
           position: "absolute",
@@ -856,14 +857,15 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           </div>
         </div>
       )}
+      </div>
 
       <div style={{
+        flexShrink: 0,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         gap: isRotatedMobile ? "6px" : isMobile ? "8px" : "16px",
-        marginTop: isRotatedMobile ? "3px" : isMobile ? "6px" : "16px",
-        flexShrink: 0,
+        padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
       }}>
         <div style={{
           textAlign: "center",

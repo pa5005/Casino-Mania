@@ -750,8 +750,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
     }}>
       <div style={{
         position: "absolute",
@@ -857,24 +855,20 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         <span style={{ fontSize: isMobile ? "16px" : "20px" }}>{isMuted ? "\uD83D\uDD07" : "\uD83D\uDD0A"}</span>
       </button>
 
+      {/* Top Bar - Balance + Bet Controls */}
       <div style={{
+        flexShrink: 0,
         position: "relative",
         zIndex: 10,
         display: "flex",
-        flexDirection: "column",
+        justifyContent: "space-between",
         alignItems: "center",
-        transform: getZoomTransform(),
-        transition: getZoomTransition(),
-        animation: screenShake ? "slot2d-shake 0.15s ease-in-out" : "none",
+        width: "100%",
+        maxWidth: "95vw",
+        margin: "0 auto",
+        padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
+        boxSizing: "border-box",
       }}>
-        <div style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          width: `${gridWidth}px`,
-          maxWidth: "95vw",
-          padding: isRotatedMobile ? "2px 0 3px" : isMobile ? "4px 0 6px" : "10px 0 12px",
-        }}>
           <div style={{
             background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
             border: "1px solid rgba(255,215,0,0.4)",
@@ -946,9 +940,28 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               padding: 0,
             }}>+</button>
           </div>
-        </div>
+      </div>
 
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
+      {/* Middle Section - Reels */}
+      <div style={{
+        flex: 1,
+        overflow: "hidden",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        position: "relative",
+        zIndex: 10,
+      }}>
+        <div style={{
+          position: "relative",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          transform: getZoomTransform(),
+          transition: getZoomTransition(),
+          animation: screenShake ? "slot2d-shake 0.15s ease-in-out" : "none",
+        }}>
+          <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div className="slot2d-reel-frame" style={{
             position: "relative",
             padding: isRotatedMobile ? "2px" : isMobile ? "3px" : "6px",
@@ -1306,14 +1319,20 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         >
           TEST BIG WIN
         </button>
+        </div>
+      </div>
 
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: isRotatedMobile ? "6px" : isMobile ? "8px" : "16px",
-          marginTop: isRotatedMobile ? "3px" : isMobile ? "6px" : "16px",
-        }}>
+      {/* Bottom Controls */}
+      <div style={{
+        flexShrink: 0,
+        position: "relative",
+        zIndex: 10,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: isRotatedMobile ? "6px" : isMobile ? "8px" : "16px",
+        padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
+      }}>
           <div style={{
             textAlign: "center",
             background: "rgba(15,8,40,0.8)",
@@ -1375,7 +1394,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "6px" : isMobile ? "7px" : "9px", letterSpacing: "1px" }}>LINES</div>
             <div style={{ color: "#fff", fontSize: isRotatedMobile ? "10px" : isMobile ? "11px" : "14px", fontWeight: "bold" }}>25</div>
           </div>
-        </div>
       </div>
 
       {showFreeSpinTrigger && (

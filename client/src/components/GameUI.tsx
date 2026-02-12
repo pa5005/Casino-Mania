@@ -103,18 +103,27 @@ export default function GameUI() {
   }, [handleSpin]);
 
   return (
-    <>
+    <div style={{
+      position: "absolute",
+      inset: 0,
+      zIndex: 20,
+      pointerEvents: "none",
+      display: "flex",
+      flexDirection: "column",
+    }}>
       <PayTable />
 
       <div style={{
-        position: "absolute",
-        top: isMobile ? "6px" : "12px",
-        left: "50%",
-        transform: "translateX(-50%)",
+        flexShrink: 0,
         display: "flex",
-        gap: isMobile ? "8px" : "16px",
+        justifyContent: "space-between",
         alignItems: "center",
-        zIndex: 50,
+        width: "100%",
+        maxWidth: "95vw",
+        margin: "0 auto",
+        padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
+        boxSizing: "border-box",
+        pointerEvents: "auto",
       }}>
         <div style={{
           background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
@@ -167,61 +176,17 @@ export default function GameUI() {
         </div>
       </div>
 
-      <button
-        onClick={toggleMute}
-        style={{
-          position: "absolute",
-          top: isMobile ? "6px" : "12px", left: isMobile ? "48px" : "120px",
-          background: isMuted ? "rgba(15,8,40,0.9)" : "rgba(138,43,226,0.3)",
-          border: `1px solid ${isMuted ? "rgba(138,43,226,0.4)" : "rgba(255,215,0,0.6)"}`,
-          borderRadius: isMobile ? "8px" : "12px",
-          padding: isMobile ? "6px 10px" : "10px 18px",
-          color: "#fff", cursor: "pointer", fontSize: isMobile ? "11px" : "14px",
-          display: "flex", alignItems: "center", gap: "4px",
-          backdropFilter: "blur(10px)",
-          transition: "all 0.2s ease",
-          zIndex: 50,
-        }}
-      >
-        <span style={{ fontSize: isMobile ? "16px" : "20px" }}>{isMuted ? "🔇" : "🔊"}</span>
-      </button>
+      <div style={{ flex: 1 }} />
 
       <div style={{
-        position: "absolute",
-        bottom: "0",
-        left: "0",
-        right: "0",
+        flexShrink: 0,
         display: "flex",
-        flexDirection: "column",
         alignItems: "center",
-        gap: isMobile ? "6px" : "10px",
-        padding: isMobile ? "10px" : "20px",
-        background: "linear-gradient(to top, rgba(10,10,30,0.98), rgba(10,10,30,0.7), transparent)",
-        zIndex: 50,
+        justifyContent: "center",
+        gap: isRotatedMobile ? "6px" : isMobile ? "8px" : "16px",
+        padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
+        pointerEvents: "auto",
       }}>
-        {lastWin > 0 && !spinning && (
-          <div style={{
-            background: "linear-gradient(135deg, rgba(50,10,80,0.95), rgba(30,5,60,0.95))",
-            border: "2px solid rgba(255,215,0,0.6)",
-            borderRadius: "12px",
-            padding: isMobile ? "4px 16px" : "8px 24px",
-            color: "#ffd700",
-            fontWeight: "bold",
-            fontSize: isMobile ? "14px" : "18px",
-            textAlign: "center",
-            animation: "g3d-pulse 0.5s ease-in-out",
-            boxShadow: "0 0 20px rgba(255,215,0,0.3)",
-          }}>
-            WIN: ${lastWin}
-          </div>
-        )}
-
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: isRotatedMobile ? "6px" : isMobile ? "8px" : "16px",
-        }}>
           <div style={{
             textAlign: "center",
             background: "rgba(15,8,40,0.8)",
@@ -253,6 +218,7 @@ export default function GameUI() {
               transition: "all 0.3s ease",
               display: "flex", alignItems: "center", justifyContent: "center",
               animation: !spinning ? "g3d-spin-pulse 2s ease-in-out infinite" : "none",
+              pointerEvents: "auto",
             }}
           >
             <img
@@ -278,7 +244,6 @@ export default function GameUI() {
             <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "6px" : isMobile ? "7px" : "9px", letterSpacing: "1px" }}>REELS</div>
             <div style={{ color: "#fff", fontSize: isRotatedMobile ? "10px" : isMobile ? "11px" : "14px", fontWeight: "bold" }}>3</div>
           </div>
-        </div>
       </div>
 
       <style>{`
@@ -295,6 +260,6 @@ export default function GameUI() {
           100% { transform: rotate(360deg); }
         }
       `}</style>
-    </>
+    </div>
   );
 }
