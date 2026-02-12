@@ -1013,10 +1013,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               alt=""
               style={{
                 position: "absolute",
-                top: isRotatedMobile ? "-16px" : isMobile ? "-20px" : "-40px",
-                left: isRotatedMobile ? "-18px" : isMobile ? "-22px" : "-44px",
-                width: `calc(100% + ${isRotatedMobile ? 36 : isMobile ? 44 : 88}px)`,
-                height: `calc(100% + ${isRotatedMobile ? 32 : isMobile ? 40 : 80}px)`,
+                top: isRotatedMobile ? "-26px" : isMobile ? "-32px" : "-64px",
+                left: isRotatedMobile ? "-24px" : isMobile ? "-28px" : "-50px",
+                width: `calc(100% + ${isRotatedMobile ? 58 : isMobile ? 70 : 141}px)`,
+                height: `calc(100% + ${isRotatedMobile ? 51 : isMobile ? 64 : 128}px)`,
                 objectFit: "fill",
                 pointerEvents: "none",
                 zIndex: 13,
