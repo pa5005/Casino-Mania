@@ -187,6 +187,144 @@ function LoadingScreen({ progress, loaded }: { progress: number; loaded: boolean
   );
 }
 
+const GAME_2D_ASSETS = [
+  "/images/slots/sym_10.png",
+  "/images/slots/sym_j.png",
+  "/images/slots/sym_q.png",
+  "/images/slots/sym_k.png",
+  "/images/slots/sym_a.png",
+  "/images/slots/sym_frog.png",
+  "/images/slots/sym_coin.png",
+  "/images/slots/sym_lion.png",
+  "/images/slots/sym_dragon.png",
+  "/images/slots/sym_wild.png",
+  "/images/slots/frame.png",
+  "/images/slots/spin_button.png",
+  "/images/bigwin/BW-Background-Rays.png",
+  "/images/bigwin/BW-Shockwave-Ring.png",
+  "/images/bigwin/BW-Text-Big-Win.png",
+  "/images/bigwin/BW-Coin-01.png",
+  "/images/bigwin/BW-Golden-Flash.png",
+  ...Array.from({ length: 10 }, (_, i) => `/images/bigwin/BW-Number-${i}.png`),
+  "/sounds/reel-spin.mp3",
+  "/sounds/reel-stop.mp3",
+  "/sounds/impact.mp3",
+  "/sounds/win.mp3",
+  "/sounds/big-win.mp3",
+  "/sounds/lion-roar.mp3",
+  "/sounds/free-spins.mp3",
+  "/sounds/bet-change.mp3",
+  "/sounds/whoosh.mp3",
+  "/sounds/coin-explosion.mp3",
+  "/sounds/bw-gong.mp3",
+  "/sounds/bw-sweep.mp3",
+  "/sounds/bw-orchestral.mp3",
+  "/sounds/bw-coins.mp3",
+  "/sounds/bw-counter.mp3",
+  "/sounds/bw-explosion.mp3",
+  "/sounds/bw-sparkle.mp3",
+  "/sounds/bw-whoosh.mp3",
+  "/sounds/bw-resonance.mp3",
+  "/sounds/bw-finish.mp3",
+];
+
+const GAME_3D_ASSETS = [
+  "/sounds/hit.mp3",
+  "/sounds/success.mp3",
+  "/sounds/background.mp3",
+  "/fonts/inter.json",
+];
+
+function GameLoadingScreen({ progress, gameName }: { progress: number; gameName: string }) {
+  const [dots, setDots] = useState("");
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setDots(d => d.length >= 3 ? "" : d + ".");
+    }, 400);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div style={{
+      position: "absolute",
+      inset: 0,
+      zIndex: 9998,
+      background: "linear-gradient(135deg, #050510 0%, #0a0a2e 30%, #120828 60%, #050510 100%)",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      fontFamily: "'Inter', sans-serif",
+    }}>
+      <div style={{
+        position: "absolute",
+        inset: 0,
+        background: "radial-gradient(ellipse at 50% 40%, rgba(138,43,226,0.12) 0%, transparent 60%)",
+        pointerEvents: "none",
+      }} />
+
+      <div style={{
+        fontSize: "clamp(20px, 4vw, 32px)",
+        fontWeight: 800,
+        background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
+        WebkitBackgroundClip: "text",
+        WebkitTextFillColor: "transparent",
+        letterSpacing: "2px",
+        marginBottom: "6px",
+        filter: "drop-shadow(0 0 15px rgba(255,215,0,0.3))",
+      }}>
+        {gameName}
+      </div>
+
+      <div style={{
+        fontSize: "clamp(10px, 1.8vw, 13px)",
+        color: "rgba(255,255,255,0.4)",
+        letterSpacing: "4px",
+        textTransform: "uppercase",
+        marginBottom: "clamp(24px, 5vh, 50px)",
+      }}>
+        LOADING GAME
+      </div>
+
+      <div style={{
+        width: "clamp(200px, 50vw, 300px)",
+        height: "5px",
+        background: "rgba(255,255,255,0.06)",
+        borderRadius: "3px",
+        overflow: "hidden",
+        border: "1px solid rgba(255,215,0,0.15)",
+      }}>
+        <div style={{
+          width: `${progress}%`,
+          height: "100%",
+          background: "linear-gradient(90deg, #FFD700, #FFA500, #FF8C00)",
+          borderRadius: "3px",
+          transition: "width 0.12s ease-out",
+          boxShadow: "0 0 10px rgba(255,215,0,0.5)",
+        }} />
+      </div>
+
+      <div style={{
+        marginTop: "14px",
+        fontSize: "clamp(11px, 1.8vw, 13px)",
+        color: "rgba(255,255,255,0.45)",
+        letterSpacing: "1px",
+      }}>
+        {Math.round(progress)}%
+      </div>
+
+      <div style={{
+        marginTop: "6px",
+        fontSize: "clamp(10px, 1.5vw, 12px)",
+        color: "rgba(255,255,255,0.3)",
+      }}>
+        Loading{dots}
+      </div>
+    </div>
+  );
+}
+
 type Screen = "lobby" | "game3d" | "game2d";
 
 function PostEffects() {
@@ -273,6 +411,33 @@ function SlotGame3D({ onBack }: { onBack: () => void }) {
   );
 }
 
+function preloadGameAssets(
+  assets: string[],
+  onProgress: (pct: number) => void,
+): Promise<void> {
+  return new Promise((resolve) => {
+    let loaded = 0;
+    const total = assets.length;
+    if (total === 0) { onProgress(100); resolve(); return; }
+
+    const onDone = () => {
+      loaded++;
+      onProgress(Math.min((loaded / total) * 100, 100));
+      if (loaded >= total) resolve();
+    };
+
+    assets.forEach(src => {
+      if (src.match(/\.(png|jpg|jpeg|webp|gif)$/i)) {
+        preloadImage(src).then(onDone);
+      } else {
+        preloadSound(src).then(onDone);
+      }
+    });
+
+    setTimeout(() => { if (loaded < total) resolve(); }, 12000);
+  });
+}
+
 function App() {
   const [screen, setScreen] = useState<Screen>("lobby");
   const [fadeOut, setFadeOut] = useState(false);
@@ -281,6 +446,10 @@ function App() {
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadingDone, setLoadingDone] = useState(false);
   const loadedCountRef = useRef(0);
+
+  const [gameLoading, setGameLoading] = useState(false);
+  const [gameLoadProgress, setGameLoadProgress] = useState(0);
+  const [gameLoadName, setGameLoadName] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -313,13 +482,37 @@ function App() {
     };
   }, []);
 
-  const handleNavigate = useCallback((target: Screen) => {
+  const handleNavigate = useCallback((target: Screen, gameId?: string) => {
+    if (target === "lobby") {
+      setFadeOut(true);
+      setTimeout(() => {
+        setScreen("lobby");
+        setFadeOut(false);
+        setFadeIn(true);
+        setTimeout(() => setFadeIn(false), 400);
+      }, 400);
+      return;
+    }
+
+    const assets = target === "game2d" ? GAME_2D_ASSETS : GAME_3D_ASSETS;
+    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : "Mega Slots 3D";
+
     setFadeOut(true);
     setTimeout(() => {
       setScreen(target);
       setFadeOut(false);
-      setFadeIn(true);
-      setTimeout(() => setFadeIn(false), 400);
+      setGameLoading(true);
+      setGameLoadProgress(0);
+      setGameLoadName(name);
+
+      preloadGameAssets(assets, (pct) => {
+        setGameLoadProgress(pct);
+      }).then(() => {
+        setTimeout(() => {
+          setGameLoading(false);
+          setGameLoadProgress(0);
+        }, 400);
+      });
     }, 400);
   }, []);
 
@@ -355,9 +548,9 @@ function App() {
         <Lobby
           onStartGame={(gameId?: string) => {
             if (gameId === "neon-dragon") {
-              handleNavigate("game2d");
+              handleNavigate("game2d", gameId);
             } else {
-              handleNavigate("game3d");
+              handleNavigate("game3d", gameId);
             }
           }}
         />
@@ -369,6 +562,10 @@ function App() {
 
       {screen === "game2d" && (
         <SlotGame2D onBack={() => handleNavigate("lobby")} />
+      )}
+
+      {gameLoading && (
+        <GameLoadingScreen progress={gameLoadProgress} gameName={gameLoadName} />
       )}
 
       </div>
