@@ -693,6 +693,8 @@ function App() {
   const needsRotation = isMobileDevice && isPortraitMode;
 
   return (
+    <>
+    <MobileSwipeOverlay onBarHidden={(hidden) => setMobileBarHidden(hidden)} />
     <div style={{
       width: needsRotation ? "100vh" : "100vw",
       height: needsRotation ? "100vw" : "100dvh",
@@ -708,7 +710,6 @@ function App() {
         left: "100vw",
       } : {}),
     }}>
-      <MobileSwipeOverlay onBarHidden={(hidden) => setMobileBarHidden(hidden)} />
 
       {!loadingDone && (
         <LoadingScreen progress={loadProgress} loaded={assetsLoaded} />
@@ -789,6 +790,7 @@ function App() {
         }
       `}</style>
     </div>
+    </>
   );
 }
 
