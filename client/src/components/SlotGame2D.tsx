@@ -432,17 +432,17 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
+          padding: `${gridHeight * 0.28}px ${gridWidth * 0.18}px ${gridHeight * 0.15}px`,
         }}>
           <img
             src="/images/slots/frame.png"
             alt=""
             style={{
               position: "absolute",
-              top: "50%",
-              left: "50%",
-              transform: "translate(-50%, -50%)",
-              width: `${gridWidth + 220}px`,
-              height: `${gridHeight + 180}px`,
+              top: 0,
+              left: 0,
+              width: "100%",
+              height: "100%",
               objectFit: "fill",
               zIndex: 20,
               pointerEvents: "none",
@@ -455,11 +455,11 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             gap: `${REEL_GAP}px`,
             justifyContent: "center",
             overflow: "hidden",
-            borderRadius: "8px",
+            borderRadius: "4px",
             width: `${gridWidth}px`,
             height: `${gridHeight}px`,
             position: "relative",
-            background: "rgba(5,3,15,0.6)",
+            background: "rgba(5,3,15,0.5)",
             zIndex: 10,
           }}>
             {reelStrips.map((strip, reelIndex) => {
