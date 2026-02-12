@@ -128,7 +128,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const bet = useSlots(s => s.bet);
   const increaseBet = useSlots(s => s.increaseBet);
   const decreaseBet = useSlots(s => s.decreaseBet);
-  const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playLionRoar, playFreeSpins, isMuted, toggleMute } = useAudio();
+  const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playLionRoar, playFreeSpins, playBetChange, playWhoosh, playCoinExplosion, isMuted, toggleMute } = useAudio();
 
   const [spinning, setSpinning] = useState(false);
   const [wins, setWins] = useState<WinLine[]>([]);
@@ -230,6 +230,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         setScreenShake(true);
         setTimeout(() => setScreenShake(false), 400);
         setWinExplosion(true);
+        playCoinExplosion();
         setTimeout(() => setWinExplosion(false), 2000);
 
         const isBigWin = tw >= bet * 10;
@@ -288,7 +289,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         }, tw > 0 ? 1500 : 300);
       }
     }, 150);
-  }, [bet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar]);
+  }, [bet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar, playCoinExplosion]);
 
   const startSpin = useCallback(() => {
     if (spinning) return;
@@ -314,6 +315,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     setWinExplosion(false);
     setBigWinCounter(0);
     playReelSpin();
+    playWhoosh();
 
     setZoomState("spin-in");
     setTimeout(() => {
@@ -467,7 +469,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     };
 
     animRef.current = requestAnimationFrame(animate);
-  }, [spinning, balance, bet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playReelSpin, playLionRoar, playImpact, processSpinResult]);
+  }, [spinning, balance, bet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playReelSpin, playWhoosh, playLionRoar, playImpact, processSpinResult]);
 
   const acceptFreeSpins = useCallback(() => {
     const awarded = pendingFreeSpinsRef.current;
@@ -730,7 +732,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             padding: "6px 8px",
             display: "flex", alignItems: "center", gap: "8px",
           }}>
-            <button onClick={decreaseBet} disabled={spinning || isFreeSpinMode} style={{
+            <button onClick={() => { decreaseBet(); playBetChange(); }} disabled={spinning || isFreeSpinMode} style={{
               width: "32px", height: "32px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
@@ -744,7 +746,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "9px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
               <div style={{ color: "#fff", fontSize: "16px", fontWeight: "bold" }}>${bet}</div>
             </div>
-            <button onClick={increaseBet} disabled={spinning || isFreeSpinMode} style={{
+            <button onClick={() => { increaseBet(); playBetChange(); }} disabled={spinning || isFreeSpinMode} style={{
               width: "32px", height: "32px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",

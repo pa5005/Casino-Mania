@@ -13,6 +13,9 @@ interface AudioState {
   bigWinSound: HTMLAudioElement | null;
   lionRoarSound: HTMLAudioElement | null;
   freeSpinsSound: HTMLAudioElement | null;
+  betChangeSound: HTMLAudioElement | null;
+  whooshSound: HTMLAudioElement | null;
+  coinExplosionSound: HTMLAudioElement | null;
 
   setBackgroundMusic: (music: HTMLAudioElement) => void;
   setHitSound: (sound: HTMLAudioElement) => void;
@@ -30,6 +33,9 @@ interface AudioState {
   playBigWin: () => void;
   playLionRoar: () => void;
   playFreeSpins: () => void;
+  playBetChange: () => void;
+  playWhoosh: () => void;
+  playCoinExplosion: () => void;
 }
 
 function playCloned(sound: HTMLAudioElement | null, volume: number, isMuted: boolean) {
@@ -52,6 +58,9 @@ export const useAudio = create<AudioState>((set, get) => ({
   bigWinSound: null,
   lionRoarSound: null,
   freeSpinsSound: null,
+  betChangeSound: null,
+  whooshSound: null,
+  coinExplosionSound: null,
 
   setBackgroundMusic: (music) => set({ backgroundMusic: music }),
   setHitSound: (sound) => set({ hitSound: sound }),
@@ -89,6 +98,9 @@ export const useAudio = create<AudioState>((set, get) => ({
       bigWinSound: load("/sounds/big-win.wav"),
       lionRoarSound: load("/sounds/lion-roar.wav"),
       freeSpinsSound: load("/sounds/free-spins.wav"),
+      betChangeSound: load("/sounds/bet-change.mp3"),
+      whooshSound: load("/sounds/whoosh.mp3"),
+      coinExplosionSound: load("/sounds/coin-explosion.mp3"),
     });
   },
 
@@ -125,5 +137,20 @@ export const useAudio = create<AudioState>((set, get) => ({
   playFreeSpins: () => {
     const { freeSpinsSound, isMuted } = get();
     playCloned(freeSpinsSound, 0.8, isMuted);
+  },
+
+  playBetChange: () => {
+    const { betChangeSound, isMuted } = get();
+    playCloned(betChangeSound, 0.5, isMuted);
+  },
+
+  playWhoosh: () => {
+    const { whooshSound, isMuted } = get();
+    playCloned(whooshSound, 0.6, isMuted);
+  },
+
+  playCoinExplosion: () => {
+    const { coinExplosionSound, isMuted } = get();
+    playCloned(coinExplosionSound, 0.7, isMuted);
   },
 }));
