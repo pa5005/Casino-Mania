@@ -326,95 +326,101 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
 }
 
 function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) => void }) {
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile] = useState(() => {
+    return window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  });
   const [showSlideUp, setShowSlideUp] = useState(false);
   const preventScrollRef = useRef<((e: TouchEvent) => void) | null>(null);
   const fullscreenHeightRef = useRef(0);
   const handledRef = useRef(false);
+  const onBarHiddenRef = useRef(onBarHidden);
+  onBarHiddenRef.current = onBarHidden;
 
   useEffect(() => {
-    const mobile = window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-    setIsMobile(mobile);
-    if (!mobile) {
-      onBarHidden?.(true);
+    if (!isMobile) {
+      onBarHiddenRef.current?.(true);
+      return;
     }
-  }, []);
 
-  const enableScrollForSwipe = useCallback(() => {
     const body = document.body;
-    handledRef.current = false;
-    setShowSlideUp(true);
-    onBarHidden?.(false);
 
-    if (preventScrollRef.current) {
-      document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
-      preventScrollRef.current = null;
-    }
+    const enableScroll = () => {
+      handledRef.current = false;
+      setShowSlideUp(true);
+      onBarHiddenRef.current?.(false);
 
-    body.style.height = '300vh';
-    body.style.overflow = 'auto';
-    body.style.overflowX = 'hidden';
-    body.style.overflowY = 'scroll';
-    window.scrollTo(0, 0);
-  }, [onBarHidden]);
+      if (preventScrollRef.current) {
+        document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
+        preventScrollRef.current = null;
+      }
 
-  const lockAfterSwipe = useCallback(() => {
-    const body = document.body;
-    handledRef.current = true;
-
-    body.style.height = '100%';
-    body.style.overflow = 'hidden';
-    body.style.overflowY = '';
-    window.scrollTo(0, 0);
-
-    fullscreenHeightRef.current = window.innerHeight;
-
-    setShowSlideUp(false);
-    onBarHidden?.(true);
-
-    if (preventScrollRef.current) {
-      document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
-    }
-    const prevent = (e: TouchEvent) => {
-      const t = e.target as HTMLElement;
-      if (t?.closest?.('[data-allow-scroll]') || t?.closest?.('.scrollable-content')) return;
-      e.preventDefault();
+      body.style.height = '300vh';
+      body.style.overflow = 'auto';
+      body.style.overflowX = 'hidden';
+      body.style.overflowY = 'scroll';
+      window.scrollTo(0, 0);
     };
-    preventScrollRef.current = prevent;
-    document.addEventListener('touchmove', prevent, { passive: false });
-  }, [onBarHidden]);
 
-  useEffect(() => {
-    if (!isMobile) return;
+    const lockScreen = () => {
+      handledRef.current = true;
 
-    enableScrollForSwipe();
+      body.style.height = '100%';
+      body.style.overflow = 'hidden';
+      body.style.overflowX = '';
+      body.style.overflowY = '';
+      window.scrollTo(0, 0);
+
+      fullscreenHeightRef.current = window.innerHeight;
+
+      setShowSlideUp(false);
+      onBarHiddenRef.current?.(true);
+
+      if (preventScrollRef.current) {
+        document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
+      }
+      const prevent = (e: TouchEvent) => {
+        const t = e.target as HTMLElement;
+        if (t?.closest?.('[data-allow-scroll]') || t?.closest?.('.scrollable-content')) return;
+        e.preventDefault();
+      };
+      preventScrollRef.current = prevent;
+      document.addEventListener('touchmove', prevent, { passive: false });
+    };
+
+    enableScroll();
 
     const onScroll = () => {
       if (window.scrollY > 3 && !handledRef.current) {
-        setTimeout(() => lockAfterSwipe(), 250);
+        setTimeout(lockScreen, 300);
       }
     };
-
-    window.addEventListener('scroll', onScroll, { passive: true });
 
     const onResize = () => {
       if (!handledRef.current) return;
       const currentH = window.innerHeight;
       const savedH = fullscreenHeightRef.current;
-      if (savedH > 0 && currentH < savedH - 30) {
-        enableScrollForSwipe();
+      if (savedH > 0 && currentH < savedH - 40) {
+        enableScroll();
       } else if (currentH > savedH) {
         fullscreenHeightRef.current = currentH;
       }
     };
 
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
 
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
+      if (preventScrollRef.current) {
+        document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
+      }
+      body.style.height = '';
+      body.style.overflow = '';
+      body.style.overflowX = '';
+      body.style.overflowY = '';
     };
-  }, [isMobile, enableScrollForSwipe, lockAfterSwipe]);
+  }, [isMobile]);
 
   if (!isMobile || !showSlideUp) return null;
 
