@@ -8,6 +8,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#050510" />
     <meta name="screen-orientation" content="landscape" />
+    <link rel="manifest" href="/manifest.json" />
     <title>MEGA SLOTS Casino</title>
     <style>
       html, body {
@@ -27,6 +28,20 @@
       html {
         height: -webkit-fill-available;
         height: 100dvh;
+      }
+      #game-fullscreen-wrapper:fullscreen,
+      #game-fullscreen-wrapper:-webkit-full-screen {
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        background: #050510;
+      }
+      #root:fullscreen,
+      #root:-webkit-full-screen {
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        background: #050510;
       }
     </style>
   </head>

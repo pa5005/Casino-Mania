@@ -1,0 +1,11 @@
+{
+  "name": "MEGA SLOTS Casino",
+  "short_name": "MEGA SLOTS",
+  "description": "Premium Casino Slots Experience",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050510",
+  "theme_color": "#050510",
+  "icons": []
+}

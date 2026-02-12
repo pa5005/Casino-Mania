@@ -325,18 +325,43 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
   );
 }
 
-function requestFullscreen() {
-  const el = document.documentElement as any;
-  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-  else if (el.msRequestFullscreen) el.msRequestFullscreen();
+function requestFullscreen(element?: HTMLElement | null) {
+  const el = (element || document.getElementById('root') || document.documentElement) as any;
+  
+  const tryFullscreen = (target: any): Promise<void> | void => {
+    if (target.requestFullscreen) return target.requestFullscreen();
+    if (target.webkitRequestFullscreen) return target.webkitRequestFullscreen();
+    if (target.webkitEnterFullscreen) return target.webkitEnterFullscreen();
+    if (target.msRequestFullscreen) return target.msRequestFullscreen();
+    return undefined;
+  };
+
+  const result = tryFullscreen(el);
+  if (result && typeof result.catch === 'function') {
+    result.catch(() => {
+      if (el !== document.documentElement) {
+        const fallback = tryFullscreen(document.documentElement as any);
+        if (fallback && typeof fallback.catch === 'function') {
+          fallback.catch(() => {
+            window.scrollTo(0, 1);
+          });
+        }
+      }
+    });
+  }
 }
 
 function exitFullscreen() {
   const doc = document as any;
   if (doc.exitFullscreen) doc.exitFullscreen().catch(() => {});
   else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+  else if (doc.webkitCancelFullScreen) doc.webkitCancelFullScreen();
   else if (doc.msExitFullscreen) doc.msExitFullscreen();
+}
+
+function isInFullscreen(): boolean {
+  const doc = document as any;
+  return !!(doc.fullscreenElement || doc.webkitFullscreenElement || doc.webkitCurrentFullScreenElement || doc.msFullscreenElement);
 }
 
 function RotatePhoneOverlay({ onEnterFullscreen }: { onEnterFullscreen: () => void }) {
@@ -352,11 +377,10 @@ function RotatePhoneOverlay({ onEnterFullscreen }: { onEnterFullscreen: () => vo
       setIsMobile(mobile);
       setIsPortrait(portrait);
 
-      const doc = document as any;
-      const inFullscreen = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
-      setIsFullscreen(inFullscreen);
+      const inFs = isInFullscreen();
+      setIsFullscreen(inFs);
 
-      if (mobile && !portrait && !inFullscreen) {
+      if (mobile && !portrait && !inFs) {
         setShowLandscapeEntry(true);
       } else {
         setShowLandscapeEntry(false);
@@ -365,8 +389,7 @@ function RotatePhoneOverlay({ onEnterFullscreen }: { onEnterFullscreen: () => vo
     checkOrientation();
 
     const onFsChange = () => {
-      const doc = document as any;
-      const inFs = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+      const inFs = isInFullscreen();
       setIsFullscreen(inFs);
       if (inFs) setShowLandscapeEntry(false);
     };
@@ -384,12 +407,19 @@ function RotatePhoneOverlay({ onEnterFullscreen }: { onEnterFullscreen: () => vo
   }, []);
 
   const handleTapFullscreen = () => {
-    requestFullscreen();
+    const gameWrapper = document.getElementById('game-fullscreen-wrapper') || document.getElementById('root');
+    requestFullscreen(gameWrapper);
     onEnterFullscreen();
     setShowLandscapeEntry(false);
 
-    window.scrollTo(0, 1);
-    setTimeout(() => window.scrollTo(0, 0), 100);
+    setTimeout(() => {
+      window.scrollTo(0, 1);
+      setTimeout(() => window.scrollTo(0, 0), 50);
+    }, 300);
+
+    try {
+      (screen.orientation as any)?.lock?.('landscape').catch(() => {});
+    } catch {}
   };
 
   if (isMobile && isPortrait) {
@@ -709,8 +739,7 @@ function App() {
   const handleNavigate = useCallback((target: Screen, gameId?: string) => {
     if (target === "lobby") {
       setFadeOut(true);
-      const doc = document as any;
-      if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      if (isInFullscreen()) {
         exitFullscreen();
       }
       setTimeout(() => {
@@ -770,7 +799,7 @@ function App() {
         <JackpotBar />
       </div>
 
-      <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+      <div id="game-fullscreen-wrapper" style={{ flex: 1, position: "relative", overflow: "hidden" }}>
 
       {screen === "lobby" && (
         <Lobby
