@@ -175,12 +175,12 @@ interface ReelData {
   finalStartIndex: number;
 }
 
-const ACCEL_DURATION = 150;
-const MAX_SPEED = 50;
-const DECEL_DURATION = 300;
-const DECEL_DURATION_SLOW = 1200;
-const STOP_STAGGER = 150;
-const STOP_STAGGER_SLOW = 400;
+const ACCEL_DURATION = 300;
+const MAX_SPEED = 40;
+const DECEL_DURATION = 600;
+const DECEL_DURATION_SLOW = 1800;
+const STOP_STAGGER = 250;
+const STOP_STAGGER_SLOW = 600;
 const STRIP_LENGTH = 40;
 
 function easeOutBack(t: number): number {
@@ -235,10 +235,12 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const slowMoRef = useRef(false);
   const currentDecelDuration = useRef(DECEL_DURATION);
   const pendingFreeSpinsRef = useRef(0);
-  const prevStoppedRef = useRef<boolean[]>(Array(REEL_COUNT).fill(true));
   const bigWinIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const shakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reelContainerRefs = useRef<(HTMLDivElement | null)[]>(Array(REEL_COUNT).fill(null));
+  const reelOffsetsRef = useRef<number[]>(Array(REEL_COUNT).fill(0));
+  const scaleRef = useRef(1);
 
   useEffect(() => {
     SYMBOL_IMAGES.forEach(sym => {
@@ -261,14 +263,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     flashTimerRef.current = setTimeout(() => setReelStopFlash(-1), 200);
   }, [playReelStop]);
 
-  useEffect(() => {
-    for (let r = 0; r < REEL_COUNT; r++) {
-      if (reelsStopped[r] && !prevStoppedRef.current[r]) {
-        triggerReelStopEffect(r);
-      }
-    }
-    prevStoppedRef.current = [...reelsStopped];
-  }, [reelsStopped, triggerReelStopEffect]);
 
   const processSpinResult = useCallback((grid: number[][], isFreeSpinMode: boolean) => {
     const { wins: w, totalWin: baseTw } = calculateWins(grid, lineBet);
@@ -300,12 +294,12 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         }
 
         setFlashEffect(true);
-        setTimeout(() => setFlashEffect(false), 150);
+        setTimeout(() => setFlashEffect(false), 300);
         setScreenShake(true);
-        setTimeout(() => setScreenShake(false), 200);
+        setTimeout(() => setScreenShake(false), 400);
         setWinExplosion(true);
         playCoinExplosion();
-        setTimeout(() => setWinExplosion(false), 1200);
+        setTimeout(() => setWinExplosion(false), 2000);
 
         const winMultiple = tw / totalBet;
         const isEpicWin = winMultiple >= 50;
@@ -334,7 +328,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         } else {
           playWin();
           setZoomState("win-zoom");
-          setTimeout(() => setZoomState("idle"), 800);
+          setTimeout(() => setZoomState("idle"), 1500);
         }
       } else {
         useSlots.setState({ lastWin: 0 });
@@ -351,9 +345,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               setFreeSpinAwardCount(awardedFreeSpins);
               setShowFreeSpinTrigger(true);
               pendingFreeSpinsRef.current = awardedFreeSpins;
-            }, tw > 0 ? 800 : 200);
+            }, tw > 0 ? 1500 : 300);
           } else if (remaining <= 0) {
-            setTimeout(() => setShowFreeSpinEnd(true), 500);
+            setTimeout(() => setShowFreeSpinEnd(true), 800);
           }
           return remaining;
         });
@@ -364,7 +358,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           setFreeSpinAwardCount(awardedFreeSpins);
           setShowFreeSpinTrigger(true);
           pendingFreeSpinsRef.current = awardedFreeSpins;
-        }, tw > 0 ? 800 : 200);
+        }, tw > 0 ? 1500 : 300);
       }
     }, 150);
   }, [lineBet, totalBet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar, playCoinExplosion]);
@@ -398,7 +392,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     setZoomState("spin-in");
     setTimeout(() => {
       if (spinActiveRef.current) setZoomState("idle");
-    }, 200);
+    }, 400);
 
     const finalGrid: number[][] = [];
     for (let r = 0; r < REEL_COUNT; r++) {
@@ -473,9 +467,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     const decelDur = willSlowMo ? DECEL_DURATION_SLOW : DECEL_DURATION;
     currentDecelDuration.current = decelDur;
 
-    const NEAR_MISS_EXTRA_DELAY = 400;
+    const NEAR_MISS_EXTRA_DELAY = 800;
     const stopTimes = Array.from({ length: REEL_COUNT }, (_, i) => {
-      const baseTime = now + ACCEL_DURATION + 300 + i * stagger;
+      const baseTime = now + ACCEL_DURATION + 500 + i * stagger;
       if (i === nearMissReel) return baseTime + NEAR_MISS_EXTRA_DELAY;
       return baseTime;
     });
@@ -483,18 +477,18 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     let slowMoTriggered = false;
     let lionsRevealed = 0;
 
+    const prevStopped = Array(REEL_COUNT).fill(false);
+
     const animate = (timestamp: number) => {
       if (!spinActiveRef.current) return;
 
       const data = reelDataRef.current;
-      const newOffsets: number[] = [];
       const stoppedArr: boolean[] = [];
 
       for (let r = 0; r < REEL_COUNT; r++) {
         const rd = data[r];
 
         if (rd.phase === ReelPhase.IDLE) {
-          newOffsets.push(rd.targetStopOffset);
           stoppedArr.push(true);
           continue;
         }
@@ -538,12 +532,24 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           }
         }
 
-        newOffsets.push(rd.offset);
         stoppedArr.push(rd.phase === ReelPhase.IDLE);
       }
 
-      setReelOffsets([...newOffsets]);
-      setReelsStopped([...stoppedArr]);
+      const s = scaleRef.current;
+      for (let r = 0; r < REEL_COUNT; r++) {
+        reelOffsetsRef.current[r] = data[r].offset;
+        const el = reelContainerRefs.current[r];
+        if (el) {
+          el.style.transform = `translateY(${-data[r].offset * s}px)`;
+        }
+      }
+
+      for (let r = 0; r < REEL_COUNT; r++) {
+        if (stoppedArr[r] && !prevStopped[r]) {
+          prevStopped[r] = true;
+          triggerReelStopEffect(r);
+        }
+      }
 
       lionsRevealed = 0;
       for (let r = 0; r < REEL_COUNT; r++) {
@@ -567,6 +573,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       const allDone = stoppedArr.every(s => s);
       if (allDone) {
         spinActiveRef.current = false;
+        setReelOffsets([...reelOffsetsRef.current]);
+        setReelsStopped(stoppedArr);
         const grid = data.map(rd => rd.finalSymbols);
         processSpinResult(grid, isFreeSpinMode);
       } else {
@@ -651,6 +659,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const gridWidth = REEL_COUNT * actualSymSize + (REEL_COUNT - 1) * reelGap;
   const gridHeight = ROW_COUNT * actualSymSize;
   const scale = actualSymSize / SYMBOL_HEIGHT;
+  scaleRef.current = scale;
   const isFreeSpinMode = freeSpins > 0 || freeSpinTotal > 0;
 
   const getZoomTransform = () => {
@@ -916,10 +925,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                   const isStopped = reelsStopped[reelIndex];
                   const justStopped = reelStopFlash === reelIndex;
 
-                  const startIdx = Math.max(0, Math.floor(offset / SYMBOL_HEIGHT) - VISIBLE_BUFFER);
-                  const endIdx = Math.min(strip.length, startIdx + TOTAL_VISIBLE + 2);
-                  const visibleSlice = strip.slice(startIdx, endIdx);
-
                   return (
                     <div
                       key={reelIndex}
@@ -940,14 +945,15 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                           animation: "slot2d-reel-flash 0.2s ease-out forwards",
                         }} />
                       )}
-                      <div style={{
+                      <div
+                        ref={el => { reelContainerRefs.current[reelIndex] = el; }}
+                        style={{
                         position: "absolute",
                         top: 0, left: 0, width: "100%",
-                        transform: `translateY(${-(offset - startIdx * SYMBOL_HEIGHT) * scale}px)`,
+                        transform: spinning ? undefined : `translateY(${-offset * scale}px)`,
                         willChange: "transform",
                       }}>
-                        {visibleSlice.map((symIdx, sIdx) => {
-                          const globalIdx = startIdx + sIdx;
+                        {strip.map((symIdx, globalIdx) => {
                           const sym = SYMBOL_IMAGES[symIdx];
 
                           let isWinSymbol = false;
@@ -1017,19 +1023,19 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                               <img
                                 src={sym.src}
                                 alt={sym.name}
+                                loading="eager"
                                 style={{
                                   width: "88%",
                                   height: "88%",
                                   objectFit: "contain",
                                   filter: isHighlighted
                                     ? "brightness(1.4) drop-shadow(0 0 15px rgba(255,215,0,0.8)) drop-shadow(0 0 30px rgba(255,140,0,0.4))"
-                                    : spinning ? "blur(0.5px) brightness(0.9)" : "none",
+                                    : "none",
                                   animation: isLionSymbol
                                     ? "slot2d-lion-bounce 0.6s ease-in-out infinite"
                                     : isWinSymbol
                                       ? "slot2d-sym-bounce 0.5s ease-in-out infinite"
                                       : "none",
-                                  transition: "filter 0.3s ease",
                                 }}
                                 draggable={false}
                               />
