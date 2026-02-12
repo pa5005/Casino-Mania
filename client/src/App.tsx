@@ -325,7 +325,7 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
   );
 }
 
-function MobileSwipeOverlay() {
+function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: () => void }) {
   const [isMobile, setIsMobile] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
   const [barHidden, setBarHidden] = useState(false);
@@ -365,6 +365,7 @@ function MobileSwipeOverlay() {
         scrollTimer = setTimeout(() => {
           barHiddenRef.current = true;
           setBarHidden(true);
+          onBarHidden?.();
 
           body.style.height = '100%';
           body.style.overflow = 'hidden';
@@ -660,6 +661,10 @@ function App() {
   const [gameLoading, setGameLoading] = useState(false);
   const [gameLoadProgress, setGameLoadProgress] = useState(0);
   const [gameLoadName, setGameLoadName] = useState("");
+  const [mobileBarHidden, setMobileBarHidden] = useState(() => {
+    const mobile = window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    return !mobile;
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -729,12 +734,14 @@ function App() {
   return (
     <div style={{
       width: "100vw",
-      height: "100vh",
+      height: "100dvh",
       position: "relative",
       overflow: "hidden",
       display: "flex",
       flexDirection: "column",
     }}>
+      <MobileSwipeOverlay onBarHidden={() => setMobileBarHidden(true)} />
+
       {!loadingDone && (
         <LoadingScreen progress={loadProgress} loaded={assetsLoaded} />
       )}
@@ -753,6 +760,15 @@ function App() {
       </div>
 
       <div id="game-fullscreen-wrapper" style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+
+      {!mobileBarHidden && (
+        <div style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 9999,
+          pointerEvents: "all",
+        }} />
+      )}
 
       {screen === "lobby" && (
         <Lobby
@@ -778,9 +794,7 @@ function App() {
         <GameLoadingScreen progress={gameLoadProgress} gameName={gameLoadName} />
       )}
 
-      {(screen === "game2d" || screen === "game3d") && !gameLoading && (
-        <MobileSwipeOverlay />
-      )}
+      
 
       </div>
 
