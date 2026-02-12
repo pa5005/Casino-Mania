@@ -372,7 +372,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          width: `${gridWidth + 80}px`,
+          width: `${gridWidth}px`,
           maxWidth: "95vw",
           padding: "10px 0 12px",
         }}>
@@ -427,19 +427,20 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        <div style={{ position: "relative", width: `${gridWidth + 80}px`, maxWidth: "95vw" }}>
+        <div style={{ position: "relative" }}>
           <img
             src="/images/slots/frame.png"
             alt=""
             style={{
               position: "absolute",
-              top: "-30px", left: "-40px",
-              width: `calc(100% + 80px)`,
-              height: `calc(${gridHeight}px + 60px)`,
+              top: `${-gridHeight * 0.22}px`,
+              left: `${-gridWidth * 0.14}px`,
+              width: `${gridWidth * 1.28}px`,
+              height: `${gridHeight * 1.44}px`,
               objectFit: "fill",
               zIndex: 20,
               pointerEvents: "none",
-              filter: "drop-shadow(0 0 20px rgba(138,43,226,0.3))",
+              filter: "drop-shadow(0 0 25px rgba(138,43,226,0.3))",
             }}
           />
 
@@ -449,6 +450,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             justifyContent: "center",
             overflow: "hidden",
             borderRadius: "8px",
+            width: `${gridWidth}px`,
             height: `${gridHeight}px`,
             position: "relative",
             background: "rgba(5,3,15,0.6)",
