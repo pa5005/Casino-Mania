@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useSlots, SYMBOL_COLORS, SYMBOLS, type Symbol as SlotSymbol } from "../lib/stores/useSlots";
 import Symbol3D from "./Symbol3D";
 import WinEffects from "./WinEffects";
+import gsap from "gsap";
 
 const REEL_SPACING = 2.4;
 
@@ -22,7 +23,6 @@ function ReelBackground({ position }: { position: [number, number, number] }) {
 }
 
 function SpinningReel({ reelIndex, onSpinComplete }: { reelIndex: number; onSpinComplete: () => void }) {
-  const containerRef = useRef<THREE.Group>(null);
   const symbolRef = useRef<THREE.Group>(null);
   const spinning = useSlots(state => state.spinning);
   const spinCount = useSlots(state => state.spinCount);
@@ -30,18 +30,16 @@ function SpinningReel({ reelIndex, onSpinComplete }: { reelIndex: number; onSpin
   const [localSpinning, setLocalSpinning] = useState(false);
   const [displaySymbol, setDisplaySymbol] = useState<SlotSymbol>(visibleSymbols[reelIndex]);
   const [blurSymbols, setBlurSymbols] = useState<SlotSymbol[]>([]);
-  const spinTimer = useRef<NodeJS.Timeout | null>(null);
   const blurInterval = useRef<NodeJS.Timeout | null>(null);
   const hasCompleted = useRef(false);
-  const bounceRef = useRef(0);
-  const bouncing = useRef(false);
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
+  const spinProxy = useRef({ rotX: 0, posY: 0, speed: 0 });
 
   useEffect(() => {
     if (spinning) {
       setLocalSpinning(true);
       hasCompleted.current = false;
-      bouncing.current = false;
-      bounceRef.current = 0;
+      spinProxy.current = { rotX: 0, posY: 0, speed: 0 };
 
       blurInterval.current = setInterval(() => {
         setBlurSymbols([
@@ -49,24 +47,58 @@ function SpinningReel({ reelIndex, onSpinComplete }: { reelIndex: number; onSpin
           SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
           SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
         ]);
-      }, 80);
+      }, 70);
 
-      const duration = 1200 + reelIndex * 600;
-      spinTimer.current = setTimeout(() => {
-        if (blurInterval.current) clearInterval(blurInterval.current);
-        setBlurSymbols([]);
-        setLocalSpinning(false);
-        bouncing.current = true;
-        bounceRef.current = 0;
-        setDisplaySymbol(visibleSymbols[reelIndex]);
-        if (!hasCompleted.current) {
-          hasCompleted.current = true;
-          onSpinComplete();
-        }
-      }, duration);
+      if (tlRef.current) tlRef.current.kill();
+      const tl = gsap.timeline();
+      tlRef.current = tl;
+      const proxy = spinProxy.current;
+
+      const reelDelay = reelIndex * 0.15;
+
+      tl.to(proxy, {
+        speed: 15,
+        duration: 0.35,
+        ease: "power2.in",
+        delay: reelDelay,
+      });
+
+      const spinDuration = 0.8 + reelIndex * 0.5;
+      tl.to(proxy, {
+        speed: 15,
+        duration: spinDuration,
+        ease: "none",
+      });
+
+      tl.to(proxy, {
+        speed: 0,
+        duration: 0.6,
+        ease: "power3.out",
+        onComplete: () => {
+          if (blurInterval.current) clearInterval(blurInterval.current);
+          setBlurSymbols([]);
+          setDisplaySymbol(visibleSymbols[reelIndex]);
+
+          gsap.fromTo(proxy,
+            { posY: 0.25 },
+            {
+              posY: 0,
+              duration: 0.4,
+              ease: "elastic.out(1.2, 0.4)",
+              onComplete: () => {
+                setLocalSpinning(false);
+                if (!hasCompleted.current) {
+                  hasCompleted.current = true;
+                  onSpinComplete();
+                }
+              },
+            }
+          );
+        },
+      });
     }
     return () => {
-      if (spinTimer.current) clearTimeout(spinTimer.current);
+      if (tlRef.current) tlRef.current.kill();
       if (blurInterval.current) clearInterval(blurInterval.current);
     };
   }, [spinning, spinCount, reelIndex]);
@@ -79,22 +111,17 @@ function SpinningReel({ reelIndex, onSpinComplete }: { reelIndex: number; onSpin
 
   useFrame((_, delta) => {
     if (!symbolRef.current) return;
+    const proxy = spinProxy.current;
 
-    if (localSpinning) {
-      symbolRef.current.position.y = Math.sin(Date.now() * 0.02) * 0.3;
-      symbolRef.current.rotation.x += delta * 15;
-    } else if (bouncing.current) {
-      bounceRef.current += delta * 6;
-      const bounce = Math.sin(bounceRef.current * 3) * Math.exp(-bounceRef.current * 2) * 0.2;
-      symbolRef.current.position.y = bounce;
-      symbolRef.current.rotation.x = 0;
-      if (bounceRef.current > 1.5) {
-        bouncing.current = false;
-        symbolRef.current.position.y = 0;
+    if (localSpinning && proxy.speed > 0) {
+      symbolRef.current.rotation.x += delta * proxy.speed;
+      symbolRef.current.position.y = Math.sin(Date.now() * 0.015) * 0.15 * (proxy.speed / 15);
+    } else if (!localSpinning) {
+      symbolRef.current.position.y = proxy.posY;
+      symbolRef.current.rotation.x *= 0.85;
+      if (Math.abs(symbolRef.current.rotation.x) < 0.01) {
+        symbolRef.current.rotation.x = 0;
       }
-    } else {
-      symbolRef.current.position.y = 0;
-      symbolRef.current.rotation.x = 0;
     }
   });
 
@@ -109,13 +136,13 @@ function SpinningReel({ reelIndex, onSpinComplete }: { reelIndex: number; onSpin
           <group>
             {blurSymbols.length > 0 && (
               <>
-                <group position={[0, 0.6, 0]} scale={0.5}>
+                <group position={[0, 0.7, 0]} scale={0.45}>
                   <Symbol3D symbol={blurSymbols[0]} scale={0.8} />
                 </group>
-                <group position={[0, 0, 0]} scale={0.8}>
+                <group position={[0, 0, 0]} scale={0.85}>
                   <Symbol3D symbol={blurSymbols[1]} scale={0.8} />
                 </group>
-                <group position={[0, -0.6, 0]} scale={0.5}>
+                <group position={[0, -0.7, 0]} scale={0.45}>
                   <Symbol3D symbol={blurSymbols[2]} scale={0.8} />
                 </group>
               </>
@@ -269,33 +296,49 @@ function WinHighlight() {
   const lastWin = useSlots(state => state.lastWin);
   const spinning = useSlots(state => state.spinning);
   const glowRef = useRef<THREE.PointLight>(null);
+  const leftRef = useRef<THREE.PointLight>(null);
+  const rightRef = useRef<THREE.PointLight>(null);
   const [active, setActive] = useState(false);
+  const glowTlRef = useRef<gsap.core.Tween | null>(null);
 
   useEffect(() => {
     if (lastWin > 0 && !spinning) {
       setActive(true);
-      const timer = setTimeout(() => setActive(false), 3000);
-      return () => clearTimeout(timer);
-    }
-  }, [lastWin, spinning]);
 
-  useFrame((state) => {
-    if (glowRef.current && active) {
-      glowRef.current.intensity = 2 + Math.sin(state.clock.elapsedTime * 5) * 1.5;
-    } else if (glowRef.current) {
-      glowRef.current.intensity = 0;
+      if (glowRef.current) {
+        if (glowTlRef.current) glowTlRef.current.kill();
+        const proxy = { intensity: 0, sideIntensity: 0 };
+        glowTlRef.current = gsap.to(proxy, {
+          intensity: 3.5,
+          sideIntensity: 2.5,
+          duration: 0.4,
+          ease: "power2.out",
+          yoyo: true,
+          repeat: 5,
+          onUpdate: () => {
+            if (glowRef.current) glowRef.current.intensity = proxy.intensity;
+            if (leftRef.current) leftRef.current.intensity = proxy.sideIntensity;
+            if (rightRef.current) rightRef.current.intensity = proxy.sideIntensity;
+          },
+          onComplete: () => {
+            setActive(false);
+            if (glowRef.current) glowRef.current.intensity = 0;
+            if (leftRef.current) leftRef.current.intensity = 0;
+            if (rightRef.current) rightRef.current.intensity = 0;
+          },
+        });
+      }
     }
-  });
+    return () => {
+      if (glowTlRef.current) glowTlRef.current.kill();
+    };
+  }, [lastWin, spinning]);
 
   return (
     <>
       <pointLight ref={glowRef} position={[0, 0, 3]} color="#ffd700" intensity={0} distance={12} />
-      {active && lastWin > 0 && (
-        <>
-          <pointLight position={[-2.4, 0, 2]} color="#ff8c00" intensity={1.5} distance={5} />
-          <pointLight position={[2.4, 0, 2]} color="#ff8c00" intensity={1.5} distance={5} />
-        </>
-      )}
+      <pointLight ref={leftRef} position={[-2.4, 0, 2]} color="#ff8c00" intensity={0} distance={5} />
+      <pointLight ref={rightRef} position={[2.4, 0, 2]} color="#ff8c00" intensity={0} distance={5} />
     </>
   );
 }

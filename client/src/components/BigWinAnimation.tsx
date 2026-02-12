@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import gsap from "gsap";
 
 const ASSET_PATH = "/images/bigwin";
 
@@ -122,9 +123,6 @@ export default function BigWinAnimation({ visible, winAmount, onComplete }: BigW
   const [counterValue, setCounterValue] = useState(0);
   const [screenShake, setScreenShake] = useState(false);
   const [zoom, setZoom] = useState(1);
-  const rafRef = useRef<number>(0);
-  const zoomRafRef = useRef<number>(0);
-  const counterStartRef = useRef(0);
   const timeoutRefs = useRef<ReturnType<typeof setTimeout>[]>([]);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -166,14 +164,7 @@ export default function BigWinAnimation({ visible, winAmount, onComplete }: BigW
     })), []);
 
   const cleanup = useCallback(() => {
-    if (rafRef.current) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = 0;
-    }
-    if (zoomRafRef.current) {
-      cancelAnimationFrame(zoomRafRef.current);
-      zoomRafRef.current = 0;
-    }
+    gsap.killTweensOf("*");
     timeoutRefs.current.forEach(t => clearTimeout(t));
     timeoutRefs.current = [];
   }, []);
@@ -225,37 +216,23 @@ export default function BigWinAnimation({ visible, winAmount, onComplete }: BigW
     addTimeout(() => {
       setPhase(7);
       playBwSound(BW_SOUNDS.counter, 0.4);
-      counterStartRef.current = performance.now();
-      const counterDuration = 3000;
 
-      const zoomStart = performance.now();
-      const zoomDuration = 3000;
-      const animateZoom = (now: number) => {
-        const elapsed = now - zoomStart;
-        const progress = Math.min(elapsed / zoomDuration, 1);
-        const eased = progress * progress * (3 - 2 * progress);
-        setZoom(1 + eased * 0.05);
-        if (progress < 1) {
-          zoomRafRef.current = requestAnimationFrame(animateZoom);
-        } else {
-          zoomRafRef.current = 0;
-        }
-      };
-      zoomRafRef.current = requestAnimationFrame(animateZoom);
+      const zoomProxy = { value: 1 };
+      gsap.to(zoomProxy, {
+        value: 1.05,
+        duration: 3,
+        ease: "power2.inOut",
+        onUpdate: () => setZoom(zoomProxy.value),
+      });
 
-      const animate = (now: number) => {
-        const elapsed = now - counterStartRef.current;
-        const progress = Math.min(elapsed / counterDuration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        setCounterValue(Math.floor(eased * winAmount * 100) / 100);
-        if (progress < 1) {
-          rafRef.current = requestAnimationFrame(animate);
-        } else {
-          setCounterValue(winAmount);
-          rafRef.current = 0;
-        }
-      };
-      rafRef.current = requestAnimationFrame(animate);
+      const counterProxy = { value: 0 };
+      gsap.to(counterProxy, {
+        value: winAmount,
+        duration: 3,
+        ease: "power3.out",
+        onUpdate: () => setCounterValue(Math.floor(counterProxy.value * 100) / 100),
+        onComplete: () => setCounterValue(winAmount),
+      });
     }, 2500);
 
     addTimeout(() => {

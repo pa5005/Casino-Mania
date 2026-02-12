@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } fr
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
 import BigWinAnimation from "./BigWinAnimation";
+import gsap from "gsap";
 
 function useResponsiveSize() {
   const getSize = () => {
@@ -184,12 +185,12 @@ interface ReelData {
   finalStartIndex: number;
 }
 
-const ACCEL_DURATION = 300;
-const MAX_SPEED = 40;
-const DECEL_DURATION = 600;
-const DECEL_DURATION_SLOW = 1800;
-const STOP_STAGGER = 250;
-const STOP_STAGGER_SLOW = 600;
+const ACCEL_DURATION = 350;
+const MAX_SPEED = 45;
+const DECEL_DURATION = 700;
+const DECEL_DURATION_SLOW = 2000;
+const STOP_STAGGER = 280;
+const STOP_STAGGER_SLOW = 650;
 const STRIP_LENGTH = 40;
 
 function easeOutBack(t: number): number {
@@ -250,6 +251,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const reelContainerRefs = useRef<(HTMLDivElement | null)[]>(Array(REEL_COUNT).fill(null));
   const reelOffsetsRef = useRef<number[]>(Array(REEL_COUNT).fill(0));
   const scaleRef = useRef(1);
+  const gsapTimelinesRef = useRef<gsap.core.Timeline[]>([]);
+  const reelBlurRefs = useRef<(HTMLDivElement | null)[]>(Array(REEL_COUNT).fill(null));
+  const [reelBlurIntensity, setReelBlurIntensity] = useState<number[]>(Array(REEL_COUNT).fill(0));
 
   useEffect(() => {
     SYMBOL_IMAGES.forEach(sym => {
@@ -321,19 +325,18 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           setBigWinAmount(tw);
           setShowBigWinAnim(true);
           setBigWinCounter(0);
-          if (bigWinIntervalRef.current) clearInterval(bigWinIntervalRef.current);
-          const steps = 20;
-          const targetVal = tw;
-          let step = 0;
-          bigWinIntervalRef.current = setInterval(() => {
-            step++;
-            setBigWinCounter(Math.floor((step / steps) * targetVal * 100) / 100);
-            if (step >= steps) {
-              if (bigWinIntervalRef.current) clearInterval(bigWinIntervalRef.current);
-              bigWinIntervalRef.current = null;
-              setBigWinCounter(targetVal);
-            }
-          }, 80);
+          const counterProxy = { val: 0 };
+          gsap.to(counterProxy, {
+            val: tw,
+            duration: 1.6,
+            ease: "power2.out",
+            onUpdate: () => {
+              setBigWinCounter(Math.floor(counterProxy.val * 100) / 100);
+            },
+            onComplete: () => {
+              setBigWinCounter(tw);
+            },
+          });
         } else {
           playWin();
           setZoomState("win-zoom");
@@ -436,9 +439,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       }
     }
 
-    const now = performance.now();
-    const newReelData: ReelData[] = [];
     const newStrips: number[][] = [];
+    const newReelData: ReelData[] = [];
 
     for (let r = 0; r < REEL_COUNT; r++) {
       const strip: number[] = [];
@@ -460,7 +462,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         speed: 0,
         stripSymbols: strip,
         finalSymbols: finalGrid[r],
-        phaseStartTime: now,
+        phaseStartTime: 0,
         targetStopOffset,
         decelStartOffset: 0,
         finalStartIndex,
@@ -477,121 +479,157 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     currentDecelDuration.current = decelDur;
 
     const NEAR_MISS_EXTRA_DELAY = 800;
-    const stopTimes = Array.from({ length: REEL_COUNT }, (_, i) => {
-      const baseTime = now + ACCEL_DURATION + 500 + i * stagger;
-      if (i === nearMissReel) return baseTime + NEAR_MISS_EXTRA_DELAY;
-      return baseTime;
-    });
+
+    gsapTimelinesRef.current.forEach(tl => tl.kill());
+    gsapTimelinesRef.current = [];
 
     let slowMoTriggered = false;
     let lionsRevealed = 0;
+    const reelStoppedFlags = Array(REEL_COUNT).fill(false);
+    let completedReels = 0;
 
-    const prevStopped = Array(REEL_COUNT).fill(false);
+    const blurState = Array(REEL_COUNT).fill(0);
 
-    const animate = (timestamp: number) => {
-      if (!spinActiveRef.current) return;
+    for (let r = 0; r < REEL_COUNT; r++) {
+      const rd = newReelData[r];
+      const el = reelContainerRefs.current[r];
+      if (!el) continue;
 
-      const data = reelDataRef.current;
-      const stoppedArr: boolean[] = [];
+      const tl = gsap.timeline();
+      const proxy = { offset: 0, blur: 0 };
 
-      for (let r = 0; r < REEL_COUNT; r++) {
-        const rd = data[r];
+      const baseDelay = r * (stagger / 1000);
+      const extraDelay = (r === nearMissReel) ? NEAR_MISS_EXTRA_DELAY / 1000 : 0;
+      const totalFullSpeedDur = 0.5 + extraDelay;
 
-        if (rd.phase === ReelPhase.IDLE) {
-          stoppedArr.push(true);
-          continue;
-        }
+      tl.to(proxy, {
+        offset: MAX_SPEED * (ACCEL_DURATION / 16),
+        duration: ACCEL_DURATION / 1000,
+        ease: "power2.in",
+        delay: baseDelay * 0.1,
+        onUpdate: () => {
+          rd.offset = proxy.offset;
+          rd.phase = ReelPhase.ACCELERATING;
+          const s = scaleRef.current;
+          el.style.transform = `translateY(${-proxy.offset * s}px)`;
+          reelOffsetsRef.current[r] = proxy.offset;
+        },
+      });
 
-        if (rd.phase === ReelPhase.ACCELERATING) {
-          const elapsed = timestamp - rd.phaseStartTime;
-          const t = Math.min(elapsed / ACCEL_DURATION, 1);
-          rd.speed = MAX_SPEED * t;
-          rd.offset += rd.speed;
+      tl.to(proxy, {
+        blur: 1,
+        duration: 0.15,
+        ease: "power1.in",
+        onUpdate: () => {
+          blurState[r] = proxy.blur;
+          setReelBlurIntensity([...blurState]);
+        },
+      }, "<0.1");
 
-          if (t >= 1) {
-            rd.phase = ReelPhase.FULL_SPEED;
-            rd.phaseStartTime = timestamp;
-          }
-        } else if (rd.phase === ReelPhase.FULL_SPEED) {
-          const speed = slowMoRef.current ? MAX_SPEED * 0.35 : MAX_SPEED;
-          rd.speed = speed;
-          rd.offset += rd.speed;
+      const fullSpeedTarget = rd.targetStopOffset - SYMBOL_HEIGHT * 3;
+      tl.to(proxy, {
+        offset: fullSpeedTarget,
+        duration: totalFullSpeedDur,
+        ease: "none",
+        onUpdate: () => {
+          rd.offset = proxy.offset;
+          rd.phase = ReelPhase.FULL_SPEED;
+          const speed = slowMoRef.current ? 0.35 : 1;
+          const s = scaleRef.current;
+          el.style.transform = `translateY(${-proxy.offset * s}px)`;
+          reelOffsetsRef.current[r] = proxy.offset;
 
-          if (timestamp >= stopTimes[r]) {
-            rd.phase = ReelPhase.DECELERATING;
-            rd.phaseStartTime = timestamp;
-            if (rd.offset > rd.targetStopOffset) {
-              rd.offset = rd.targetStopOffset - SYMBOL_HEIGHT * 4;
+          lionsRevealed = 0;
+          for (let rr = 0; rr < REEL_COUNT; rr++) {
+            if (reelStoppedFlags[rr] && newReelData[rr].finalSymbols.includes(LION_INDEX)) {
+              lionsRevealed++;
             }
-            rd.decelStartOffset = rd.offset;
           }
-        } else if (rd.phase === ReelPhase.DECELERATING) {
-          const elapsed = timestamp - rd.phaseStartTime;
-          const dur = slowMoRef.current ? DECEL_DURATION_SLOW : currentDecelDuration.current;
-          const t = Math.min(elapsed / dur, 1);
-          const totalDist = rd.targetStopOffset - rd.decelStartOffset;
-
-          const eased = easeOutBack(t);
-          rd.offset = rd.decelStartOffset + totalDist * eased;
-
-          if (t >= 1) {
-            rd.offset = rd.targetStopOffset;
-            rd.phase = ReelPhase.IDLE;
-            rd.speed = 0;
+          if (lionsRevealed >= 2 && !slowMoTriggered && willSlowMo) {
+            slowMoTriggered = true;
+            slowMoRef.current = true;
+            setSlowMotionActive(true);
+            setLionCount(lionsRevealed);
+            setZoomState("slow-zoom");
+            playLionRoar();
+            playImpact();
+            tl.timeScale(0.35);
           }
-        }
+        },
+      });
 
-        stoppedArr.push(rd.phase === ReelPhase.IDLE);
-      }
+      const finalDur = (slowMoRef.current ? decelDur : DECEL_DURATION) / 1000;
+      tl.to(proxy, {
+        offset: rd.targetStopOffset + SYMBOL_HEIGHT * 0.08,
+        duration: finalDur * 0.85,
+        ease: "power3.out",
+        onUpdate: () => {
+          rd.offset = proxy.offset;
+          rd.phase = ReelPhase.DECELERATING;
+          const s = scaleRef.current;
+          el.style.transform = `translateY(${-proxy.offset * s}px)`;
+          reelOffsetsRef.current[r] = proxy.offset;
+        },
+      });
 
-      const s = scaleRef.current;
-      for (let r = 0; r < REEL_COUNT; r++) {
-        reelOffsetsRef.current[r] = data[r].offset;
-        const el = reelContainerRefs.current[r];
-        if (el) {
-          el.style.transform = `translateY(${-data[r].offset * s}px)`;
-        }
-      }
+      tl.to(proxy, {
+        blur: 0,
+        duration: 0.2,
+        ease: "power2.out",
+        onUpdate: () => {
+          blurState[r] = proxy.blur;
+          setReelBlurIntensity([...blurState]);
+        },
+      }, "<0.1");
 
-      for (let r = 0; r < REEL_COUNT; r++) {
-        if (stoppedArr[r] && !prevStopped[r]) {
-          prevStopped[r] = true;
+      tl.to(proxy, {
+        offset: rd.targetStopOffset,
+        duration: finalDur * 0.15,
+        ease: "back.out(3)",
+        onUpdate: () => {
+          rd.offset = proxy.offset;
+          const s = scaleRef.current;
+          el.style.transform = `translateY(${-proxy.offset * s}px)`;
+          reelOffsetsRef.current[r] = proxy.offset;
+        },
+        onComplete: () => {
+          rd.offset = rd.targetStopOffset;
+          rd.phase = ReelPhase.IDLE;
+          rd.speed = 0;
+          reelStoppedFlags[r] = true;
+          completedReels++;
+
           triggerReelStopEffect(r);
-        }
-      }
 
-      lionsRevealed = 0;
-      for (let r = 0; r < REEL_COUNT; r++) {
-        if (data[r].phase === ReelPhase.IDLE && data[r].finalSymbols.includes(LION_INDEX)) {
-          lionsRevealed++;
-        }
-      }
-      if (lionsRevealed >= 2 && !slowMoTriggered && willSlowMo) {
-        slowMoTriggered = true;
-        slowMoRef.current = true;
-        setSlowMotionActive(true);
-        setLionCount(lionsRevealed);
-        setZoomState("slow-zoom");
-        playLionRoar();
-        playImpact();
-      }
-      if (lionsRevealed > 0) {
-        setLionCount(lionsRevealed);
-      }
+          if (rd.finalSymbols.includes(LION_INDEX)) {
+            lionsRevealed = 0;
+            for (let rr = 0; rr < REEL_COUNT; rr++) {
+              if (reelStoppedFlags[rr] && newReelData[rr].finalSymbols.includes(LION_INDEX)) lionsRevealed++;
+            }
+            setLionCount(lionsRevealed);
+            if (lionsRevealed >= 2 && !slowMoTriggered && willSlowMo) {
+              slowMoTriggered = true;
+              slowMoRef.current = true;
+              setSlowMotionActive(true);
+              setZoomState("slow-zoom");
+              playLionRoar();
+              playImpact();
+              gsapTimelinesRef.current.forEach(t => t.timeScale(0.35));
+            }
+          }
 
-      const allDone = stoppedArr.every(s => s);
-      if (allDone) {
-        spinActiveRef.current = false;
-        setReelOffsets([...reelOffsetsRef.current]);
-        setReelsStopped(stoppedArr);
-        const grid = data.map(rd => rd.finalSymbols);
-        processSpinResult(grid, isFreeSpinMode);
-      } else {
-        animRef.current = requestAnimationFrame(animate);
-      }
-    };
+          if (completedReels >= REEL_COUNT) {
+            spinActiveRef.current = false;
+            setReelOffsets([...reelOffsetsRef.current]);
+            setReelsStopped(Array(REEL_COUNT).fill(true));
+            const grid = newReelData.map(rd2 => rd2.finalSymbols);
+            processSpinResult(grid, isFreeSpinMode);
+          }
+        },
+      });
 
-    animRef.current = requestAnimationFrame(animate);
+      gsapTimelinesRef.current.push(tl);
+    }
   }, [spinning, balance, totalBet, lineBet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playReelSpin, playWhoosh, playLionRoar, playImpact, processSpinResult]);
 
   const acceptFreeSpins = useCallback(() => {
@@ -621,6 +659,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     return () => {
       spinActiveRef.current = false;
       if (animRef.current) cancelAnimationFrame(animRef.current);
+      gsapTimelinesRef.current.forEach(tl => tl.kill());
+      gsapTimelinesRef.current = [];
       if (bigWinIntervalRef.current) clearInterval(bigWinIntervalRef.current);
       if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
@@ -942,6 +982,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                   const offset = reelOffsets[reelIndex];
                   const isStopped = reelsStopped[reelIndex];
                   const justStopped = reelStopFlash === reelIndex;
+                  const blurAmount = reelBlurIntensity[reelIndex] || 0;
 
                   return (
                     <div
@@ -957,11 +998,31 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                         <div style={{
                           position: "absolute",
                           top: 0, left: 0, right: 0, bottom: 0,
-                          background: "linear-gradient(180deg, rgba(255,215,0,0.3), rgba(255,215,0,0.1), rgba(255,215,0,0.3))",
+                          background: "linear-gradient(180deg, rgba(255,215,0,0.4), rgba(255,255,255,0.15), rgba(255,215,0,0.4))",
                           zIndex: 15,
                           pointerEvents: "none",
-                          animation: "slot2d-reel-flash 0.2s ease-out forwards",
+                          animation: "slot2d-reel-flash 0.25s ease-out forwards",
                         }} />
+                      )}
+
+                      {blurAmount > 0 && (
+                        <div
+                          ref={el => { reelBlurRefs.current[reelIndex] = el; }}
+                          style={{
+                            position: "absolute",
+                            top: 0, left: 0, right: 0, bottom: 0,
+                            zIndex: 14,
+                            pointerEvents: "none",
+                            background: `linear-gradient(180deg, 
+                              rgba(138,43,226,${0.08 * blurAmount}), 
+                              rgba(255,215,0,${0.03 * blurAmount}), 
+                              rgba(138,43,226,${0.08 * blurAmount}))`,
+                            backdropFilter: `blur(${blurAmount * 3}px)`,
+                            WebkitBackdropFilter: `blur(${blurAmount * 3}px)`,
+                            opacity: blurAmount,
+                            transition: "opacity 0.1s ease",
+                          }}
+                        />
                       )}
                       <div
                         ref={el => { reelContainerRefs.current[reelIndex] = el; }}
