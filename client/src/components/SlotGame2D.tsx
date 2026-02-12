@@ -1,18 +1,19 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
+import JackpotBar from "./JackpotBar";
 
 const SYMBOL_IMAGES = [
-  { id: "10", src: "/images/slots/sym_10.png", name: "10", payout: 2, weight: 28 },
-  { id: "j", src: "/images/slots/sym_j.png", name: "J", payout: 3, weight: 24 },
-  { id: "q", src: "/images/slots/sym_q.png", name: "Q", payout: 4, weight: 18 },
-  { id: "k", src: "/images/slots/sym_k.png", name: "K", payout: 5, weight: 13 },
-  { id: "a", src: "/images/slots/sym_a.png", name: "A", payout: 8, weight: 7 },
-  { id: "frog", src: "/images/slots/sym_frog.png", name: "Frog", payout: 12, weight: 4 },
-  { id: "coin", src: "/images/slots/sym_coin.png", name: "Coin", payout: 15, weight: 2 },
-  { id: "lion", src: "/images/slots/sym_lion.png", name: "Lion", payout: 20, weight: 2 },
-  { id: "dragon", src: "/images/slots/sym_dragon.png", name: "Dragon", payout: 50, weight: 1 },
-  { id: "wild", src: "/images/slots/sym_wild.png", name: "WILD", payout: 25, weight: 3 },
+  { id: "10", src: "/images/slots/sym_10.png", name: "10", pay3: 5, pay4: 15, pay5: 50, weight: 28 },
+  { id: "j", src: "/images/slots/sym_j.png", name: "J", pay3: 5, pay4: 15, pay5: 50, weight: 24 },
+  { id: "q", src: "/images/slots/sym_q.png", name: "Q", pay3: 5, pay4: 15, pay5: 50, weight: 18 },
+  { id: "k", src: "/images/slots/sym_k.png", name: "K", pay3: 10, pay4: 25, pay5: 100, weight: 13 },
+  { id: "a", src: "/images/slots/sym_a.png", name: "A", pay3: 10, pay4: 25, pay5: 100, weight: 7 },
+  { id: "frog", src: "/images/slots/sym_frog.png", name: "Frog", pay3: 15, pay4: 50, pay5: 200, weight: 4 },
+  { id: "coin", src: "/images/slots/sym_coin.png", name: "Coin", pay3: 20, pay4: 75, pay5: 300, weight: 2 },
+  { id: "lion", src: "/images/slots/sym_lion.png", name: "Lion", pay3: 0, pay4: 0, pay5: 0, weight: 2 },
+  { id: "dragon", src: "/images/slots/sym_dragon.png", name: "Dragon", pay3: 50, pay4: 200, pay5: 1000, weight: 1 },
+  { id: "wild", src: "/images/slots/sym_wild.png", name: "WILD", pay3: 50, pay4: 200, pay5: 1000, weight: 3 },
 ];
 
 const TOTAL_WEIGHT = SYMBOL_IMAGES.reduce((sum, s) => sum + s.weight, 0);
@@ -26,6 +27,25 @@ const SYMBOL_WIDTH = 140;
 const REEL_GAP = 8;
 const VISIBLE_BUFFER = 2;
 const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
+const PAYLINE_COUNT = 25;
+
+const COIN_VALUES = [0.01, 0.02, 0.05, 0.10, 0.25, 0.50, 1.00];
+const MAX_BET_LEVEL = 10;
+
+const PAYLINES: number[][] = [
+  [1,1,1,1,1], [0,0,0,0,0], [2,2,2,2,2],
+  [0,1,2,1,0], [2,1,0,1,2],
+  [0,0,1,0,0], [2,2,1,2,2],
+  [1,0,0,0,1], [1,2,2,2,1],
+  [0,1,1,1,0], [2,1,1,1,2],
+  [1,0,1,0,1], [1,2,1,2,1],
+  [0,1,0,1,0], [2,1,2,1,2],
+  [0,0,2,0,0], [2,2,0,2,2],
+  [1,1,0,1,1], [1,1,2,1,1],
+  [0,2,0,2,0], [2,0,2,0,2],
+  [0,2,2,2,0], [2,0,0,0,2],
+  [0,0,1,2,2], [2,2,1,0,0],
+];
 
 function getRandomSymbolIndex(): number {
   let rand = Math.random() * TOTAL_WEIGHT;
@@ -41,6 +61,7 @@ function generateSymbols(count: number): number[] {
 }
 
 interface WinLine {
+  lineIndex: number;
   row: number;
   count: number;
   symbolId: string;
@@ -48,16 +69,26 @@ interface WinLine {
   payout: number;
 }
 
-function calculateWins(grid: number[][], bet: number): { wins: WinLine[]; totalWin: number } {
+function getSymbolPayout(symIdx: number, count: number): number {
+  const sym = SYMBOL_IMAGES[symIdx];
+  if (count === 3) return sym.pay3;
+  if (count === 4) return sym.pay4;
+  if (count >= 5) return sym.pay5;
+  return 0;
+}
+
+function calculateWins(grid: number[][], lineBet: number): { wins: WinLine[]; totalWin: number } {
   const wins: WinLine[] = [];
   let totalWin = 0;
 
-  for (let row = 0; row < ROW_COUNT; row++) {
-    let baseSymbol = grid[0][row];
+  for (let lineIdx = 0; lineIdx < PAYLINES.length; lineIdx++) {
+    const line = PAYLINES[lineIdx];
+    let baseSymbol = grid[0][line[0]];
     if (baseSymbol === WILD_INDEX) {
       for (let reel = 1; reel < REEL_COUNT; reel++) {
-        if (grid[reel][row] !== WILD_INDEX && grid[reel][row] !== LION_INDEX) {
-          baseSymbol = grid[reel][row];
+        const s = grid[reel][line[reel]];
+        if (s !== WILD_INDEX && s !== LION_INDEX) {
+          baseSymbol = s;
           break;
         }
       }
@@ -69,10 +100,10 @@ function calculateWins(grid: number[][], bet: number): { wins: WinLine[]; totalW
     let hasWild = false;
 
     for (let reel = 0; reel < REEL_COUNT; reel++) {
-      const sym = grid[reel][row];
+      const sym = grid[reel][line[reel]];
       if (sym === baseSymbol || sym === WILD_INDEX) {
         count++;
-        positions.push([reel, row]);
+        positions.push([reel, line[reel]]);
         if (sym === WILD_INDEX) hasWild = true;
       } else {
         break;
@@ -80,12 +111,11 @@ function calculateWins(grid: number[][], bet: number): { wins: WinLine[]; totalW
     }
 
     if (count >= 3) {
-      const sym = SYMBOL_IMAGES[baseSymbol];
-      const countMultiplier = count === 3 ? 1 : count === 4 ? 3 : 8;
+      const basePay = getSymbolPayout(baseSymbol, count);
       const wildMultiplier = hasWild ? 2 : 1;
-      const payout = bet * sym.payout * countMultiplier * wildMultiplier;
+      const payout = lineBet * basePay * wildMultiplier;
       totalWin += payout;
-      wins.push({ row, count, symbolId: sym.id, positions, payout });
+      wins.push({ lineIndex: lineIdx, row: line[0], count, symbolId: SYMBOL_IMAGES[baseSymbol].id, positions, payout });
     }
   }
 
@@ -150,10 +180,13 @@ function easeOutBack(t: number): number {
 
 export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
-  const bet = useSlots(s => s.bet);
-  const increaseBet = useSlots(s => s.increaseBet);
-  const decreaseBet = useSlots(s => s.decreaseBet);
   const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playLionRoar, playFreeSpins, playBetChange, playWhoosh, playCoinExplosion, isMuted, toggleMute } = useAudio();
+
+  const [coinValueIdx, setCoinValueIdx] = useState(2);
+  const [betLevel, setBetLevel] = useState(1);
+  const coinValue = COIN_VALUES[coinValueIdx];
+  const lineBet = coinValue * betLevel;
+  const totalBet = lineBet * PAYLINE_COUNT;
 
   const [spinning, setSpinning] = useState(false);
   const [wins, setWins] = useState<WinLine[]>([]);
@@ -225,11 +258,12 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   }, [reelsStopped, triggerReelStopEffect]);
 
   const processSpinResult = useCallback((grid: number[][], isFreeSpinMode: boolean) => {
-    const { wins: w, totalWin: baseTw } = calculateWins(grid, bet);
+    const { wins: w, totalWin: baseTw } = calculateWins(grid, lineBet);
     const { count: lCount, positions: lPositions } = countLionsInGrid(grid);
     const awardedFreeSpins = getFreeSpinsCount(lCount);
 
-    const tw = isFreeSpinMode ? baseTw * FREE_SPIN_MULTIPLIER : baseTw;
+    const scatterPay = lCount >= 3 ? totalBet * 2 : 0;
+    const tw = (isFreeSpinMode ? baseTw * FREE_SPIN_MULTIPLIER : baseTw) + scatterPay;
 
     const lp = new Set<string>();
     lPositions.forEach(([rx, ry]) => lp.add(`${rx}-${ry}`));
@@ -260,7 +294,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         playCoinExplosion();
         setTimeout(() => setWinExplosion(false), 2000);
 
-        const isBigWin = tw >= bet * 10;
+        const winMultiple = tw / totalBet;
+        const isEpicWin = winMultiple >= 50;
+        const isMegaWin = winMultiple >= 30;
+        const isBigWin = winMultiple >= 15;
         if (isBigWin) {
           playBigWin();
           playImpact();
@@ -316,17 +353,17 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         }, tw > 0 ? 1500 : 300);
       }
     }, 150);
-  }, [bet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar, playCoinExplosion]);
+  }, [lineBet, totalBet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar, playCoinExplosion]);
 
   const startSpin = useCallback(() => {
     if (spinning) return;
     if (showFreeSpinTrigger || showFreeSpinEnd) return;
 
     const isFreeSpinMode = freeSpins > 0;
-    if (!isFreeSpinMode && balance < bet) return;
+    if (!isFreeSpinMode && balance < totalBet) return;
 
     if (!isFreeSpinMode) {
-      useSlots.setState(s => ({ balance: s.balance - bet, lastWin: 0 }));
+      useSlots.setState(s => ({ balance: s.balance - totalBet, lastWin: 0 }));
     }
 
     setShowWin(false);
@@ -369,7 +406,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         }
       }
       if (sym === WILD_INDEX || sym === LION_INDEX) continue;
-      if (SYMBOL_IMAGES[sym].payout >= 8) {
+      if (SYMBOL_IMAGES[sym].pay3 >= 10) {
         let matchCount = 0;
         for (let r = 0; r < REEL_COUNT - 1; r++) {
           if (finalGrid[r][row] === sym || finalGrid[r][row] === WILD_INDEX) matchCount++;
@@ -524,7 +561,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     };
 
     animRef.current = requestAnimationFrame(animate);
-  }, [spinning, balance, bet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playReelSpin, playWhoosh, playLionRoar, playImpact, processSpinResult]);
+  }, [spinning, balance, totalBet, lineBet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playReelSpin, playWhoosh, playLionRoar, playImpact, processSpinResult]);
 
   const acceptFreeSpins = useCallback(() => {
     const awarded = pendingFreeSpinsRef.current;
@@ -787,7 +824,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             padding: "6px 8px",
             display: "flex", alignItems: "center", gap: "8px",
           }}>
-            <button onClick={() => { decreaseBet(); playBetChange(); }} disabled={spinning || isFreeSpinMode} style={{
+            <button onClick={() => {
+              if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
+              else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
+            }} disabled={spinning || isFreeSpinMode} style={{
               width: "32px", height: "32px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
@@ -797,11 +837,15 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               display: "flex", alignItems: "center", justifyContent: "center",
               opacity: spinning || isFreeSpinMode ? 0.5 : 1,
             }}>−</button>
-            <div style={{ textAlign: "center", minWidth: "70px" }}>
-              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "9px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
-              <div style={{ color: "#fff", fontSize: "16px", fontWeight: "bold" }}>${bet}</div>
+            <div style={{ textAlign: "center", minWidth: "90px" }}>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>TOTAL BET</div>
+              <div style={{ color: "#fff", fontSize: "15px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+              <div style={{ color: "rgba(255,255,255,0.35)", fontSize: "7px" }}>LV{betLevel} · {coinValue.toFixed(2)}</div>
             </div>
-            <button onClick={() => { increaseBet(); playBetChange(); }} disabled={spinning || isFreeSpinMode} style={{
+            <button onClick={() => {
+              if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
+              else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
+            }} disabled={spinning || isFreeSpinMode} style={{
               width: "32px", height: "32px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
@@ -1110,7 +1154,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                 animation: zoomState === "big-win" ? "slot2d-text-pulse 0.4s ease-in-out infinite" : "slot2d-text-pulse 0.6s ease-in-out infinite",
                 textShadow: zoomState === "big-win" ? "0 0 30px rgba(255,215,0,0.8), 0 0 60px rgba(255,140,0,0.4)" : "0 0 15px rgba(255,215,0,0.5)",
                 fontWeight: "bold",
-              }}>{zoomState === "big-win" ? "MEGA WIN" : "YOU WIN"}</div>
+              }}>{zoomState === "big-win" ? (totalWin >= totalBet * 50 ? "EPIC WIN" : totalWin >= totalBet * 30 ? "MEGA WIN" : "BIG WIN") : "YOU WIN"}</div>
               <div style={{
                 fontSize: zoomState === "big-win" ? "56px" : "36px",
                 fontWeight: "900",
@@ -1130,11 +1174,11 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                   color: "rgba(255,215,0,0.6)", fontSize: "12px", marginTop: "8px",
                   letterSpacing: "3px", textTransform: "uppercase",
                   animation: "slot2d-text-pulse 0.8s ease-in-out infinite",
-                }}>{totalWin >= bet * 20 ? "LEGENDARY" : "INCREDIBLE"}</div>
+                }}>{totalWin >= totalBet * 50 ? "LEGENDARY" : totalWin >= totalBet * 30 ? "EPIC" : "INCREDIBLE"}</div>
               )}
               {wins.map((w, i) => (
                 <div key={i} style={{ color: "rgba(255,255,255,0.7)", fontSize: "11px", marginTop: "4px" }}>
-                  {w.count}x {SYMBOL_IMAGES.find(s => s.id === w.symbolId)?.name} — Row {w.row + 1}
+                  {w.count}x {SYMBOL_IMAGES.find(s => s.id === w.symbolId)?.name} — Line {w.lineIndex + 1} — ${w.payout.toFixed(2)}
                 </div>
               ))}
               {isFreeSpinMode && (
@@ -1169,7 +1213,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
           <button
             onClick={startSpin}
-            disabled={spinning || (!isFreeSpinMode && balance < bet) || showFreeSpinTrigger || showFreeSpinEnd}
+            disabled={spinning || (!isFreeSpinMode && balance < totalBet) || showFreeSpinTrigger || showFreeSpinEnd}
             style={{
               width: "90px", height: "90px",
               borderRadius: "50%",
