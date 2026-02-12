@@ -745,6 +745,7 @@ function App() {
 
       <SoundManager />
 
+      {screen === "lobby" && (
       <div style={{
         position: "relative",
         zIndex: 100,
@@ -755,6 +756,7 @@ function App() {
       }}>
         <JackpotBar />
       </div>
+      )}
 
       <div id="game-fullscreen-wrapper" style={{ flex: 1, position: "relative", overflow: "hidden" }}>
 

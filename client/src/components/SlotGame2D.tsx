@@ -704,11 +704,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const isMobile = vw < 800 || isRotatedMobile;
   const reelGap = isMobile ? 3 : REEL_GAP;
 
-  const jackpotBarHeight = isRotatedMobile ? 28 : isMobile ? 28 : 0;
   const topBarHeight = isRotatedMobile ? 22 : isMobile ? 24 : 50;
   const bottomControlsHeight = isRotatedMobile ? 38 : isMobile ? 44 : 90;
   const framePadding = isRotatedMobile ? 6 : isMobile ? 8 : 28;
-  const availableHeight = vh - topBarHeight - bottomControlsHeight - framePadding - jackpotBarHeight;
+  const availableHeight = vh - topBarHeight - bottomControlsHeight - framePadding;
   const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
 
   const maxGridWidth = Math.min(vw - (isMobile ? 8 : 24), 740);
