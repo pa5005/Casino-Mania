@@ -156,7 +156,33 @@ const MAX_SPEED = 55;
 const DECEL_DURATION = 900;
 const STOP_STAGGER = 350;
 
+const GAME_IMAGES = [
+  ...SYMBOLS.map(s => s.src),
+  "/images/slots3/frame.png",
+  "/images/slots/spin_button.png",
+];
+
 export default function SlotGame3({ onBack }: { onBack: () => void }) {
+  const [imagesLoaded, setImagesLoaded] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
+
+  useEffect(() => {
+    let loaded = 0;
+    const total = GAME_IMAGES.length;
+    let cancelled = false;
+    GAME_IMAGES.forEach(src => {
+      const img = new Image();
+      img.onload = img.onerror = () => {
+        if (cancelled) return;
+        loaded++;
+        setLoadProgress(Math.round((loaded / total) * 100));
+        if (loaded >= total) setImagesLoaded(true);
+      };
+      img.src = src;
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   const balance = useSlots(s => s.balance);
   const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playBetChange, playWhoosh, playCoinExplosion, isMuted, toggleMute } = useAudio();
 
@@ -210,14 +236,14 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
   }, []);
 
   const reelGap = isMobile ? 2 : REEL_GAP;
-  const topBarHeight = isRotatedMobile ? 22 : isMobile ? 24 : 50;
-  const bottomControlsHeight = isRotatedMobile ? 38 : isMobile ? 44 : 90;
+  const topBarHeight = isRotatedMobile ? 18 : isMobile ? 20 : 50;
+  const bottomControlsHeight = isRotatedMobile ? 34 : isMobile ? 40 : 90;
   const framePadding = isRotatedMobile ? 6 : isMobile ? 8 : 28;
   const availableHeight = h - topBarHeight - bottomControlsHeight - framePadding;
   const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
   const maxGridWidth = Math.min(w - (isMobile ? 8 : 24), 740);
   const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
-  const maxSymCap = isRotatedMobile ? 75 : isMobile ? 85 : SYMBOL_SIZE;
+  const maxSymCap = isRotatedMobile ? 65 : isMobile ? 75 : SYMBOL_SIZE;
   const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, maxSymCap));
 
   useEffect(() => {
@@ -529,6 +555,39 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
     };
   }, []);
 
+  if (!imagesLoaded) {
+    return (
+      <div style={{
+        width: "100%", height: "100%",
+        background: "#050510",
+        display: "flex", flexDirection: "column",
+        alignItems: "center", justifyContent: "center",
+        fontFamily: "'Inter', sans-serif",
+      }}>
+        <div style={{ color: "#00e5ff", fontSize: "18px", fontWeight: "bold", marginBottom: "16px" }}>
+          Classic Gems
+        </div>
+        <div style={{
+          width: "200px", height: "6px",
+          background: "rgba(255,255,255,0.1)",
+          borderRadius: "3px",
+          overflow: "hidden",
+        }}>
+          <div style={{
+            width: `${loadProgress}%`,
+            height: "100%",
+            background: "linear-gradient(90deg, #00e5ff, #00bcd4)",
+            borderRadius: "3px",
+            transition: "width 0.2s ease",
+          }} />
+        </div>
+        <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "12px", marginTop: "8px" }}>
+          {loadProgress}%
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{
       width: "100%",
@@ -633,47 +692,63 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
             </span>
           </div>
 
+          {!isMobile && (
           <div style={{
             background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
             border: "1px solid rgba(138,43,226,0.4)",
-            borderRadius: isRotatedMobile ? "8px" : isMobile ? "10px" : "20px",
-            padding: isRotatedMobile ? "1px 3px" : isMobile ? "2px 4px" : "6px 8px",
-            display: "flex", alignItems: "center", gap: isMobile ? "2px" : "8px",
+            borderRadius: "20px",
+            padding: "6px 8px",
+            display: "flex", alignItems: "center", gap: "8px",
           }}>
             <button onClick={() => {
               if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
               else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
             }} disabled={spinning} style={{
-              width: isRotatedMobile ? "18px" : isMobile ? "20px" : "32px", height: isRotatedMobile ? "18px" : isMobile ? "20px" : "32px",
+              width: "32px", height: "32px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
               border: "1px solid rgba(138,43,226,0.5)",
-              color: "#fff", fontSize: isRotatedMobile ? "11px" : isMobile ? "12px" : "18px",
+              color: "#fff", fontSize: "18px",
               cursor: spinning ? "not-allowed" : "pointer",
               display: "flex", alignItems: "center", justifyContent: "center",
               opacity: spinning ? 0.5 : 1,
               padding: 0,
             }}>−</button>
-            <div style={{ textAlign: "center", minWidth: isRotatedMobile ? "38px" : isMobile ? "45px" : "90px" }}>
-              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "5px" : isMobile ? "6px" : "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
-              <div style={{ color: "#fff", fontSize: isRotatedMobile ? "9px" : isMobile ? "11px" : "15px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
-              <div style={{ color: "rgba(255,255,255,0.35)", fontSize: isRotatedMobile ? "5px" : isMobile ? "5px" : "7px" }}>LV{betLevel} · {coinValue.toFixed(2)}</div>
+            <div style={{ textAlign: "center", minWidth: "90px" }}>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
+              <div style={{ color: "#fff", fontSize: "15px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+              <div style={{ color: "rgba(255,255,255,0.35)", fontSize: "7px" }}>LV{betLevel} · {coinValue.toFixed(2)}</div>
             </div>
             <button onClick={() => {
               if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
               else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
             }} disabled={spinning} style={{
-              width: isRotatedMobile ? "18px" : isMobile ? "20px" : "32px", height: isRotatedMobile ? "18px" : isMobile ? "20px" : "32px",
+              width: "32px", height: "32px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
               border: "1px solid rgba(138,43,226,0.5)",
-              color: "#fff", fontSize: isRotatedMobile ? "11px" : isMobile ? "12px" : "18px",
+              color: "#fff", fontSize: "18px",
               cursor: spinning ? "not-allowed" : "pointer",
               display: "flex", alignItems: "center", justifyContent: "center",
               opacity: spinning ? 0.5 : 1,
               padding: 0,
             }}>+</button>
           </div>
+          )}
+
+          {isMobile && (
+            <div style={{
+              background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+              border: "1px solid rgba(138,43,226,0.3)",
+              borderRadius: isRotatedMobile ? "6px" : "8px",
+              padding: isRotatedMobile ? "1px 6px" : "2px 8px",
+            }}>
+              <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : "6px", letterSpacing: "1px", textAlign: "center" }}>LAST WIN</div>
+              <div style={{ color: totalWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "9px" : "10px", fontWeight: "bold", textAlign: "center" }}>
+                ${totalWin > 0 ? totalWin.toFixed(2) : "0.00"}
+              </div>
+            </div>
+          )}
       </div>
 
       <div style={{
@@ -875,28 +950,73 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: isRotatedMobile ? "5px" : isMobile ? "6px" : "16px",
-        padding: isRotatedMobile ? "2px 8px" : isMobile ? "3px 10px" : "10px 16px",
+        gap: isRotatedMobile ? "4px" : isMobile ? "5px" : "16px",
+        padding: isRotatedMobile ? "2px 4px" : isMobile ? "2px 6px" : "10px 16px",
       }}>
+        {isMobile && (
+        <div style={{
+          background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+          border: "1px solid rgba(138,43,226,0.4)",
+          borderRadius: isRotatedMobile ? "6px" : "8px",
+          padding: isRotatedMobile ? "1px 2px" : "1px 3px",
+          display: "flex", alignItems: "center", gap: "2px",
+        }}>
+          <button onClick={() => {
+            if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
+            else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
+          }} disabled={spinning} style={{
+            width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
+            borderRadius: "50%",
+            background: "rgba(138,43,226,0.3)",
+            border: "1px solid rgba(138,43,226,0.5)",
+            color: "#fff", fontSize: isRotatedMobile ? "10px" : "11px",
+            cursor: spinning ? "not-allowed" : "pointer",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            opacity: spinning ? 0.5 : 1,
+            padding: 0,
+          }}>−</button>
+          <div style={{ textAlign: "center", minWidth: isRotatedMobile ? "30px" : "36px" }}>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : "5px", letterSpacing: "1px" }}>BET</div>
+            <div style={{ color: "#fff", fontSize: isRotatedMobile ? "8px" : "9px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+          </div>
+          <button onClick={() => {
+            if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
+            else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
+          }} disabled={spinning} style={{
+            width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
+            borderRadius: "50%",
+            background: "rgba(138,43,226,0.3)",
+            border: "1px solid rgba(138,43,226,0.5)",
+            color: "#fff", fontSize: isRotatedMobile ? "10px" : "11px",
+            cursor: spinning ? "not-allowed" : "pointer",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            opacity: spinning ? 0.5 : 1,
+            padding: 0,
+          }}>+</button>
+        </div>
+        )}
+
+        {!isMobile && (
         <div style={{
           textAlign: "center",
           background: "rgba(15,8,40,0.8)",
-          borderRadius: isRotatedMobile ? "6px" : isMobile ? "8px" : "12px",
-          padding: isRotatedMobile ? "1px 6px" : isMobile ? "2px 8px" : "6px 16px",
+          borderRadius: "12px",
+          padding: "6px 16px",
           border: "1px solid rgba(138,43,226,0.3)",
         }}>
-          <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : isMobile ? "6px" : "9px", letterSpacing: "1px" }}>LAST WIN</div>
-          <div style={{ color: totalWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "9px" : isMobile ? "10px" : "14px", fontWeight: "bold" }}>
+          <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "9px", letterSpacing: "1px" }}>LAST WIN</div>
+          <div style={{ color: totalWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: "14px", fontWeight: "bold" }}>
             ${totalWin > 0 ? totalWin.toFixed(2) : "0.00"}
           </div>
         </div>
+        )}
 
         <button
           onClick={startSpin}
           disabled={spinning || balance < totalBet}
           style={{
-            width: isRotatedMobile ? "36px" : isMobile ? "48px" : "90px",
-            height: isRotatedMobile ? "36px" : isMobile ? "48px" : "90px",
+            width: isRotatedMobile ? "32px" : isMobile ? "40px" : "90px",
+            height: isRotatedMobile ? "32px" : isMobile ? "40px" : "90px",
             borderRadius: "50%",
             border: isMobile ? "2px solid" : "3px solid",
             borderColor: spinning ? "rgba(100,100,100,0.5)" : "#00e5ff",

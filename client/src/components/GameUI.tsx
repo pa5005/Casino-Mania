@@ -137,41 +137,57 @@ export default function GameUI() {
           </span>
         </div>
 
+        {!isMobile && (
         <div style={{
           background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
           border: "1px solid rgba(138,43,226,0.4)",
-          borderRadius: isRotatedMobile ? "8px" : isMobile ? "10px" : "20px",
-          padding: isRotatedMobile ? "1px 3px" : isMobile ? "2px 4px" : "6px 8px",
-          display: "flex", alignItems: "center", gap: isMobile ? "2px" : "8px",
+          borderRadius: "20px",
+          padding: "6px 8px",
+          display: "flex", alignItems: "center", gap: "8px",
           backdropFilter: "blur(10px)",
         }}>
           <button onClick={decreaseBet} disabled={spinning} style={{
-            width: isRotatedMobile ? "18px" : isMobile ? "20px" : "32px", height: isRotatedMobile ? "18px" : isMobile ? "20px" : "32px",
+            width: "32px", height: "32px",
             borderRadius: "50%",
             background: "rgba(138,43,226,0.3)",
             border: "1px solid rgba(138,43,226,0.5)",
-            color: "#fff", fontSize: isRotatedMobile ? "11px" : isMobile ? "12px" : "18px",
+            color: "#fff", fontSize: "18px",
             cursor: spinning ? "not-allowed" : "pointer",
             display: "flex", alignItems: "center", justifyContent: "center",
             opacity: spinning ? 0.5 : 1,
             padding: 0,
           }}>−</button>
-          <div style={{ textAlign: "center", minWidth: isRotatedMobile ? "38px" : isMobile ? "45px" : "90px" }}>
-            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "5px" : isMobile ? "6px" : "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
-            <div style={{ color: "#fff", fontSize: isRotatedMobile ? "9px" : isMobile ? "11px" : "15px", fontWeight: "bold" }}>${bet}</div>
+          <div style={{ textAlign: "center", minWidth: "90px" }}>
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
+            <div style={{ color: "#fff", fontSize: "15px", fontWeight: "bold" }}>${bet}</div>
           </div>
           <button onClick={increaseBet} disabled={spinning} style={{
-            width: isRotatedMobile ? "18px" : isMobile ? "20px" : "32px", height: isRotatedMobile ? "18px" : isMobile ? "20px" : "32px",
+            width: "32px", height: "32px",
             borderRadius: "50%",
             background: "rgba(138,43,226,0.3)",
             border: "1px solid rgba(138,43,226,0.5)",
-            color: "#fff", fontSize: isRotatedMobile ? "11px" : isMobile ? "12px" : "18px",
+            color: "#fff", fontSize: "18px",
             cursor: spinning ? "not-allowed" : "pointer",
             display: "flex", alignItems: "center", justifyContent: "center",
             opacity: spinning ? 0.5 : 1,
             padding: 0,
           }}>+</button>
         </div>
+        )}
+
+        {isMobile && (
+          <div style={{
+            background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+            border: "1px solid rgba(138,43,226,0.3)",
+            borderRadius: isRotatedMobile ? "6px" : "8px",
+            padding: isRotatedMobile ? "1px 6px" : "2px 8px",
+          }}>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : "6px", letterSpacing: "1px", textAlign: "center" }}>LAST WIN</div>
+            <div style={{ color: lastWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "9px" : "10px", fontWeight: "bold", textAlign: "center" }}>
+              ${lastWin > 0 ? lastWin : "0"}
+            </div>
+          </div>
+        )}
       </div>
 
       <div style={{ flex: 1 }} />
@@ -181,29 +197,68 @@ export default function GameUI() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: isRotatedMobile ? "5px" : isMobile ? "6px" : "16px",
-        padding: isRotatedMobile ? "2px 8px" : isMobile ? "3px 10px" : "10px 16px",
+        gap: isRotatedMobile ? "4px" : isMobile ? "5px" : "16px",
+        padding: isRotatedMobile ? "2px 4px" : isMobile ? "2px 6px" : "10px 16px",
         pointerEvents: "auto",
       }}>
+          {isMobile && (
+          <div style={{
+            background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+            border: "1px solid rgba(138,43,226,0.4)",
+            borderRadius: isRotatedMobile ? "6px" : "8px",
+            padding: isRotatedMobile ? "1px 2px" : "1px 3px",
+            display: "flex", alignItems: "center", gap: "2px",
+          }}>
+            <button onClick={decreaseBet} disabled={spinning} style={{
+              width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
+              borderRadius: "50%",
+              background: "rgba(138,43,226,0.3)",
+              border: "1px solid rgba(138,43,226,0.5)",
+              color: "#fff", fontSize: isRotatedMobile ? "10px" : "11px",
+              cursor: spinning ? "not-allowed" : "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              opacity: spinning ? 0.5 : 1,
+              padding: 0,
+            }}>−</button>
+            <div style={{ textAlign: "center", minWidth: isRotatedMobile ? "30px" : "36px" }}>
+              <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : "5px", letterSpacing: "1px" }}>BET</div>
+              <div style={{ color: "#fff", fontSize: isRotatedMobile ? "8px" : "9px", fontWeight: "bold" }}>${bet}</div>
+            </div>
+            <button onClick={increaseBet} disabled={spinning} style={{
+              width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
+              borderRadius: "50%",
+              background: "rgba(138,43,226,0.3)",
+              border: "1px solid rgba(138,43,226,0.5)",
+              color: "#fff", fontSize: isRotatedMobile ? "10px" : "11px",
+              cursor: spinning ? "not-allowed" : "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              opacity: spinning ? 0.5 : 1,
+              padding: 0,
+            }}>+</button>
+          </div>
+          )}
+
+          {!isMobile && (
           <div style={{
             textAlign: "center",
             background: "rgba(15,8,40,0.8)",
-            borderRadius: isRotatedMobile ? "6px" : isMobile ? "8px" : "12px",
-            padding: isRotatedMobile ? "1px 6px" : isMobile ? "2px 8px" : "6px 16px",
+            borderRadius: "12px",
+            padding: "6px 16px",
             border: "1px solid rgba(138,43,226,0.3)",
           }}>
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : isMobile ? "6px" : "9px", letterSpacing: "1px" }}>LAST WIN</div>
-            <div style={{ color: lastWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "9px" : isMobile ? "10px" : "14px", fontWeight: "bold" }}>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "9px", letterSpacing: "1px" }}>LAST WIN</div>
+            <div style={{ color: lastWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: "14px", fontWeight: "bold" }}>
               ${lastWin > 0 ? lastWin : "0"}
             </div>
           </div>
+          )}
 
           <button
             onClick={handleSpin}
             disabled={spinning || balance < bet}
             style={{
-              width: isRotatedMobile ? "36px" : isMobile ? "48px" : "90px",
-              height: isRotatedMobile ? "36px" : isMobile ? "48px" : "90px",
+              width: isRotatedMobile ? "32px" : isMobile ? "40px" : "90px",
+              height: isRotatedMobile ? "32px" : isMobile ? "40px" : "90px",
               borderRadius: "50%",
               border: isMobile ? "2px solid" : "3px solid",
               borderColor: spinning ? "rgba(100,100,100,0.5)" : "#ffd700",
