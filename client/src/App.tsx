@@ -328,8 +328,8 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
 function MobileSwipeOverlay() {
   const [isMobile, setIsMobile] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
-  const [showSwipeUp, setShowSwipeUp] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
+  const [barHidden, setBarHidden] = useState(false);
+  const barHiddenRef = useRef(false);
 
   useEffect(() => {
     const check = () => {
@@ -337,13 +337,6 @@ function MobileSwipeOverlay() {
       const portrait = window.innerHeight > window.innerWidth;
       setIsMobile(mobile);
       setIsPortrait(portrait);
-
-      if (mobile && !portrait && !dismissed) {
-        setShowSwipeUp(true);
-      }
-      if (portrait) {
-        setDismissed(false);
-      }
     };
     check();
     window.addEventListener("resize", check);
@@ -352,39 +345,42 @@ function MobileSwipeOverlay() {
       window.removeEventListener("resize", check);
       window.removeEventListener("orientationchange", check);
     };
-  }, [dismissed]);
+  }, []);
 
   useEffect(() => {
-    if (!showSwipeUp || dismissed) return;
+    if (!isMobile || isPortrait || barHiddenRef.current) return;
 
-    const html = document.documentElement;
     const body = document.body;
-    const root = document.getElementById('root');
-
-    html.style.height = 'auto';
-    html.style.overflow = 'auto';
-    body.style.height = 'auto';
+    body.style.height = '200vh';
     body.style.overflow = 'auto';
-    body.style.minHeight = 'calc(100vh + 1px)';
+    body.style.overflowX = 'hidden';
     body.style.overflowY = 'scroll';
-    if (root) root.style.minHeight = 'calc(100vh + 1px)';
-
     window.scrollTo(0, 0);
 
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+
     const onScroll = () => {
-      if (window.scrollY > 0) {
-        setTimeout(() => {
-          html.style.height = '';
-          html.style.overflow = '';
-          body.style.height = '';
+      if (window.scrollY > 5 && !barHiddenRef.current) {
+        if (scrollTimer) clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          barHiddenRef.current = true;
+          setBarHidden(true);
+
+          body.style.height = '100%';
           body.style.overflow = 'hidden';
-          body.style.minHeight = '';
+          body.style.overflowX = '';
           body.style.overflowY = '';
-          if (root) root.style.minHeight = '';
           window.scrollTo(0, 0);
-          setShowSwipeUp(false);
-          setDismissed(true);
-        }, 400);
+
+          const preventScroll = (e: TouchEvent) => {
+            const target = e.target as HTMLElement;
+            if (target && (target.closest('.scrollable-content') || target.closest('[data-allow-scroll]'))) {
+              return;
+            }
+            e.preventDefault();
+          };
+          document.body.addEventListener('touchmove', preventScroll, { passive: false });
+        }, 300);
       }
     };
 
@@ -392,15 +388,15 @@ function MobileSwipeOverlay() {
 
     return () => {
       window.removeEventListener('scroll', onScroll);
-      html.style.height = '';
-      html.style.overflow = '';
-      body.style.height = '';
-      body.style.overflow = 'hidden';
-      body.style.minHeight = '';
-      body.style.overflowY = '';
-      if (root) root.style.minHeight = '';
+      if (scrollTimer) clearTimeout(scrollTimer);
+      if (!barHiddenRef.current) {
+        body.style.height = '';
+        body.style.overflow = 'hidden';
+        body.style.overflowX = '';
+        body.style.overflowY = '';
+      }
     };
-  }, [showSwipeUp, dismissed]);
+  }, [isMobile, isPortrait]);
 
   if (isMobile && isPortrait) {
     return (
@@ -478,19 +474,17 @@ function MobileSwipeOverlay() {
     );
   }
 
-  if (isMobile && showSwipeUp && !dismissed) {
+  if (isMobile && !isPortrait && !barHidden) {
     return (
       <div
         style={{
-          position: "absolute",
+          position: "fixed",
           top: 0,
           left: 0,
-          right: 0,
-          bottom: 0,
+          width: "100%",
+          height: "100%",
           zIndex: 10000,
           background: "rgba(0, 0, 0, 0.88)",
-          backdropFilter: "blur(8px)",
-          WebkitBackdropFilter: "blur(8px)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -525,15 +519,7 @@ function MobileSwipeOverlay() {
           textShadow: "0 0 25px rgba(255,255,255,0.4)",
           marginTop: "6px",
         }}>
-          SWIPE UP
-        </div>
-
-        <div style={{
-          fontSize: "clamp(11px, 2.5vw, 14px)",
-          color: "rgba(255,255,255,0.45)",
-          textAlign: "center",
-        }}>
-          to hide address bar
+          Slide up to jump screen.
         </div>
 
         <style>{`
