@@ -1,10 +1,77 @@
 import { create } from "zustand";
 
+let audioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext {
+  if (!audioCtx) {
+    audioCtx = new AudioContext();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+const bufferCache = new Map<string, AudioBuffer>();
+
+async function loadBuffer(src: string): Promise<AudioBuffer | null> {
+  if (bufferCache.has(src)) return bufferCache.get(src)!;
+  try {
+    const ctx = getAudioContext();
+    const response = await fetch(src);
+    const arrayBuffer = await response.arrayBuffer();
+    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+    bufferCache.set(src, audioBuffer);
+    return audioBuffer;
+  } catch {
+    return null;
+  }
+}
+
+function playBuffer(src: string, volume: number, isMuted: boolean) {
+  if (isMuted) return;
+  const buf = bufferCache.get(src);
+  if (!buf) {
+    loadBuffer(src).then(loaded => {
+      if (loaded) playBufferDirect(loaded, volume);
+    });
+    return;
+  }
+  playBufferDirect(buf, volume);
+}
+
+function playBufferDirect(buf: AudioBuffer, volume: number) {
+  const ctx = getAudioContext();
+  const source = ctx.createBufferSource();
+  source.buffer = buf;
+  const gain = ctx.createGain();
+  gain.gain.value = volume;
+  source.connect(gain);
+  gain.connect(ctx.destination);
+  source.start(0);
+}
+
+const SOUNDS = {
+  reelSpin: "/sounds/reel-spin.mp3",
+  reelStop: "/sounds/reel-stop.mp3",
+  impact: "/sounds/impact.mp3",
+  win: "/sounds/win.mp3",
+  bigWin: "/sounds/big-win.mp3",
+  lionRoar: "/sounds/lion-roar.mp3",
+  freeSpins: "/sounds/free-spins.mp3",
+  betChange: "/sounds/bet-change.mp3",
+  whoosh: "/sounds/whoosh.mp3",
+  coinExplosion: "/sounds/coin-explosion.mp3",
+  hit: "/sounds/hit.mp3",
+  success: "/sounds/success.mp3",
+};
+
 interface AudioState {
   backgroundMusic: HTMLAudioElement | null;
   hitSound: HTMLAudioElement | null;
   successSound: HTMLAudioElement | null;
   isMuted: boolean;
+  soundsReady: boolean;
 
   reelSpinSound: HTMLAudioElement | null;
   reelStopSound: HTMLAudioElement | null;
@@ -38,18 +105,12 @@ interface AudioState {
   playCoinExplosion: () => void;
 }
 
-function playCloned(sound: HTMLAudioElement | null, volume: number, isMuted: boolean) {
-  if (!sound || isMuted) return;
-  const clone = sound.cloneNode() as HTMLAudioElement;
-  clone.volume = volume;
-  clone.play().catch(() => {});
-}
-
 export const useAudio = create<AudioState>((set, get) => ({
   backgroundMusic: null,
   hitSound: null,
   successSound: null,
   isMuted: true,
+  soundsReady: false,
 
   reelSpinSound: null,
   reelStopSound: null,
@@ -69,88 +130,81 @@ export const useAudio = create<AudioState>((set, get) => ({
   toggleMute: () => {
     const { isMuted } = get();
     set({ isMuted: !isMuted });
-  },
-
-  playHit: () => {
-    const { hitSound, isMuted } = get();
-    playCloned(hitSound, 0.3, isMuted);
-  },
-
-  playSuccess: () => {
-    const { successSound, isMuted } = get();
-    if (successSound && !isMuted) {
-      successSound.currentTime = 0;
-      successSound.play().catch(() => {});
+    if (isMuted) {
+      const ctx = getAudioContext();
+      if (ctx.state === "suspended") ctx.resume();
+      if (!get().soundsReady) {
+        Promise.all(Object.values(SOUNDS).map(src => loadBuffer(src))).then(() => {
+          set({ soundsReady: true });
+        });
+      }
     }
   },
 
+  playHit: () => {
+    const { isMuted } = get();
+    playBuffer(SOUNDS.hit, 0.3, isMuted);
+  },
+
+  playSuccess: () => {
+    const { isMuted } = get();
+    playBuffer(SOUNDS.success, 0.5, isMuted);
+  },
+
   initSlotSounds: () => {
-    const load = (src: string) => {
-      const audio = new Audio(src);
-      audio.preload = "auto";
-      return audio;
-    };
-    set({
-      reelSpinSound: load("/sounds/reel-spin.wav"),
-      reelStopSound: load("/sounds/reel-stop.wav"),
-      impactSound: load("/sounds/impact.wav"),
-      winSound: load("/sounds/win.wav"),
-      bigWinSound: load("/sounds/big-win.wav"),
-      lionRoarSound: load("/sounds/lion-roar.wav"),
-      freeSpinsSound: load("/sounds/free-spins.wav"),
-      betChangeSound: load("/sounds/bet-change.mp3"),
-      whooshSound: load("/sounds/whoosh.mp3"),
-      coinExplosionSound: load("/sounds/coin-explosion.mp3"),
+    getAudioContext();
+    Promise.all(Object.values(SOUNDS).map(src => loadBuffer(src))).then(() => {
+      set({ soundsReady: true });
     });
   },
 
   playReelSpin: () => {
-    const { reelSpinSound, isMuted } = get();
-    playCloned(reelSpinSound, 0.5, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.reelSpin, 0.4, isMuted);
   },
 
   playReelStop: () => {
-    const { reelStopSound, isMuted } = get();
-    playCloned(reelStopSound, 0.6, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.reelStop, 0.5, isMuted);
   },
 
   playImpact: () => {
-    const { impactSound, isMuted } = get();
-    playCloned(impactSound, 0.7, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.impact, 0.6, isMuted);
   },
 
   playWin: () => {
-    const { winSound, isMuted } = get();
-    playCloned(winSound, 0.7, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.win, 0.6, isMuted);
   },
 
   playBigWin: () => {
-    const { bigWinSound, isMuted } = get();
-    playCloned(bigWinSound, 0.8, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.bigWin, 0.7, isMuted);
   },
 
   playLionRoar: () => {
-    const { lionRoarSound, isMuted } = get();
-    playCloned(lionRoarSound, 0.8, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.lionRoar, 0.7, isMuted);
   },
 
   playFreeSpins: () => {
-    const { freeSpinsSound, isMuted } = get();
-    playCloned(freeSpinsSound, 0.8, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.freeSpins, 0.7, isMuted);
   },
 
   playBetChange: () => {
-    const { betChangeSound, isMuted } = get();
-    playCloned(betChangeSound, 0.5, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.betChange, 0.4, isMuted);
   },
 
   playWhoosh: () => {
-    const { whooshSound, isMuted } = get();
-    playCloned(whooshSound, 0.6, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.whoosh, 0.5, isMuted);
   },
 
   playCoinExplosion: () => {
-    const { coinExplosionSound, isMuted } = get();
-    playCloned(coinExplosionSound, 0.7, isMuted);
+    const { isMuted } = get();
+    playBuffer(SOUNDS.coinExplosion, 0.6, isMuted);
   },
 }));

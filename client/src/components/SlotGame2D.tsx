@@ -175,12 +175,12 @@ interface ReelData {
   finalStartIndex: number;
 }
 
-const ACCEL_DURATION = 300;
-const MAX_SPEED = 40;
-const DECEL_DURATION = 600;
-const DECEL_DURATION_SLOW = 1800;
-const STOP_STAGGER = 250;
-const STOP_STAGGER_SLOW = 600;
+const ACCEL_DURATION = 150;
+const MAX_SPEED = 50;
+const DECEL_DURATION = 300;
+const DECEL_DURATION_SLOW = 1200;
+const STOP_STAGGER = 150;
+const STOP_STAGGER_SLOW = 400;
 const STRIP_LENGTH = 40;
 
 function easeOutBack(t: number): number {
@@ -300,12 +300,12 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         }
 
         setFlashEffect(true);
-        setTimeout(() => setFlashEffect(false), 300);
+        setTimeout(() => setFlashEffect(false), 150);
         setScreenShake(true);
-        setTimeout(() => setScreenShake(false), 400);
+        setTimeout(() => setScreenShake(false), 200);
         setWinExplosion(true);
         playCoinExplosion();
-        setTimeout(() => setWinExplosion(false), 2000);
+        setTimeout(() => setWinExplosion(false), 1200);
 
         const winMultiple = tw / totalBet;
         const isEpicWin = winMultiple >= 50;
@@ -334,7 +334,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         } else {
           playWin();
           setZoomState("win-zoom");
-          setTimeout(() => setZoomState("idle"), 1500);
+          setTimeout(() => setZoomState("idle"), 800);
         }
       } else {
         useSlots.setState({ lastWin: 0 });
@@ -351,9 +351,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               setFreeSpinAwardCount(awardedFreeSpins);
               setShowFreeSpinTrigger(true);
               pendingFreeSpinsRef.current = awardedFreeSpins;
-            }, tw > 0 ? 1500 : 300);
+            }, tw > 0 ? 800 : 200);
           } else if (remaining <= 0) {
-            setTimeout(() => setShowFreeSpinEnd(true), 800);
+            setTimeout(() => setShowFreeSpinEnd(true), 500);
           }
           return remaining;
         });
@@ -364,7 +364,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           setFreeSpinAwardCount(awardedFreeSpins);
           setShowFreeSpinTrigger(true);
           pendingFreeSpinsRef.current = awardedFreeSpins;
-        }, tw > 0 ? 1500 : 300);
+        }, tw > 0 ? 800 : 200);
       }
     }, 150);
   }, [lineBet, totalBet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar, playCoinExplosion]);
@@ -398,7 +398,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     setZoomState("spin-in");
     setTimeout(() => {
       if (spinActiveRef.current) setZoomState("idle");
-    }, 400);
+    }, 200);
 
     const finalGrid: number[][] = [];
     for (let r = 0; r < REEL_COUNT; r++) {
@@ -473,9 +473,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     const decelDur = willSlowMo ? DECEL_DURATION_SLOW : DECEL_DURATION;
     currentDecelDuration.current = decelDur;
 
-    const NEAR_MISS_EXTRA_DELAY = 800;
+    const NEAR_MISS_EXTRA_DELAY = 400;
     const stopTimes = Array.from({ length: REEL_COUNT }, (_, i) => {
-      const baseTime = now + ACCEL_DURATION + 500 + i * stagger;
+      const baseTime = now + ACCEL_DURATION + 300 + i * stagger;
       if (i === nearMissReel) return baseTime + NEAR_MISS_EXTRA_DELAY;
       return baseTime;
     });

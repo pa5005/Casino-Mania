@@ -10,6 +10,20 @@ import Lobby from "./components/Lobby";
 import SlotGame2D from "./components/SlotGame2D";
 import JackpotBar from "./components/JackpotBar";
 
+const PRELOAD_IMAGES = [
+  "/images/bigwin/BW-Background-Rays.png",
+  "/images/bigwin/BW-Shockwave-Ring.png",
+  "/images/bigwin/BW-Text-Big-Win.png",
+  "/images/bigwin/BW-Coin-01.png",
+  "/images/bigwin/BW-Golden-Flash.png",
+  ...Array.from({ length: 10 }, (_, i) => `/images/bigwin/BW-Number-${i}.png`),
+];
+
+PRELOAD_IMAGES.forEach(src => {
+  const img = new Image();
+  img.src = src;
+});
+
 type Screen = "lobby" | "game3d" | "game2d";
 
 function PostEffects() {
