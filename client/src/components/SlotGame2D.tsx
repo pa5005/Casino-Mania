@@ -1007,21 +1007,26 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div className="slot2d-reel-frame" style={{
             position: "relative",
-            padding: isRotatedMobile ? "1px" : isMobile ? "2px" : "6px",
-            borderRadius: isMobile ? "8px" : "12px",
-            background: isFreeSpinMode
-              ? "linear-gradient(135deg, #b8860b, #daa520, #ffd700, #ff8c00, #ffd700, #daa520, #b8860b)"
-              : "linear-gradient(135deg, #b8860b, #daa520, #ffd700, #daa520, #b8860b)",
-            boxShadow: isFreeSpinMode
-              ? "0 0 40px rgba(255,215,0,0.4), 0 0 80px rgba(255,140,0,0.2), inset 0 2px 4px rgba(255,255,255,0.3)"
-              : "0 0 30px rgba(218,165,32,0.3), 0 0 60px rgba(138,43,226,0.15), inset 0 2px 4px rgba(255,255,255,0.3)",
-            transition: "box-shadow 0.5s ease",
+            padding: isRotatedMobile ? "8px 10px" : isMobile ? "10px 12px" : "22px 26px",
+            borderRadius: isMobile ? "4px" : "6px",
           }}>
+            <img
+              src="/images/slots/custom-frame.png"
+              alt=""
+              style={{
+                position: "absolute",
+                top: 0, left: 0,
+                width: "100%",
+                height: "100%",
+                objectFit: "fill",
+                borderRadius: "inherit",
+                pointerEvents: "none",
+                zIndex: 0,
+              }}
+            />
             <div style={{
-              padding: isMobile ? "2px" : "4px",
-              borderRadius: isMobile ? "5px" : "8px",
-              background: "linear-gradient(135deg, #8b6914, #a0792c, #8b6914)",
-              boxShadow: "inset 0 2px 6px rgba(0,0,0,0.5)",
+              position: "relative",
+              zIndex: 1,
             }}>
               <div style={{
                 display: "flex",
