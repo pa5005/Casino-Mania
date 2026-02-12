@@ -325,6 +325,103 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
   );
 }
 
+function RotatePhoneOverlay() {
+  const [isPortrait, setIsPortrait] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkOrientation = () => {
+      const mobile = window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+      const portrait = window.innerHeight > window.innerWidth;
+      setIsMobile(mobile);
+      setIsPortrait(portrait);
+    };
+    checkOrientation();
+    window.addEventListener("resize", checkOrientation);
+    window.addEventListener("orientationchange", () => setTimeout(checkOrientation, 100));
+    return () => {
+      window.removeEventListener("resize", checkOrientation);
+      window.removeEventListener("orientationchange", checkOrientation);
+    };
+  }, []);
+
+  if (!isMobile || !isPortrait) return null;
+
+  return (
+    <div style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 10000,
+      background: "linear-gradient(135deg, #050510 0%, #0a0a2e 40%, #120828 70%, #050510 100%)",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      fontFamily: "'Inter', sans-serif",
+      gap: "20px",
+    }}>
+      <div style={{
+        position: "absolute",
+        inset: 0,
+        background: "radial-gradient(ellipse at 50% 40%, rgba(138,43,226,0.1) 0%, transparent 60%)",
+        pointerEvents: "none",
+      }} />
+
+      <div style={{
+        width: "60px",
+        height: "100px",
+        border: "3px solid rgba(255,215,0,0.6)",
+        borderRadius: "12px",
+        position: "relative",
+        animation: "rotatePhoneAnim 2s ease-in-out infinite",
+        boxShadow: "0 0 20px rgba(255,215,0,0.2)",
+      }}>
+        <div style={{
+          position: "absolute",
+          bottom: "8px",
+          left: "50%",
+          transform: "translateX(-50%)",
+          width: "16px",
+          height: "16px",
+          borderRadius: "50%",
+          border: "2px solid rgba(255,215,0,0.4)",
+        }} />
+      </div>
+
+      <div style={{
+        fontSize: "clamp(16px, 4vw, 22px)",
+        fontWeight: 700,
+        background: "linear-gradient(135deg, #FFD700, #FFA500)",
+        WebkitBackgroundClip: "text",
+        WebkitTextFillColor: "transparent",
+        textAlign: "center",
+        letterSpacing: "1px",
+        filter: "drop-shadow(0 0 10px rgba(255,215,0,0.3))",
+      }}>
+        Rotate Your Phone
+      </div>
+
+      <div style={{
+        fontSize: "clamp(12px, 2.5vw, 15px)",
+        color: "rgba(255,255,255,0.45)",
+        textAlign: "center",
+        maxWidth: "260px",
+        lineHeight: 1.5,
+      }}>
+        Turn your device sideways for the best gaming experience
+      </div>
+
+      <style>{`
+        @keyframes rotatePhoneAnim {
+          0%, 20% { transform: rotate(0deg); }
+          50%, 70% { transform: rotate(-90deg); }
+          100% { transform: rotate(0deg); }
+        }
+      `}</style>
+    </div>
+  );
+}
+
 type Screen = "lobby" | "game3d" | "game2d";
 
 function PostEffects() {
@@ -566,6 +663,10 @@ function App() {
 
       {gameLoading && (
         <GameLoadingScreen progress={gameLoadProgress} gameName={gameLoadName} />
+      )}
+
+      {(screen === "game2d" || screen === "game3d") && !gameLoading && (
+        <RotatePhoneOverlay />
       )}
 
       </div>
