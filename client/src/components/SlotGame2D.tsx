@@ -733,13 +733,14 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
   const topBarHeight = isRotatedMobile ? 16 : isMobile ? 18 : 50;
   const bottomControlsHeight = isRotatedMobile ? 30 : isMobile ? 34 : 90;
-  const framePadding = isRotatedMobile ? 14 : isMobile ? 18 : 28;
-  const availableHeight = vh - topBarHeight - bottomControlsHeight - framePadding;
+  const frameBorderSpace = isRotatedMobile ? 10 : isMobile ? 12 : 24;
+  const framePadding = isRotatedMobile ? 24 : isMobile ? 30 : 40;
+  const availableHeight = vh - topBarHeight - bottomControlsHeight - framePadding - frameBorderSpace;
   const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
 
-  const maxGridWidth = Math.min(vw - (isMobile ? 12 : 24), 740);
-  const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
-  const maxSymCap = isRotatedMobile ? 58 : isMobile ? 65 : SYMBOL_HEIGHT;
+  const maxGridWidth = Math.min(vw - (isMobile ? 20 : 24), 740);
+  const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap - frameBorderSpace) / REEL_COUNT);
+  const maxSymCap = isRotatedMobile ? 55 : isMobile ? 60 : SYMBOL_HEIGHT;
   const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, maxSymCap));
   const gridWidth = REEL_COUNT * actualSymSize + (REEL_COUNT - 1) * reelGap;
   const gridHeight = ROW_COUNT * actualSymSize;
