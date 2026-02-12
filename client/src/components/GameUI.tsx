@@ -116,15 +116,26 @@ export default function GameUI() {
       <div style={{
         flexShrink: 0,
         display: "flex",
-        justifyContent: "space-between",
+        flexDirection: "column",
         alignItems: "center",
-        width: "100%",
-        maxWidth: "95vw",
-        margin: "0 auto",
+        gap: isRotatedMobile ? "4px" : isMobile ? "4px" : "6px",
         padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
-        boxSizing: "border-box",
         pointerEvents: "auto",
       }}>
+        <div style={{
+          background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+          border: "1px solid rgba(255,215,0,0.4)",
+          borderRadius: isMobile ? "10px" : "20px",
+          padding: isRotatedMobile ? "2px 12px" : isMobile ? "4px 14px" : "8px 24px",
+          display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
+          backdropFilter: "blur(10px)",
+        }}>
+          <span style={{ fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px" }}>💰</span>
+          <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "11px" : isMobile ? "13px" : "18px", fontWeight: "bold" }}>
+            ${balance}
+          </span>
+        </div>
+
         <div style={{
           background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
           border: "1px solid rgba(138,43,226,0.4)",
@@ -159,20 +170,6 @@ export default function GameUI() {
             opacity: spinning ? 0.5 : 1,
             padding: 0,
           }}>+</button>
-        </div>
-
-        <div style={{
-          background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
-          border: "1px solid rgba(255,215,0,0.4)",
-          borderRadius: isMobile ? "10px" : "20px",
-          padding: isRotatedMobile ? "2px 8px" : isMobile ? "4px 10px" : "8px 20px",
-          display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
-          backdropFilter: "blur(10px)",
-        }}>
-          <span style={{ fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px" }}>💰</span>
-          <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "11px" : isMobile ? "13px" : "18px", fontWeight: "bold" }}>
-            ${balance}
-          </span>
         </div>
       </div>
 
