@@ -224,7 +224,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       };
       img.src = src;
     });
-    return () => { cancelled = true; };
+    const safety = setTimeout(() => {
+      if (!cancelled) { setImagesLoaded(true); setLoadProgress(100); }
+    }, 3000);
+    return () => { cancelled = true; clearTimeout(safety); };
   }, []);
 
   const balance = useSlots(s => s.balance);

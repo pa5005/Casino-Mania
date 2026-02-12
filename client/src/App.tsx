@@ -11,13 +11,7 @@ import SlotGame2D from "./components/SlotGame2D";
 import SlotGame3 from "./components/SlotGame3";
 import JackpotBar from "./components/JackpotBar";
 
-const ALL_IMAGES = [
-  "/images/bigwin/BW-Background-Rays.png",
-  "/images/bigwin/BW-Shockwave-Ring.png",
-  "/images/bigwin/BW-Text-Big-Win.png",
-  "/images/bigwin/BW-Coin-01.png",
-  "/images/bigwin/BW-Golden-Flash.png",
-  ...Array.from({ length: 10 }, (_, i) => `/images/bigwin/BW-Number-${i}.png`),
+const LOBBY_IMAGES = [
   "/images/game-fishing-treasure.jpg",
   "/images/game-lucky-goddess.jpg",
   "/images/game-neon-dragon.jpg",
@@ -26,47 +20,9 @@ const ALL_IMAGES = [
   "/images/game-spin-fortune.jpg",
   "/images/lobby-bg.jpg",
   "/images/slots3/game-thumbnail.png",
-  "/images/slots/frame.png",
-  "/images/slots/spin_button.png",
-  "/images/slots/sym_10.png",
-  "/images/slots/sym_a.png",
-  "/images/slots/sym_coin.png",
-  "/images/slots/sym_dragon.png",
-  "/images/slots/sym_frog.png",
-  "/images/slots/sym_j.png",
-  "/images/slots/sym_k.png",
-  "/images/slots/sym_lion.png",
-  "/images/slots/sym_q.png",
-  "/images/slots/sym_wild.png",
 ];
 
-const ALL_SOUNDS = [
-  "/sounds/background.mp3",
-  "/sounds/bet-change.mp3",
-  "/sounds/big-win.mp3",
-  "/sounds/coin-explosion.mp3",
-  "/sounds/free-spins.mp3",
-  "/sounds/hit.mp3",
-  "/sounds/impact.mp3",
-  "/sounds/lion-roar.mp3",
-  "/sounds/reel-spin.mp3",
-  "/sounds/reel-stop.mp3",
-  "/sounds/success.mp3",
-  "/sounds/whoosh.mp3",
-  "/sounds/win.mp3",
-  "/sounds/bw-gong.mp3",
-  "/sounds/bw-sweep.mp3",
-  "/sounds/bw-orchestral.mp3",
-  "/sounds/bw-coins.mp3",
-  "/sounds/bw-counter.mp3",
-  "/sounds/bw-explosion.mp3",
-  "/sounds/bw-sparkle.mp3",
-  "/sounds/bw-whoosh.mp3",
-  "/sounds/bw-resonance.mp3",
-  "/sounds/bw-finish.mp3",
-];
-
-const TOTAL_ASSETS = ALL_IMAGES.length + ALL_SOUNDS.length;
+const TOTAL_ASSETS = LOBBY_IMAGES.length;
 
 function preloadImage(src: string): Promise<void> {
   return new Promise((resolve) => {
@@ -79,10 +35,10 @@ function preloadImage(src: string): Promise<void> {
 
 function preloadSound(src: string): Promise<void> {
   return new Promise((resolve) => {
-    fetch(src)
-      .then(r => r.arrayBuffer())
-      .then(() => resolve())
-      .catch(() => resolve());
+    const audio = new Audio();
+    audio.preload = "none";
+    audio.src = src;
+    resolve();
   });
 }
 
@@ -202,39 +158,10 @@ const GAME_2D_ASSETS = [
   "/images/slots/sym_wild.png",
   "/images/slots/frame.png",
   "/images/slots/spin_button.png",
-  "/images/bigwin/BW-Background-Rays.png",
-  "/images/bigwin/BW-Shockwave-Ring.png",
-  "/images/bigwin/BW-Text-Big-Win.png",
-  "/images/bigwin/BW-Coin-01.png",
-  "/images/bigwin/BW-Golden-Flash.png",
-  ...Array.from({ length: 10 }, (_, i) => `/images/bigwin/BW-Number-${i}.png`),
-  "/sounds/reel-spin.mp3",
-  "/sounds/reel-stop.mp3",
-  "/sounds/impact.mp3",
-  "/sounds/win.mp3",
-  "/sounds/big-win.mp3",
-  "/sounds/lion-roar.mp3",
-  "/sounds/free-spins.mp3",
-  "/sounds/bet-change.mp3",
-  "/sounds/whoosh.mp3",
-  "/sounds/coin-explosion.mp3",
-  "/sounds/bw-gong.mp3",
-  "/sounds/bw-sweep.mp3",
-  "/sounds/bw-orchestral.mp3",
-  "/sounds/bw-coins.mp3",
-  "/sounds/bw-counter.mp3",
-  "/sounds/bw-explosion.mp3",
-  "/sounds/bw-sparkle.mp3",
-  "/sounds/bw-whoosh.mp3",
-  "/sounds/bw-resonance.mp3",
-  "/sounds/bw-finish.mp3",
 ];
 
 const GAME_3D_ASSETS = [
-  "/sounds/hit.mp3",
-  "/sounds/success.mp3",
-  "/sounds/background.mp3",
-  "/fonts/inter.json",
+  "/images/slots/spin_button.png",
 ];
 
 const GAME_3_CLASSIC_ASSETS = [
@@ -249,19 +176,7 @@ const GAME_3_CLASSIC_ASSETS = [
   "/images/slots3/amethyst.png",
   "/images/slots3/ruby.png",
   "/images/slots3/sapphire.png",
-  "/sounds/reel-spin.mp3",
-  "/sounds/reel-stop.mp3",
-  "/sounds/impact.mp3",
-  "/sounds/win.mp3",
-  "/sounds/big-win.mp3",
-  "/sounds/bet-change.mp3",
-  "/sounds/whoosh.mp3",
-  ...Array.from({ length: 10 }, (_, i) => `/images/bigwin/BW-Number-${i}.png`),
-  "/images/bigwin/BW-Background-Rays.png",
-  "/images/bigwin/BW-Shockwave-Ring.png",
-  "/images/bigwin/BW-Text-Big-Win.png",
-  "/images/bigwin/BW-Coin-01.png",
-  "/images/bigwin/BW-Golden-Flash.png",
+  "/images/slots/spin_button.png",
 ];
 
 function GameLoadingScreen({ progress, gameName }: { progress: number; gameName: string }) {
@@ -600,8 +515,9 @@ function preloadGameAssets(
   onProgress: (pct: number) => void,
 ): Promise<void> {
   return new Promise((resolve) => {
+    const imageAssets = assets.filter(src => src.match(/\.(png|jpg|jpeg|webp|gif)$/i));
     let loaded = 0;
-    const total = assets.length;
+    const total = imageAssets.length;
     if (total === 0) { onProgress(100); resolve(); return; }
 
     const onDone = () => {
@@ -610,15 +526,9 @@ function preloadGameAssets(
       if (loaded >= total) resolve();
     };
 
-    assets.forEach(src => {
-      if (src.match(/\.(png|jpg|jpeg|webp|gif)$/i)) {
-        preloadImage(src).then(onDone);
-      } else {
-        preloadSound(src).then(onDone);
-      }
-    });
+    imageAssets.forEach(src => preloadImage(src).then(onDone));
 
-    setTimeout(() => { if (loaded < total) resolve(); }, 12000);
+    setTimeout(() => { if (loaded < total) resolve(); }, 4000);
   });
 }
 
@@ -668,15 +578,14 @@ function App() {
       }
     };
 
-    ALL_IMAGES.forEach(src => preloadImage(src).then(onAssetLoaded));
-    ALL_SOUNDS.forEach(src => preloadSound(src).then(onAssetLoaded));
+    LOBBY_IMAGES.forEach(src => preloadImage(src).then(onAssetLoaded));
 
     const safetyTimer = setTimeout(() => {
       if (!cancelled && loadedCountRef.current < TOTAL_ASSETS) {
         setAssetsLoaded(true);
-        setTimeout(() => setLoadingDone(true), 700);
+        setTimeout(() => setLoadingDone(true), 400);
       }
-    }, 15000);
+    }, 5000);
 
     return () => {
       cancelled = true;
