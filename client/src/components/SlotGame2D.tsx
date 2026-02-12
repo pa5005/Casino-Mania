@@ -128,7 +128,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const bet = useSlots(s => s.bet);
   const increaseBet = useSlots(s => s.increaseBet);
   const decreaseBet = useSlots(s => s.decreaseBet);
-  const { playHit, playSuccess } = useAudio();
+  const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playLionRoar, playFreeSpins } = useAudio();
 
   const [spinning, setSpinning] = useState(false);
   const [wins, setWins] = useState<WinLine[]>([]);
@@ -174,16 +174,18 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       const img = new Image();
       img.src = sym.src;
     });
+    useAudio.getState().initSlotSounds();
   }, []);
 
   const triggerReelStopEffect = useCallback((reelIdx: number) => {
     setReelStopFlash(reelIdx);
     setScreenShake(true);
+    playReelStop();
     if (shakeTimerRef.current) clearTimeout(shakeTimerRef.current);
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     shakeTimerRef.current = setTimeout(() => setScreenShake(false), 150);
     flashTimerRef.current = setTimeout(() => setReelStopFlash(-1), 200);
-  }, []);
+  }, [playReelStop]);
 
   useEffect(() => {
     for (let r = 0; r < REEL_COUNT; r++) {
@@ -215,7 +217,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         const wp = new Set<string>();
         w.forEach(win => win.positions.forEach(([rx, ry]) => wp.add(`${rx}-${ry}`)));
         setWinPositions(wp);
-        playSuccess();
         useSlots.setState(s => ({ balance: s.balance + tw, lastWin: tw }));
         if (isFreeSpinMode) {
           setFreeSpinWinnings(prev => prev + tw);
@@ -230,6 +231,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
         const isBigWin = tw >= bet * 10;
         if (isBigWin) {
+          playBigWin();
+          playImpact();
           setZoomState("big-win");
           setBigWinCounter(0);
           if (bigWinIntervalRef.current) clearInterval(bigWinIntervalRef.current);
@@ -247,6 +250,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           }, 80);
           setTimeout(() => setZoomState("idle"), 3000);
         } else {
+          playWin();
           setZoomState("win-zoom");
           setTimeout(() => setZoomState("idle"), 1500);
         }
@@ -260,6 +264,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           const remaining = prev - 1;
           if (awardedFreeSpins > 0) {
             setTimeout(() => {
+              playFreeSpins();
+              playLionRoar();
               setFreeSpinAwardCount(awardedFreeSpins);
               setShowFreeSpinTrigger(true);
               pendingFreeSpinsRef.current = awardedFreeSpins;
@@ -271,13 +277,15 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         });
       } else if (awardedFreeSpins > 0) {
         setTimeout(() => {
+          playFreeSpins();
+          playLionRoar();
           setFreeSpinAwardCount(awardedFreeSpins);
           setShowFreeSpinTrigger(true);
           pendingFreeSpinsRef.current = awardedFreeSpins;
         }, tw > 0 ? 1500 : 300);
       }
     }, 150);
-  }, [bet, playSuccess]);
+  }, [bet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar]);
 
   const startSpin = useCallback(() => {
     if (spinning) return;
@@ -302,7 +310,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     setReelsStopped(Array(REEL_COUNT).fill(false));
     setWinExplosion(false);
     setBigWinCounter(0);
-    playHit();
+    playReelSpin();
 
     setZoomState("spin-in");
     setTimeout(() => {
@@ -438,6 +446,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         setSlowMotionActive(true);
         setLionCount(lionsRevealed);
         setZoomState("slow-zoom");
+        playLionRoar();
+        playImpact();
       }
       if (lionsRevealed > 0) {
         setLionCount(lionsRevealed);
@@ -454,7 +464,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     };
 
     animRef.current = requestAnimationFrame(animate);
-  }, [spinning, balance, bet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playHit, processSpinResult]);
+  }, [spinning, balance, bet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playReelSpin, playLionRoar, playImpact, processSpinResult]);
 
   const acceptFreeSpins = useCallback(() => {
     const awarded = pendingFreeSpinsRef.current;
