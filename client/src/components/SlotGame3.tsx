@@ -151,10 +151,10 @@ interface ReelData {
   finalStartIndex: number;
 }
 
-const ACCEL_DURATION = 350;
-const MAX_SPEED = 45;
-const DECEL_DURATION = 700;
-const STOP_STAGGER = 280;
+const ACCEL_DURATION = 280;
+const MAX_SPEED = 55;
+const DECEL_DURATION = 900;
+const STOP_STAGGER = 350;
 
 export default function SlotGame3({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
@@ -390,14 +390,14 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
       const tl = gsap.timeline();
       const proxy = { offset: 0, blur: 0 };
-      const baseDelay = r * (STOP_STAGGER / 1000) * 0.1;
-      const totalFullSpeedDur = 0.5;
+      const cascadeDelay = r * (STOP_STAGGER / 1000) * 0.35;
+      const spinDuration = 0.6 + r * 0.25;
 
       tl.to(proxy, {
         offset: MAX_SPEED * (ACCEL_DURATION / 16),
         duration: ACCEL_DURATION / 1000,
-        ease: "power2.in",
-        delay: baseDelay,
+        ease: "power4.in",
+        delay: cascadeDelay,
         onUpdate: () => {
           rd.offset = proxy.offset;
           rd.phase = ReelPhase.ACCELERATING;
@@ -409,18 +409,18 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
       tl.to(proxy, {
         blur: 1,
-        duration: 0.15,
+        duration: 0.1,
         ease: "power1.in",
         onUpdate: () => {
           blurState[r] = proxy.blur;
           setReelBlurIntensity([...blurState]);
         },
-      }, "<0.1");
+      }, "<0.05");
 
       const fullSpeedTarget = rd.targetStopOffset - SYMBOL_SIZE * 3;
       tl.to(proxy, {
         offset: fullSpeedTarget,
-        duration: totalFullSpeedDur + r * 0.18,
+        duration: spinDuration,
         ease: "none",
         onUpdate: () => {
           rd.offset = proxy.offset;
@@ -433,9 +433,9 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
       const finalDur = DECEL_DURATION / 1000;
       tl.to(proxy, {
-        offset: rd.targetStopOffset + SYMBOL_SIZE * 0.08,
-        duration: finalDur * 0.85,
-        ease: "power3.out",
+        offset: rd.targetStopOffset + SYMBOL_SIZE * 0.15,
+        duration: finalDur * 0.6,
+        ease: "expo.out",
         onUpdate: () => {
           rd.offset = proxy.offset;
           rd.phase = ReelPhase.DECELERATING;
@@ -447,18 +447,30 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
       tl.to(proxy, {
         blur: 0,
-        duration: 0.2,
+        duration: 0.15,
         ease: "power2.out",
         onUpdate: () => {
           blurState[r] = proxy.blur;
           setReelBlurIntensity([...blurState]);
         },
-      }, "<0.1");
+      }, "<0.05");
+
+      tl.to(proxy, {
+        offset: rd.targetStopOffset - SYMBOL_SIZE * 0.04,
+        duration: finalDur * 0.2,
+        ease: "power2.inOut",
+        onUpdate: () => {
+          rd.offset = proxy.offset;
+          const s = scaleRef.current;
+          el.style.transform = `translateY(${-proxy.offset * s}px)`;
+          reelOffsetsRef.current[r] = proxy.offset;
+        },
+      });
 
       tl.to(proxy, {
         offset: rd.targetStopOffset,
-        duration: finalDur * 0.15,
-        ease: "back.out(3)",
+        duration: finalDur * 0.12,
+        ease: "elastic.out(1.2, 0.4)",
         onUpdate: () => {
           rd.offset = proxy.offset;
           const s = scaleRef.current;
@@ -584,13 +596,13 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           zIndex: 50,
           padding: "6px 20px",
           borderRadius: "20px",
-          background: "linear-gradient(135deg, rgba(255,140,0,0.9), rgba(255,69,0,0.9))",
-          border: "2px solid #ffd700",
+          background: "linear-gradient(135deg, rgba(0,150,200,0.9), rgba(0,80,160,0.9))",
+          border: "2px solid #00e5ff",
           color: "#fff",
           fontWeight: 800,
           fontSize: isMobile ? "14px" : "18px",
           letterSpacing: "2px",
-          boxShadow: "0 0 20px rgba(255,140,0,0.6)",
+          boxShadow: "0 0 25px rgba(0,200,255,0.6), 0 0 50px rgba(0,255,255,0.2)",
           animation: "s3-pulse 0.8s ease-in-out infinite alternate",
         }}>
           RE-SPIN!
@@ -708,7 +720,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
             zIndex: 3,
             overflow: "hidden",
             borderRadius: "4px",
-            background: "linear-gradient(180deg, rgba(5,2,15,0.95), rgba(10,5,25,0.9), rgba(5,2,15,0.95))",
+            background: "linear-gradient(180deg, rgba(0,8,20,0.95), rgba(0,15,35,0.9), rgba(0,8,20,0.95))",
           }}>
             {reelStrips.map((strip, reelIndex) => {
               const isStopped = reelsStopped[reelIndex];
@@ -730,10 +742,10 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
                     <div style={{
                       position: "absolute",
                       top: 0, left: 0, right: 0, bottom: 0,
-                      background: "linear-gradient(180deg, rgba(255,215,0,0.4), rgba(255,255,255,0.15), rgba(255,215,0,0.4))",
+                      background: "linear-gradient(180deg, rgba(0,255,255,0.5), rgba(255,255,255,0.3), rgba(100,200,255,0.5))",
                       zIndex: 15,
                       pointerEvents: "none",
-                      animation: "s3-reel-flash 0.25s ease-out forwards",
+                      animation: "s3-crystal-flash 0.35s ease-out forwards",
                     }} />
                   )}
 
@@ -743,9 +755,9 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
                       top: 0, left: 0, right: 0, bottom: 0,
                       zIndex: 14,
                       pointerEvents: "none",
-                      background: `linear-gradient(180deg, rgba(255,215,0,${0.06 * blurAmount}), rgba(138,43,226,${0.03 * blurAmount}), rgba(255,215,0,${0.06 * blurAmount}))`,
-                      backdropFilter: `blur(${blurAmount * 3}px)`,
-                      WebkitBackdropFilter: `blur(${blurAmount * 3}px)`,
+                      background: `linear-gradient(180deg, rgba(0,200,255,${0.08 * blurAmount}), rgba(80,0,180,${0.04 * blurAmount}), rgba(0,200,255,${0.08 * blurAmount}))`,
+                      backdropFilter: `blur(${blurAmount * 4}px)`,
+                      WebkitBackdropFilter: `blur(${blurAmount * 4}px)`,
                       opacity: blurAmount,
                     }} />
                   )}
@@ -756,9 +768,9 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
                       top: 0, left: 0, right: 0, bottom: 0,
                       zIndex: 20,
                       pointerEvents: "none",
-                      background: "radial-gradient(ellipse at center, rgba(255,215,0,0.4), rgba(255,140,0,0.2), transparent)",
-                      boxShadow: "inset 0 0 30px rgba(255,215,0,0.5)",
-                      animation: "s3-wild-expand 0.5s ease-out",
+                      background: "radial-gradient(ellipse at center, rgba(0,255,200,0.5), rgba(0,200,255,0.3), transparent)",
+                      boxShadow: "inset 0 0 40px rgba(0,255,255,0.6), inset 0 0 15px rgba(255,255,255,0.3)",
+                      animation: "s3-wild-expand 0.6s ease-out",
                     }} />
                   )}
 
@@ -801,14 +813,14 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
                               height: `${actualSymSize * 0.85}px`,
                               objectFit: "contain",
                               filter: isWinPos
-                                ? "brightness(1.4) drop-shadow(0 0 12px rgba(255,215,0,0.8))"
+                                ? "brightness(1.5) drop-shadow(0 0 14px rgba(0,255,255,0.9)) drop-shadow(0 0 6px rgba(255,255,255,0.5))"
                                 : showGlow
-                                  ? "brightness(1.5) drop-shadow(0 0 20px rgba(255,215,0,1)) drop-shadow(0 0 40px rgba(255,140,0,0.6))"
+                                  ? "brightness(1.6) drop-shadow(0 0 22px rgba(0,255,200,1)) drop-shadow(0 0 40px rgba(0,200,255,0.7))"
                                   : isExpWild
-                                    ? "brightness(1.3) drop-shadow(0 0 15px rgba(255,215,0,0.6))"
+                                    ? "brightness(1.4) drop-shadow(0 0 18px rgba(0,255,255,0.7))"
                                     : "none",
                               transition: "filter 0.3s ease",
-                              animation: isWinPos ? "s3-win-pulse 0.6s ease-in-out infinite alternate" : "none",
+                              animation: isWinPos ? "s3-gem-shimmer 0.8s ease-in-out infinite alternate" : "none",
                             }}
                           />
                         </div>
@@ -831,14 +843,14 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           zIndex: 40,
           padding: isMobile ? "6px 16px" : "10px 30px",
           borderRadius: "16px",
-          background: "linear-gradient(135deg, rgba(50,10,80,0.95), rgba(30,5,60,0.95))",
-          border: "2px solid rgba(255,215,0,0.6)",
-          boxShadow: "0 0 30px rgba(255,215,0,0.3), 0 8px 32px rgba(0,0,0,0.5)",
-          animation: "s3-win-appear 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)",
+          background: "linear-gradient(135deg, rgba(0,30,60,0.95), rgba(0,15,40,0.95))",
+          border: "2px solid rgba(0,255,255,0.6)",
+          boxShadow: "0 0 30px rgba(0,255,255,0.3), 0 0 60px rgba(0,200,255,0.15), 0 8px 32px rgba(0,0,0,0.5)",
+          animation: "s3-win-appear 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)",
         }}>
           <div style={{
             fontSize: isMobile ? "10px" : "12px",
-            color: "rgba(255,215,0,0.7)",
+            color: "rgba(0,255,255,0.7)",
             letterSpacing: "2px",
             textAlign: "center",
             marginBottom: "2px",
@@ -846,8 +858,8 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           <div style={{
             fontSize: isMobile ? "20px" : "32px",
             fontWeight: 900,
-            color: "#ffd700",
-            textShadow: "0 0 20px rgba(255,215,0,0.8)",
+            color: "#00ffff",
+            textShadow: "0 0 20px rgba(0,255,255,0.8), 0 0 40px rgba(0,200,255,0.4)",
             textAlign: "center",
           }}>
             ${totalWin.toFixed(2)}
@@ -885,16 +897,16 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
             height: isRotatedMobile ? "48px" : isMobile ? "64px" : "90px",
             borderRadius: "50%",
             border: isMobile ? "2px solid" : "3px solid",
-            borderColor: spinning ? "rgba(100,100,100,0.5)" : "#ffd700",
+            borderColor: spinning ? "rgba(100,100,100,0.5)" : "#00e5ff",
             background: spinning
               ? "linear-gradient(135deg, rgba(60,60,60,0.8), rgba(40,40,40,0.8))"
-              : "linear-gradient(135deg, rgba(138,43,226,0.8), rgba(100,30,180,0.8))",
+              : "linear-gradient(135deg, rgba(0,120,180,0.85), rgba(0,80,140,0.85))",
             cursor: spinning ? "not-allowed" : "pointer",
             padding: 0, overflow: "hidden",
-            boxShadow: spinning ? "none" : "0 0 25px rgba(138,43,226,0.5), 0 0 50px rgba(255,215,0,0.2)",
+            boxShadow: spinning ? "none" : "0 0 25px rgba(0,200,255,0.5), 0 0 50px rgba(0,255,255,0.2)",
             transition: "all 0.3s ease",
             display: "flex", alignItems: "center", justifyContent: "center",
-            animation: !spinning ? "s3-spin-pulse 2s ease-in-out infinite" : "none",
+            animation: !spinning ? "s3-gem-btn-pulse 2.5s ease-in-out infinite" : "none",
           }}
         >
           <img
@@ -905,7 +917,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
               objectFit: "cover",
               borderRadius: "50%",
               opacity: spinning ? 0.5 : 1,
-              animation: spinning ? "s3-spin-anim 1s linear infinite" : "none",
+              animation: spinning ? "s3-spin-anim 1.2s linear infinite" : "none",
             }}
           />
         </button>
@@ -923,34 +935,39 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
       </div>
 
       <style>{`
-        @keyframes s3-reel-flash {
-          0% { opacity: 1; }
-          100% { opacity: 0; }
+        @keyframes s3-crystal-flash {
+          0% { opacity: 1; transform: scaleX(1.2); }
+          40% { opacity: 0.8; transform: scaleX(1); }
+          100% { opacity: 0; transform: scaleX(0.95); }
         }
-        @keyframes s3-win-pulse {
-          0% { transform: scale(1); }
-          100% { transform: scale(1.08); filter: brightness(1.6) drop-shadow(0 0 16px rgba(255,215,0,1)); }
+        @keyframes s3-gem-shimmer {
+          0% { transform: scale(1) rotate(0deg); }
+          50% { transform: scale(1.06) rotate(1deg); filter: brightness(1.7) drop-shadow(0 0 18px rgba(0,255,255,1)); }
+          100% { transform: scale(1.1) rotate(-1deg); filter: brightness(1.8) drop-shadow(0 0 22px rgba(0,255,200,1)) drop-shadow(0 0 8px rgba(255,255,255,0.6)); }
         }
         @keyframes s3-win-appear {
-          0% { transform: translateX(-50%) scale(0.5); opacity: 0; }
-          100% { transform: translateX(-50%) scale(1); opacity: 1; }
+          0% { transform: translateX(-50%) scale(0.3) rotateX(40deg); opacity: 0; }
+          60% { transform: translateX(-50%) scale(1.08) rotateX(-5deg); opacity: 1; }
+          100% { transform: translateX(-50%) scale(1) rotateX(0deg); opacity: 1; }
         }
         @keyframes s3-wild-expand {
-          0% { transform: scaleY(0.3); opacity: 0; }
-          50% { transform: scaleY(1.1); opacity: 1; }
-          100% { transform: scaleY(1); opacity: 1; }
+          0% { transform: scaleY(0.1) scaleX(0.5); opacity: 0; }
+          40% { transform: scaleY(1.15) scaleX(1.05); opacity: 1; }
+          70% { transform: scaleY(0.95) scaleX(1); opacity: 1; }
+          100% { transform: scaleY(1) scaleX(1); opacity: 1; }
         }
         @keyframes s3-pulse {
-          0% { transform: translateX(-50%) scale(1); box-shadow: 0 0 20px rgba(255,140,0,0.6); }
-          100% { transform: translateX(-50%) scale(1.05); box-shadow: 0 0 35px rgba(255,140,0,0.9); }
+          0% { transform: translateX(-50%) scale(1); box-shadow: 0 0 20px rgba(0,200,255,0.6); }
+          100% { transform: translateX(-50%) scale(1.05); box-shadow: 0 0 35px rgba(0,255,255,0.9); }
         }
         @keyframes s3-spin-anim {
           0% { transform: rotate(0deg); }
           100% { transform: rotate(360deg); }
         }
-        @keyframes s3-spin-pulse {
-          0%, 100% { box-shadow: 0 0 25px rgba(138,43,226,0.5), 0 0 50px rgba(255,215,0,0.2); }
-          50% { box-shadow: 0 0 40px rgba(138,43,226,0.8), 0 0 80px rgba(255,215,0,0.4); transform: scale(1.06); }
+        @keyframes s3-gem-btn-pulse {
+          0%, 100% { box-shadow: 0 0 20px rgba(0,200,255,0.4), 0 0 40px rgba(0,255,255,0.15); }
+          33% { box-shadow: 0 0 35px rgba(0,200,255,0.7), 0 0 70px rgba(0,255,255,0.3); transform: scale(1.04); }
+          66% { box-shadow: 0 0 25px rgba(0,180,255,0.5), 0 0 50px rgba(0,255,200,0.2); transform: scale(1.02); }
         }
       `}</style>
     </div>
