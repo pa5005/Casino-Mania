@@ -1,18 +1,17 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 
 interface JackpotTier {
   name: string;
   baseValue: number;
   color: string;
   glowColor: string;
-  icon: string;
 }
 
 const JACKPOT_TIERS: JackpotTier[] = [
-  { name: "MINI", baseValue: 10, color: "#c0c0c0", glowColor: "rgba(192,192,192,0.6)", icon: "🥉" },
-  { name: "MINOR", baseValue: 50, color: "#4a9eff", glowColor: "rgba(74,158,255,0.6)", icon: "🥈" },
-  { name: "MAJOR", baseValue: 500, color: "#ff8c00", glowColor: "rgba(255,140,0,0.6)", icon: "🥇" },
-  { name: "GRAND", baseValue: 10000, color: "#ffd700", glowColor: "rgba(255,215,0,0.7)", icon: "👑" },
+  { name: "MINI", baseValue: 10, color: "#c0c0c0", glowColor: "rgba(192,192,192,0.6)" },
+  { name: "MINOR", baseValue: 50, color: "#4a9eff", glowColor: "rgba(74,158,255,0.6)" },
+  { name: "MAJOR", baseValue: 500, color: "#ff8c00", glowColor: "rgba(255,140,0,0.6)" },
+  { name: "GRAND", baseValue: 10000, color: "#ffd700", glowColor: "rgba(255,215,0,0.7)" },
 ];
 
 function formatJackpotValue(val: number): string {
@@ -35,28 +34,26 @@ export default function JackpotBar() {
     return () => clearInterval(interval);
   }, []);
 
-  const containerStyle = useMemo(() => ({
-    display: "flex",
-    justifyContent: "center",
-    gap: "8px",
-    padding: "8px 12px",
-    width: "100%",
-    maxWidth: "800px",
-    margin: "0 auto",
-  }), []);
-
   return (
-    <div style={containerStyle}>
+    <div style={{
+      display: "flex",
+      justifyContent: "center",
+      gap: "clamp(3px, 1.2vw, 8px)",
+      padding: "clamp(4px, 1vw, 8px) clamp(4px, 1.5vw, 12px)",
+      width: "100%",
+      maxWidth: "800px",
+      margin: "0 auto",
+      boxSizing: "border-box",
+    }}>
       {JACKPOT_TIERS.map((tier, i) => (
         <div
           key={tier.name}
           style={{
             flex: 1,
-            maxWidth: "180px",
             background: "linear-gradient(180deg, rgba(15,8,40,0.95), rgba(8,4,20,0.98))",
             border: `1px solid ${tier.color}40`,
-            borderRadius: "10px",
-            padding: "6px 8px",
+            borderRadius: "clamp(6px, 1.5vw, 10px)",
+            padding: "clamp(3px, 0.8vw, 6px) clamp(4px, 1vw, 8px)",
             textAlign: "center",
             position: "relative",
             overflow: "hidden",
@@ -71,19 +68,19 @@ export default function JackpotBar() {
           }} />
 
           <div style={{
-            fontSize: "9px",
+            fontSize: "clamp(6px, 1.8vw, 9px)",
             fontWeight: "bold",
-            letterSpacing: "2px",
+            letterSpacing: "clamp(0.5px, 0.4vw, 2px)",
             color: tier.color,
             textShadow: `0 0 8px ${tier.glowColor}`,
-            marginBottom: "2px",
+            marginBottom: "1px",
             position: "relative",
           }}>
-            {tier.icon} {tier.name}
+            {tier.name}
           </div>
 
           <div style={{
-            fontSize: i === 3 ? "14px" : "12px",
+            fontSize: i === 3 ? "clamp(9px, 2.8vw, 14px)" : "clamp(8px, 2.4vw, 12px)",
             fontWeight: "900",
             color: tier.color,
             textShadow: `0 0 12px ${tier.glowColor}, 0 0 24px ${tier.glowColor}60`,
@@ -91,6 +88,7 @@ export default function JackpotBar() {
             letterSpacing: "0.5px",
             position: "relative",
             animation: i === 3 ? "jackpot-grand-pulse 2s ease-in-out infinite" : "none",
+            whiteSpace: "nowrap",
           }}>
             ${formatJackpotValue(values[i])}
           </div>

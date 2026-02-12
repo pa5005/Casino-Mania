@@ -1,6 +1,16 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
+
+function useResponsiveSize() {
+  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+  useLayoutEffect(() => {
+    const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return size;
+}
 
 
 const SYMBOL_IMAGES = [
@@ -628,8 +638,15 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       delay: -i * 1.0,
     })), []);
 
-  const gridWidth = REEL_COUNT * SYMBOL_WIDTH + (REEL_COUNT - 1) * REEL_GAP;
-  const gridHeight = ROW_COUNT * SYMBOL_HEIGHT;
+  const { w: vw, h: vh } = useResponsiveSize();
+  const isMobile = vw < 600;
+  const reelGap = isMobile ? 4 : REEL_GAP;
+  const maxGridWidth = Math.min(vw - (isMobile ? 16 : 24), 740);
+  const symSize = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
+  const actualSymSize = Math.min(symSize, SYMBOL_HEIGHT);
+  const gridWidth = REEL_COUNT * actualSymSize + (REEL_COUNT - 1) * reelGap;
+  const gridHeight = ROW_COUNT * actualSymSize;
+  const scale = actualSymSize / SYMBOL_HEIGHT;
   const isFreeSpinMode = freeSpins > 0 || freeSpinTotal > 0;
 
   const getZoomTransform = () => {
@@ -734,39 +751,39 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         onClick={onBack}
         style={{
           position: "absolute",
-          top: "12px", left: "12px",
+          top: isMobile ? "6px" : "12px", left: isMobile ? "6px" : "12px",
           background: "rgba(15,8,40,0.9)",
           border: "1px solid rgba(138,43,226,0.4)",
-          borderRadius: "12px",
-          padding: "10px 18px",
-          color: "#fff", cursor: "pointer", fontSize: "14px",
-          display: "flex", alignItems: "center", gap: "6px",
+          borderRadius: isMobile ? "8px" : "12px",
+          padding: isMobile ? "6px 10px" : "10px 18px",
+          color: "#fff", cursor: "pointer", fontSize: isMobile ? "11px" : "14px",
+          display: "flex", alignItems: "center", gap: "4px",
           backdropFilter: "blur(10px)",
           transition: "all 0.2s ease",
           zIndex: 50,
         }}
       >
-        <span style={{ fontSize: "16px" }}>←</span>
-        <span>Lobby</span>
+        <span style={{ fontSize: isMobile ? "12px" : "16px" }}>←</span>
+        {!isMobile && <span>Lobby</span>}
       </button>
 
       <button
         onClick={toggleMute}
         style={{
           position: "absolute",
-          top: "12px", left: "120px",
+          top: isMobile ? "6px" : "12px", left: isMobile ? "48px" : "120px",
           background: isMuted ? "rgba(15,8,40,0.9)" : "rgba(138,43,226,0.3)",
           border: `1px solid ${isMuted ? "rgba(138,43,226,0.4)" : "rgba(255,215,0,0.6)"}`,
-          borderRadius: "12px",
-          padding: "10px 18px",
-          color: "#fff", cursor: "pointer", fontSize: "14px",
-          display: "flex", alignItems: "center", gap: "6px",
+          borderRadius: isMobile ? "8px" : "12px",
+          padding: isMobile ? "6px 10px" : "10px 18px",
+          color: "#fff", cursor: "pointer", fontSize: isMobile ? "11px" : "14px",
+          display: "flex", alignItems: "center", gap: "4px",
           backdropFilter: "blur(10px)",
           transition: "all 0.2s ease",
           zIndex: 50,
         }}
       >
-        <span style={{ fontSize: "20px" }}>{isMuted ? "\uD83D\uDD07" : "\uD83D\uDD0A"}</span>
+        <span style={{ fontSize: isMobile ? "16px" : "20px" }}>{isMuted ? "\uD83D\uDD07" : "\uD83D\uDD0A"}</span>
       </button>
 
       <div style={{
@@ -785,17 +802,17 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           alignItems: "center",
           width: `${gridWidth}px`,
           maxWidth: "95vw",
-          padding: "10px 0 12px",
+          padding: isMobile ? "4px 0 6px" : "10px 0 12px",
         }}>
           <div style={{
             background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
             border: "1px solid rgba(255,215,0,0.4)",
-            borderRadius: "20px",
-            padding: "8px 20px",
-            display: "flex", alignItems: "center", gap: "8px",
+            borderRadius: isMobile ? "14px" : "20px",
+            padding: isMobile ? "4px 10px" : "8px 20px",
+            display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
           }}>
-            <span style={{ fontSize: "16px" }}>💰</span>
-            <span style={{ color: "#ffd700", fontSize: "18px", fontWeight: "bold" }}>
+            <span style={{ fontSize: isMobile ? "12px" : "16px" }}>💰</span>
+            <span style={{ color: "#ffd700", fontSize: isMobile ? "13px" : "18px", fontWeight: "bold" }}>
               ${balance.toFixed(2)}
             </span>
           </div>
@@ -804,15 +821,15 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             <div style={{
               background: "linear-gradient(135deg, rgba(218,165,32,0.3), rgba(255,140,0,0.3))",
               border: "2px solid #ffd700",
-              borderRadius: "20px",
-              padding: "6px 16px",
-              display: "flex", alignItems: "center", gap: "8px",
+              borderRadius: isMobile ? "14px" : "20px",
+              padding: isMobile ? "3px 8px" : "6px 16px",
+              display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
               animation: "slot2d-free-badge 2s ease-in-out infinite",
               boxShadow: "0 0 20px rgba(255,215,0,0.3)",
             }}>
-              <span style={{ fontSize: "16px" }}>🦁</span>
-              <span style={{ color: "#ffd700", fontSize: "15px", fontWeight: "bold" }}>
-                FREE SPINS: {freeSpins}
+              <span style={{ fontSize: isMobile ? "11px" : "16px" }}>🦁</span>
+              <span style={{ color: "#ffd700", fontSize: isMobile ? "11px" : "15px", fontWeight: "bold" }}>
+                FREE: {freeSpins}
               </span>
             </div>
           )}
@@ -820,40 +837,42 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           <div style={{
             background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
             border: "1px solid rgba(138,43,226,0.4)",
-            borderRadius: "20px",
-            padding: "6px 8px",
-            display: "flex", alignItems: "center", gap: "8px",
+            borderRadius: isMobile ? "14px" : "20px",
+            padding: isMobile ? "3px 5px" : "6px 8px",
+            display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
           }}>
             <button onClick={() => {
               if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
               else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
             }} disabled={spinning || isFreeSpinMode} style={{
-              width: "32px", height: "32px",
+              width: isMobile ? "24px" : "32px", height: isMobile ? "24px" : "32px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
               border: "1px solid rgba(138,43,226,0.5)",
-              color: "#fff", fontSize: "18px",
+              color: "#fff", fontSize: isMobile ? "14px" : "18px",
               cursor: spinning || isFreeSpinMode ? "not-allowed" : "pointer",
               display: "flex", alignItems: "center", justifyContent: "center",
               opacity: spinning || isFreeSpinMode ? 0.5 : 1,
+              padding: 0,
             }}>−</button>
-            <div style={{ textAlign: "center", minWidth: "90px" }}>
-              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>TOTAL BET</div>
-              <div style={{ color: "#fff", fontSize: "15px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
-              <div style={{ color: "rgba(255,255,255,0.35)", fontSize: "7px" }}>LV{betLevel} · {coinValue.toFixed(2)}</div>
+            <div style={{ textAlign: "center", minWidth: isMobile ? "55px" : "90px" }}>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: isMobile ? "7px" : "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
+              <div style={{ color: "#fff", fontSize: isMobile ? "12px" : "15px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+              <div style={{ color: "rgba(255,255,255,0.35)", fontSize: isMobile ? "6px" : "7px" }}>LV{betLevel} · {coinValue.toFixed(2)}</div>
             </div>
             <button onClick={() => {
               if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
               else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
             }} disabled={spinning || isFreeSpinMode} style={{
-              width: "32px", height: "32px",
+              width: isMobile ? "24px" : "32px", height: isMobile ? "24px" : "32px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
               border: "1px solid rgba(138,43,226,0.5)",
-              color: "#fff", fontSize: "18px",
+              color: "#fff", fontSize: isMobile ? "14px" : "18px",
               cursor: spinning || isFreeSpinMode ? "not-allowed" : "pointer",
               display: "flex", alignItems: "center", justifyContent: "center",
               opacity: spinning || isFreeSpinMode ? 0.5 : 1,
+              padding: 0,
             }}>+</button>
           </div>
         </div>
@@ -861,8 +880,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div className="slot2d-reel-frame" style={{
             position: "relative",
-            padding: "6px",
-            borderRadius: "12px",
+            padding: isMobile ? "3px" : "6px",
+            borderRadius: isMobile ? "8px" : "12px",
             background: isFreeSpinMode
               ? "linear-gradient(135deg, #b8860b, #daa520, #ffd700, #ff8c00, #ffd700, #daa520, #b8860b)"
               : "linear-gradient(135deg, #b8860b, #daa520, #ffd700, #daa520, #b8860b)",
@@ -872,17 +891,17 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             transition: "box-shadow 0.5s ease",
           }}>
             <div style={{
-              padding: "4px",
-              borderRadius: "8px",
+              padding: isMobile ? "2px" : "4px",
+              borderRadius: isMobile ? "5px" : "8px",
               background: "linear-gradient(135deg, #8b6914, #a0792c, #8b6914)",
               boxShadow: "inset 0 2px 6px rgba(0,0,0,0.5)",
             }}>
               <div style={{
                 display: "flex",
-                gap: `${REEL_GAP}px`,
+                gap: `${reelGap}px`,
                 justifyContent: "center",
                 overflow: "hidden",
-                borderRadius: "6px",
+                borderRadius: isMobile ? "4px" : "6px",
                 width: `${gridWidth}px`,
                 height: `${gridHeight}px`,
                 position: "relative",
@@ -901,7 +920,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                     <div
                       key={reelIndex}
                       style={{
-                        width: `${SYMBOL_WIDTH}px`,
+                        width: `${actualSymSize}px`,
                         height: `${gridHeight}px`,
                         overflow: "hidden",
                         position: "relative",
@@ -920,7 +939,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                       <div style={{
                         position: "absolute",
                         top: 0, left: 0, width: "100%",
-                        transform: `translateY(${-(offset - startIdx * SYMBOL_HEIGHT)}px)`,
+                        transform: `translateY(${-(offset - startIdx * SYMBOL_HEIGHT) * scale}px)`,
                         willChange: "transform",
                       }}>
                         {visibleSlice.map((symIdx, sIdx) => {
@@ -948,12 +967,12 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                             <div
                               key={`${reelIndex}-${globalIdx}`}
                               style={{
-                                width: SYMBOL_WIDTH,
-                                height: SYMBOL_HEIGHT,
+                                width: actualSymSize,
+                                height: actualSymSize,
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
-                                padding: "6px",
+                                padding: isMobile ? "3px" : "6px",
                                 boxSizing: "border-box",
                                 position: "relative",
                               }}
@@ -1103,9 +1122,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             }}>
               <span style={{
                 color: "#ffd700",
-                fontSize: "16px",
+                fontSize: "clamp(12px, 3vw, 16px)",
                 fontWeight: "bold",
-                letterSpacing: "4px",
+                letterSpacing: "clamp(2px, 0.8vw, 4px)",
                 animation: "slot2d-text-pulse 0.8s ease-in-out infinite",
                 textShadow: "0 0 10px rgba(255,215,0,0.5), 0 0 20px rgba(255,215,0,0.3)",
               }}>
@@ -1142,21 +1161,21 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                 : "linear-gradient(135deg, rgba(15,8,40,0.97), rgba(25,12,55,0.97))",
               border: zoomState === "big-win" ? "3px solid #ffd700" : "2px solid #ffd700",
               borderRadius: "24px",
-              padding: zoomState === "big-win" ? "36px 60px" : "20px 40px",
+              padding: zoomState === "big-win" ? (isMobile ? "20px 30px" : "36px 60px") : (isMobile ? "14px 24px" : "20px 40px"),
               boxShadow: zoomState === "big-win"
                 ? "0 0 80px rgba(255,215,0,0.7), 0 0 160px rgba(138,43,226,0.5), 0 0 250px rgba(255,140,0,0.3), inset 0 0 40px rgba(255,215,0,0.1)"
                 : "0 0 40px rgba(255,215,0,0.4), 0 0 80px rgba(138,43,226,0.3)",
             }}>
               <div style={{
-                color: "#ffd700", fontSize: zoomState === "big-win" ? "22px" : "14px",
-                letterSpacing: zoomState === "big-win" ? "8px" : "5px",
+                color: "#ffd700", fontSize: zoomState === "big-win" ? (isMobile ? "16px" : "22px") : (isMobile ? "11px" : "14px"),
+                letterSpacing: zoomState === "big-win" ? (isMobile ? "4px" : "8px") : (isMobile ? "3px" : "5px"),
                 textTransform: "uppercase", marginBottom: zoomState === "big-win" ? "12px" : "6px",
                 animation: zoomState === "big-win" ? "slot2d-text-pulse 0.4s ease-in-out infinite" : "slot2d-text-pulse 0.6s ease-in-out infinite",
                 textShadow: zoomState === "big-win" ? "0 0 30px rgba(255,215,0,0.8), 0 0 60px rgba(255,140,0,0.4)" : "0 0 15px rgba(255,215,0,0.5)",
                 fontWeight: "bold",
               }}>{zoomState === "big-win" ? (totalWin >= totalBet * 50 ? "EPIC WIN" : totalWin >= totalBet * 30 ? "MEGA WIN" : "BIG WIN") : "YOU WIN"}</div>
               <div style={{
-                fontSize: zoomState === "big-win" ? "56px" : "36px",
+                fontSize: zoomState === "big-win" ? (isMobile ? "36px" : "56px") : (isMobile ? "24px" : "36px"),
                 fontWeight: "900",
                 background: zoomState === "big-win"
                   ? "linear-gradient(135deg, #ffd700, #ffec8b, #ff8c00, #ff4444, #ffd700)"
@@ -1195,18 +1214,18 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: "16px",
-          marginTop: "16px",
+          gap: isMobile ? "8px" : "16px",
+          marginTop: isMobile ? "6px" : "16px",
         }}>
           <div style={{
             textAlign: "center",
             background: "rgba(15,8,40,0.8)",
-            borderRadius: "12px",
-            padding: "6px 16px",
+            borderRadius: isMobile ? "8px" : "12px",
+            padding: isMobile ? "4px 10px" : "6px 16px",
             border: "1px solid rgba(138,43,226,0.3)",
           }}>
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "9px", letterSpacing: "1px" }}>LAST WIN</div>
-            <div style={{ color: totalWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: "14px", fontWeight: "bold" }}>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isMobile ? "7px" : "9px", letterSpacing: "1px" }}>LAST WIN</div>
+            <div style={{ color: totalWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: isMobile ? "11px" : "14px", fontWeight: "bold" }}>
               ${totalWin > 0 ? totalWin.toFixed(2) : "0.00"}
             </div>
           </div>
@@ -1215,9 +1234,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             onClick={startSpin}
             disabled={spinning || (!isFreeSpinMode && balance < totalBet) || showFreeSpinTrigger || showFreeSpinEnd}
             style={{
-              width: "90px", height: "90px",
+              width: isMobile ? "64px" : "90px", height: isMobile ? "64px" : "90px",
               borderRadius: "50%",
-              border: "3px solid",
+              border: isMobile ? "2px solid" : "3px solid",
               borderColor: spinning ? "rgba(100,100,100,0.5)" : isFreeSpinMode ? "#ff8c00" : "#ffd700",
               background: spinning
                 ? "linear-gradient(135deg, rgba(60,60,60,0.8), rgba(40,40,40,0.8))"
@@ -1252,12 +1271,12 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           <div style={{
             textAlign: "center",
             background: "rgba(15,8,40,0.8)",
-            borderRadius: "12px",
-            padding: "6px 16px",
+            borderRadius: isMobile ? "8px" : "12px",
+            padding: isMobile ? "4px 10px" : "6px 16px",
             border: "1px solid rgba(138,43,226,0.3)",
           }}>
-            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "9px", letterSpacing: "1px" }}>LINES</div>
-            <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>3</div>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isMobile ? "7px" : "9px", letterSpacing: "1px" }}>LINES</div>
+            <div style={{ color: "#fff", fontSize: isMobile ? "11px" : "14px", fontWeight: "bold" }}>25</div>
           </div>
         </div>
       </div>
@@ -1308,30 +1327,30 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             zIndex: 101,
           }}>
             <div style={{
-              fontSize: "70px",
-              marginBottom: "10px",
+              fontSize: isMobile ? "45px" : "70px",
+              marginBottom: isMobile ? "6px" : "10px",
               animation: "slot2d-lion-mega-bounce 1s ease-in-out infinite",
               filter: "drop-shadow(0 0 30px rgba(255,215,0,0.7)) drop-shadow(0 0 60px rgba(255,140,0,0.4))",
             }}>🦁</div>
             <div style={{
               background: "linear-gradient(135deg, rgba(15,8,40,0.95), rgba(30,15,60,0.95))",
               border: "3px solid #ffd700",
-              borderRadius: "24px",
-              padding: "30px 50px",
+              borderRadius: isMobile ? "16px" : "24px",
+              padding: isMobile ? "18px 28px" : "30px 50px",
               boxShadow: "0 0 80px rgba(255,215,0,0.5), 0 0 150px rgba(138,43,226,0.3), inset 0 0 40px rgba(255,215,0,0.08)",
               animation: "slot2d-card-breathe 2s ease-in-out infinite",
             }}>
               <div style={{
                 color: "#ffd700",
-                fontSize: "18px",
-                letterSpacing: "6px",
+                fontSize: isMobile ? "14px" : "18px",
+                letterSpacing: isMobile ? "4px" : "6px",
                 textTransform: "uppercase",
-                marginBottom: "10px",
+                marginBottom: isMobile ? "6px" : "10px",
                 animation: "slot2d-text-pulse 1s ease-in-out infinite",
                 textShadow: "0 0 15px rgba(255,215,0,0.5), 0 0 30px rgba(255,215,0,0.3)",
               }}>FREE SPINS</div>
               <div style={{
-                fontSize: "64px",
+                fontSize: isMobile ? "44px" : "64px",
                 fontWeight: "900",
                 background: "linear-gradient(135deg, #ffd700, #ff8c00, #ff4444, #ffd700)",
                 backgroundSize: "300% 100%",
@@ -1343,25 +1362,25 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               }}>{freeSpinAwardCount}</div>
               <div style={{
                 color: "rgba(255,255,255,0.8)",
-                fontSize: "14px",
-                marginTop: "8px",
-                letterSpacing: "3px",
+                fontSize: isMobile ? "11px" : "14px",
+                marginTop: isMobile ? "5px" : "8px",
+                letterSpacing: isMobile ? "2px" : "3px",
                 textShadow: "0 0 10px rgba(255,255,255,0.3)",
               }}>FREE GAMES AWARDED!</div>
 
               <button
                 onClick={acceptFreeSpins}
                 style={{
-                  marginTop: "22px",
-                  padding: "14px 45px",
+                  marginTop: isMobile ? "14px" : "22px",
+                  padding: isMobile ? "10px 30px" : "14px 45px",
                   background: "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)",
                   backgroundSize: "200% 100%",
                   border: "2px solid rgba(255,255,255,0.4)",
                   borderRadius: "30px",
                   color: "#000",
-                  fontSize: "18px",
+                  fontSize: isMobile ? "14px" : "18px",
                   fontWeight: "bold",
-                  letterSpacing: "4px",
+                  letterSpacing: isMobile ? "2px" : "4px",
                   cursor: "pointer",
                   boxShadow: "0 6px 25px rgba(255,215,0,0.5), 0 0 50px rgba(255,140,0,0.2)",
                   animation: "slot2d-btn-shimmer 2s linear infinite",
@@ -1414,32 +1433,32 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             <div style={{
               background: "linear-gradient(135deg, rgba(15,8,40,0.97), rgba(30,15,60,0.97))",
               border: "3px solid #ffd700",
-              borderRadius: "24px",
-              padding: "35px 55px",
+              borderRadius: isMobile ? "16px" : "24px",
+              padding: isMobile ? "20px 30px" : "35px 55px",
               boxShadow: "0 0 80px rgba(255,215,0,0.5), 0 0 150px rgba(138,43,226,0.3)",
               animation: "slot2d-card-breathe 2s ease-in-out infinite",
             }}>
               <div style={{
                 color: "#ffd700",
-                fontSize: "18px",
-                letterSpacing: "6px",
+                fontSize: isMobile ? "13px" : "18px",
+                letterSpacing: isMobile ? "3px" : "6px",
                 textTransform: "uppercase",
                 marginBottom: "6px",
                 textShadow: "0 0 15px rgba(255,215,0,0.5)",
               }}>FREE SPINS COMPLETE</div>
               <div style={{
                 color: "rgba(255,255,255,0.6)",
-                fontSize: "13px",
-                marginBottom: "14px",
+                fontSize: isMobile ? "11px" : "13px",
+                marginBottom: isMobile ? "8px" : "14px",
               }}>{freeSpinTotal} Free Games Played</div>
               <div style={{
                 color: "rgba(255,255,255,0.5)",
-                fontSize: "13px",
+                fontSize: isMobile ? "11px" : "13px",
                 letterSpacing: "3px",
                 marginBottom: "6px",
               }}>TOTAL WON</div>
               <div style={{
-                fontSize: "54px",
+                fontSize: isMobile ? "36px" : "54px",
                 fontWeight: "900",
                 background: "linear-gradient(135deg, #ffd700, #ff8c00, #ff4444, #ffd700)",
                 backgroundSize: "300% 100%",
@@ -1453,16 +1472,16 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               <button
                 onClick={closeFreeSpinEnd}
                 style={{
-                  marginTop: "22px",
-                  padding: "14px 45px",
+                  marginTop: isMobile ? "14px" : "22px",
+                  padding: isMobile ? "10px 30px" : "14px 45px",
                   background: "linear-gradient(135deg, #8a2be2, #6a1b9a, #8a2be2)",
                   backgroundSize: "200% 100%",
                   border: "2px solid rgba(255,255,255,0.2)",
                   borderRadius: "30px",
                   color: "#fff",
-                  fontSize: "16px",
+                  fontSize: isMobile ? "13px" : "16px",
                   fontWeight: "bold",
-                  letterSpacing: "4px",
+                  letterSpacing: isMobile ? "2px" : "4px",
                   cursor: "pointer",
                   boxShadow: "0 6px 25px rgba(138,43,226,0.5)",
                   animation: "slot2d-btn-shimmer 2s linear infinite",
