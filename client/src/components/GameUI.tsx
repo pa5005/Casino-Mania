@@ -120,7 +120,7 @@ export default function GameUI() {
         alignItems: "center",
         justifyContent: "center",
         gap: isRotatedMobile ? "6px" : isMobile ? "8px" : "6px",
-        padding: isRotatedMobile ? "2px 8px" : isMobile ? "2px 10px" : "10px 16px",
+        padding: isRotatedMobile ? "1px 6px" : isMobile ? "1px 8px" : "10px 16px",
         pointerEvents: "auto",
       }}>
         <div style={{
@@ -160,7 +160,7 @@ export default function GameUI() {
         alignItems: "center",
         justifyContent: "center",
         gap: isRotatedMobile ? "4px" : isMobile ? "5px" : "16px",
-        padding: isRotatedMobile ? "2px 4px" : isMobile ? "2px 6px" : "10px 16px",
+        padding: isRotatedMobile ? "1px 3px" : isMobile ? "1px 4px" : "10px 16px",
         pointerEvents: "auto",
       }}>
           {isMobile && (
@@ -257,8 +257,8 @@ export default function GameUI() {
             onClick={handleSpin}
             disabled={spinning || balance < bet}
             style={{
-              width: isRotatedMobile ? "32px" : isMobile ? "40px" : "90px",
-              height: isRotatedMobile ? "32px" : isMobile ? "40px" : "90px",
+              width: isRotatedMobile ? "28px" : isMobile ? "34px" : "90px",
+              height: isRotatedMobile ? "28px" : isMobile ? "34px" : "90px",
               borderRadius: "50%",
               border: isMobile ? "2px solid" : "3px solid",
               borderColor: spinning ? "rgba(100,100,100,0.5)" : "#ffd700",

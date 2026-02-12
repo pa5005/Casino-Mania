@@ -731,15 +731,15 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const isMobile = vw < 800 || isRotatedMobile;
   const reelGap = isMobile ? 3 : REEL_GAP;
 
-  const topBarHeight = isRotatedMobile ? 18 : isMobile ? 20 : 50;
-  const bottomControlsHeight = isRotatedMobile ? 34 : isMobile ? 40 : 90;
-  const framePadding = isRotatedMobile ? 6 : isMobile ? 8 : 28;
+  const topBarHeight = isRotatedMobile ? 16 : isMobile ? 18 : 50;
+  const bottomControlsHeight = isRotatedMobile ? 30 : isMobile ? 34 : 90;
+  const framePadding = isRotatedMobile ? 14 : isMobile ? 18 : 28;
   const availableHeight = vh - topBarHeight - bottomControlsHeight - framePadding;
   const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
 
-  const maxGridWidth = Math.min(vw - (isMobile ? 8 : 24), 740);
+  const maxGridWidth = Math.min(vw - (isMobile ? 12 : 24), 740);
   const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
-  const maxSymCap = isRotatedMobile ? 65 : isMobile ? 75 : SYMBOL_HEIGHT;
+  const maxSymCap = isRotatedMobile ? 58 : isMobile ? 65 : SYMBOL_HEIGHT;
   const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, maxSymCap));
   const gridWidth = REEL_COUNT * actualSymSize + (REEL_COUNT - 1) * reelGap;
   const gridHeight = ROW_COUNT * actualSymSize;
@@ -928,7 +928,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         alignItems: "center",
         justifyContent: "center",
         gap: isRotatedMobile ? "6px" : isMobile ? "8px" : "6px",
-        padding: isRotatedMobile ? "2px 8px" : isMobile ? "2px 10px" : "10px 16px",
+        padding: isRotatedMobile ? "1px 6px" : isMobile ? "1px 8px" : "10px 16px",
       }}>
           <div style={{
             display: "flex",
@@ -1370,7 +1370,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         alignItems: "center",
         justifyContent: "center",
         gap: isRotatedMobile ? "4px" : isMobile ? "5px" : "16px",
-        padding: isRotatedMobile ? "2px 4px" : isMobile ? "2px 6px" : "10px 16px",
+        padding: isRotatedMobile ? "1px 3px" : isMobile ? "1px 4px" : "10px 16px",
       }}>
           {isMobile && (
           <div style={{
@@ -1477,7 +1477,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             onClick={startSpin}
             disabled={spinning || (!isFreeSpinMode && balance < totalBet) || showFreeSpinTrigger || showFreeSpinEnd || showBigWinAnim}
             style={{
-              width: isRotatedMobile ? "32px" : isMobile ? "40px" : "90px", height: isRotatedMobile ? "32px" : isMobile ? "40px" : "90px",
+              width: isRotatedMobile ? "28px" : isMobile ? "34px" : "90px", height: isRotatedMobile ? "28px" : isMobile ? "34px" : "90px",
               borderRadius: "50%",
               border: isMobile ? "2px solid" : "3px solid",
               borderColor: spinning ? "rgba(100,100,100,0.5)" : isFreeSpinMode ? "#ff8c00" : "#ffd700",
