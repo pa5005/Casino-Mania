@@ -8,6 +8,7 @@ import GameUI from "./components/GameUI";
 import SoundManager from "./components/SoundManager";
 import Lobby from "./components/Lobby";
 import SlotGame2D from "./components/SlotGame2D";
+import SlotGame3 from "./components/SlotGame3";
 import JackpotBar from "./components/JackpotBar";
 
 const ALL_IMAGES = [
@@ -24,6 +25,7 @@ const ALL_IMAGES = [
   "/images/game-sevens-deluxe.jpg",
   "/images/game-spin-fortune.jpg",
   "/images/lobby-bg.jpg",
+  "/images/slots3/game-thumbnail.png",
   "/images/slots/frame.png",
   "/images/slots/spin_button.png",
   "/images/slots/sym_10.png",
@@ -233,6 +235,33 @@ const GAME_3D_ASSETS = [
   "/sounds/success.mp3",
   "/sounds/background.mp3",
   "/fonts/inter.json",
+];
+
+const GAME_3_CLASSIC_ASSETS = [
+  "/images/slots3/frame.png",
+  "/images/slots3/7lucky.png",
+  "/images/slots3/brilliant-diamond.png",
+  "/images/slots3/classic-1bar.png",
+  "/images/slots3/classic-2bar.png",
+  "/images/slots3/classic-3bar.png",
+  "/images/slots3/emerald.png",
+  "/images/slots3/wild-star.png",
+  "/images/slots3/amethyst.png",
+  "/images/slots3/ruby.png",
+  "/images/slots3/sapphire.png",
+  "/sounds/reel-spin.mp3",
+  "/sounds/reel-stop.mp3",
+  "/sounds/impact.mp3",
+  "/sounds/win.mp3",
+  "/sounds/big-win.mp3",
+  "/sounds/bet-change.mp3",
+  "/sounds/whoosh.mp3",
+  ...Array.from({ length: 10 }, (_, i) => `/images/bigwin/BW-Number-${i}.png`),
+  "/images/bigwin/BW-Background-Rays.png",
+  "/images/bigwin/BW-Shockwave-Ring.png",
+  "/images/bigwin/BW-Text-Big-Win.png",
+  "/images/bigwin/BW-Coin-01.png",
+  "/images/bigwin/BW-Golden-Flash.png",
 ];
 
 function GameLoadingScreen({ progress, gameName }: { progress: number; gameName: string }) {
@@ -481,7 +510,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
   );
 }
 
-type Screen = "lobby" | "game3d" | "game2d";
+type Screen = "lobby" | "game3d" | "game2d" | "game3_classic";
 
 function PostEffects() {
   return (
@@ -668,8 +697,8 @@ function App() {
       return;
     }
 
-    const assets = target === "game2d" ? GAME_2D_ASSETS : GAME_3D_ASSETS;
-    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : "Mega Slots 3D";
+    const assets = target === "game2d" ? GAME_2D_ASSETS : target === "game3_classic" ? GAME_3_CLASSIC_ASSETS : GAME_3D_ASSETS;
+    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : target === "game3_classic" ? "Classic Gems" : "Mega Slots 3D";
 
     setFadeOut(true);
     setTimeout(() => {
@@ -744,6 +773,8 @@ function App() {
           onStartGame={(gameId?: string) => {
             if (gameId === "neon-dragon") {
               handleNavigate("game2d", gameId);
+            } else if (gameId === "sevens-deluxe") {
+              handleNavigate("game3_classic", gameId);
             } else {
               handleNavigate("game3d", gameId);
             }
@@ -757,6 +788,10 @@ function App() {
 
       {screen === "game2d" && (
         <SlotGame2D onBack={() => handleNavigate("lobby")} />
+      )}
+
+      {screen === "game3_classic" && (
+        <SlotGame3 onBack={() => handleNavigate("lobby")} />
       )}
 
       {gameLoading && (

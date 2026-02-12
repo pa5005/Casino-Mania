@@ -41,9 +41,11 @@ const GAMES: GameCard[] = [
   },
   {
     id: "sevens-deluxe",
-    title: "Sevens",
-    subtitle: "Deluxe",
-    image: "/images/game-sevens-deluxe.jpg",
+    title: "Classic",
+    subtitle: "Gems",
+    image: "/images/slots3/game-thumbnail.png",
+    tag: "NEW",
+    tagColor: "#27ae60",
   },
   {
     id: "spin-fortune",
