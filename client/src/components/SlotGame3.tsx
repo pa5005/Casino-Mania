@@ -601,19 +601,16 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
         flexShrink: 0,
         zIndex: 10,
         display: "flex",
-        justifyContent: "space-between",
+        flexDirection: "column",
         alignItems: "center",
-        width: "100%",
-        maxWidth: "95vw",
-        margin: "0 auto",
+        gap: isRotatedMobile ? "4px" : isMobile ? "4px" : "6px",
         padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
-        boxSizing: "border-box",
       }}>
           <div style={{
             background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
             border: "1px solid rgba(255,215,0,0.4)",
             borderRadius: isMobile ? "10px" : "20px",
-            padding: isRotatedMobile ? "2px 8px" : isMobile ? "4px 10px" : "8px 20px",
+            padding: isRotatedMobile ? "2px 12px" : isMobile ? "4px 14px" : "8px 24px",
             display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
           }}>
             <span style={{ fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px" }}>💰</span>

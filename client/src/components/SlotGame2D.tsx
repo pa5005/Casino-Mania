@@ -861,43 +861,46 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         position: "relative",
         zIndex: 10,
         display: "flex",
-        justifyContent: "space-between",
+        flexDirection: "column",
         alignItems: "center",
-        width: "100%",
-        maxWidth: "95vw",
-        margin: "0 auto",
+        gap: isRotatedMobile ? "4px" : isMobile ? "4px" : "6px",
         padding: isRotatedMobile ? "4px 8px" : isMobile ? "6px 10px" : "10px 16px",
-        boxSizing: "border-box",
       }}>
           <div style={{
-            background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
-            border: "1px solid rgba(255,215,0,0.4)",
-            borderRadius: isMobile ? "10px" : "20px",
-            padding: isRotatedMobile ? "2px 8px" : isMobile ? "4px 10px" : "8px 20px",
-            display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
+            display: "flex",
+            alignItems: "center",
+            gap: isMobile ? "8px" : "12px",
           }}>
-            <span style={{ fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px" }}>💰</span>
-            <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "11px" : isMobile ? "13px" : "18px", fontWeight: "bold" }}>
-              ${balance.toFixed(2)}
-            </span>
-          </div>
-
-          {isFreeSpinMode && (
             <div style={{
-              background: "linear-gradient(135deg, rgba(218,165,32,0.3), rgba(255,140,0,0.3))",
-              border: "2px solid #ffd700",
-              borderRadius: isMobile ? "14px" : "20px",
-              padding: isMobile ? "3px 8px" : "6px 16px",
+              background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+              border: "1px solid rgba(255,215,0,0.4)",
+              borderRadius: isMobile ? "10px" : "20px",
+              padding: isRotatedMobile ? "2px 12px" : isMobile ? "4px 14px" : "8px 24px",
               display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
-              animation: "slot2d-free-badge 2s ease-in-out infinite",
-              boxShadow: "0 0 20px rgba(255,215,0,0.3)",
             }}>
-              <span style={{ fontSize: isMobile ? "11px" : "16px" }}>🦁</span>
-              <span style={{ color: "#ffd700", fontSize: isMobile ? "11px" : "15px", fontWeight: "bold" }}>
-                FREE: {freeSpins}
+              <span style={{ fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px" }}>💰</span>
+              <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "11px" : isMobile ? "13px" : "18px", fontWeight: "bold" }}>
+                ${balance.toFixed(2)}
               </span>
             </div>
-          )}
+
+            {isFreeSpinMode && (
+              <div style={{
+                background: "linear-gradient(135deg, rgba(218,165,32,0.3), rgba(255,140,0,0.3))",
+                border: "2px solid #ffd700",
+                borderRadius: isMobile ? "14px" : "20px",
+                padding: isMobile ? "3px 8px" : "6px 16px",
+                display: "flex", alignItems: "center", gap: isMobile ? "4px" : "8px",
+                animation: "slot2d-free-badge 2s ease-in-out infinite",
+                boxShadow: "0 0 20px rgba(255,215,0,0.3)",
+              }}>
+                <span style={{ fontSize: isMobile ? "11px" : "16px" }}>🦁</span>
+                <span style={{ color: "#ffd700", fontSize: isMobile ? "11px" : "15px", fontWeight: "bold" }}>
+                  FREE: {freeSpins}
+                </span>
+              </div>
+            )}
+          </div>
 
           <div style={{
             background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
