@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
+import BigWinAnimation from "./BigWinAnimation";
 
 function useResponsiveSize() {
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
@@ -225,6 +226,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const [winExplosion, setWinExplosion] = useState(false);
   const [reelStopFlash, setReelStopFlash] = useState<number>(-1);
   const [bigWinCounter, setBigWinCounter] = useState(0);
+  const [showBigWinAnim, setShowBigWinAnim] = useState(false);
+  const [bigWinAmount, setBigWinAmount] = useState(0);
 
   const reelDataRef = useRef<ReelData[]>([]);
   const animRef = useRef<number>(0);
@@ -312,6 +315,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           playBigWin();
           playImpact();
           setZoomState("big-win");
+          setBigWinAmount(tw);
+          setShowBigWinAnim(true);
           setBigWinCounter(0);
           if (bigWinIntervalRef.current) clearInterval(bigWinIntervalRef.current);
           const steps = 20;
@@ -326,7 +331,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               setBigWinCounter(targetVal);
             }
           }, 80);
-          setTimeout(() => setZoomState("idle"), 3000);
         } else {
           playWin();
           setZoomState("win-zoom");
@@ -590,11 +594,11 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   }, []);
 
   useEffect(() => {
-    if (freeSpins > 0 && !spinning && !showFreeSpinTrigger && !showFreeSpinEnd) {
+    if (freeSpins > 0 && !spinning && !showFreeSpinTrigger && !showFreeSpinEnd && !showBigWinAnim) {
       const timer = setTimeout(() => startSpin(), 800);
       return () => clearTimeout(timer);
     }
-  }, [freeSpins, spinning, showFreeSpinTrigger, showFreeSpinEnd, startSpin]);
+  }, [freeSpins, spinning, showFreeSpinTrigger, showFreeSpinEnd, showBigWinAnim, startSpin]);
 
   useEffect(() => {
     return () => {
@@ -1134,67 +1138,40 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           </div>
         )}
 
-        {showWin && totalWin > 0 && zoomState === "big-win" && (
-          <div style={{
-            position: "absolute",
-            inset: 0,
-            background: "rgba(0,0,0,0.7)",
-            zIndex: 28,
-            pointerEvents: "none",
-            animation: "slot2d-darken-in 0.5s ease-out forwards",
-          }} />
-        )}
-
-        {showWin && totalWin > 0 && (
+        {showWin && totalWin > 0 && zoomState !== "big-win" && (
           <div style={{
             position: "absolute",
             top: "50%", left: "50%",
             transform: "translate(-50%, -50%)",
             zIndex: 30,
             textAlign: "center",
-            animation: zoomState === "big-win" ? "slot2d-big-win-popup 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)" : "slot2d-win-popup 0.5s ease-out",
+            animation: "slot2d-win-popup 0.5s ease-out",
             pointerEvents: "none",
           }}>
             <div style={{
-              background: zoomState === "big-win"
-                ? "linear-gradient(135deg, rgba(10,2,30,0.98), rgba(40,10,80,0.98))"
-                : "linear-gradient(135deg, rgba(15,8,40,0.97), rgba(25,12,55,0.97))",
-              border: zoomState === "big-win" ? "3px solid #ffd700" : "2px solid #ffd700",
+              background: "linear-gradient(135deg, rgba(15,8,40,0.97), rgba(25,12,55,0.97))",
+              border: "2px solid #ffd700",
               borderRadius: "24px",
-              padding: zoomState === "big-win" ? (isMobile ? "20px 30px" : "36px 60px") : (isMobile ? "14px 24px" : "20px 40px"),
-              boxShadow: zoomState === "big-win"
-                ? "0 0 80px rgba(255,215,0,0.7), 0 0 160px rgba(138,43,226,0.5), 0 0 250px rgba(255,140,0,0.3), inset 0 0 40px rgba(255,215,0,0.1)"
-                : "0 0 40px rgba(255,215,0,0.4), 0 0 80px rgba(138,43,226,0.3)",
+              padding: isMobile ? "14px 24px" : "20px 40px",
+              boxShadow: "0 0 40px rgba(255,215,0,0.4), 0 0 80px rgba(138,43,226,0.3)",
             }}>
               <div style={{
-                color: "#ffd700", fontSize: zoomState === "big-win" ? (isMobile ? "16px" : "22px") : (isMobile ? "11px" : "14px"),
-                letterSpacing: zoomState === "big-win" ? (isMobile ? "4px" : "8px") : (isMobile ? "3px" : "5px"),
-                textTransform: "uppercase", marginBottom: zoomState === "big-win" ? "12px" : "6px",
-                animation: zoomState === "big-win" ? "slot2d-text-pulse 0.4s ease-in-out infinite" : "slot2d-text-pulse 0.6s ease-in-out infinite",
-                textShadow: zoomState === "big-win" ? "0 0 30px rgba(255,215,0,0.8), 0 0 60px rgba(255,140,0,0.4)" : "0 0 15px rgba(255,215,0,0.5)",
+                color: "#ffd700", fontSize: isMobile ? "11px" : "14px",
+                letterSpacing: isMobile ? "3px" : "5px",
+                textTransform: "uppercase", marginBottom: "6px",
+                animation: "slot2d-text-pulse 0.6s ease-in-out infinite",
+                textShadow: "0 0 15px rgba(255,215,0,0.5)",
                 fontWeight: "bold",
-              }}>{zoomState === "big-win" ? (totalWin >= totalBet * 50 ? "EPIC WIN" : totalWin >= totalBet * 30 ? "MEGA WIN" : "BIG WIN") : "YOU WIN"}</div>
+              }}>YOU WIN</div>
               <div style={{
-                fontSize: zoomState === "big-win" ? (isMobile ? "36px" : "56px") : (isMobile ? "24px" : "36px"),
+                fontSize: isMobile ? "24px" : "36px",
                 fontWeight: "900",
-                background: zoomState === "big-win"
-                  ? "linear-gradient(135deg, #ffd700, #ffec8b, #ff8c00, #ff4444, #ffd700)"
-                  : "linear-gradient(135deg, #ffd700, #ff8c00, #ff4444, #ffd700)",
+                background: "linear-gradient(135deg, #ffd700, #ff8c00, #ff4444, #ffd700)",
                 backgroundSize: "300% 100%",
                 WebkitBackgroundClip: "text",
                 WebkitTextFillColor: "transparent",
-                filter: zoomState === "big-win"
-                  ? "drop-shadow(0 4px 20px rgba(255,215,0,0.8))"
-                  : "drop-shadow(0 4px 12px rgba(255,215,0,0.6))",
-                animation: zoomState === "big-win" ? "slot2d-big-number 1.5s linear infinite" : "none",
-              }}>${(zoomState === "big-win" ? bigWinCounter : totalWin).toFixed(2)}</div>
-              {zoomState === "big-win" && (
-                <div style={{
-                  color: "rgba(255,215,0,0.6)", fontSize: "12px", marginTop: "8px",
-                  letterSpacing: "3px", textTransform: "uppercase",
-                  animation: "slot2d-text-pulse 0.8s ease-in-out infinite",
-                }}>{totalWin >= totalBet * 50 ? "LEGENDARY" : totalWin >= totalBet * 30 ? "EPIC" : "INCREDIBLE"}</div>
-              )}
+                filter: "drop-shadow(0 4px 12px rgba(255,215,0,0.6))",
+              }}>${totalWin.toFixed(2)}</div>
               {wins.map((w, i) => (
                 <div key={i} style={{ color: "rgba(255,255,255,0.7)", fontSize: "11px", marginTop: "4px" }}>
                   {w.count}x {SYMBOL_IMAGES.find(s => s.id === w.symbolId)?.name} — Line {w.lineIndex + 1} — ${w.payout.toFixed(2)}
@@ -1209,6 +1186,15 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             </div>
           </div>
         )}
+
+        <BigWinAnimation
+          visible={showBigWinAnim}
+          winAmount={bigWinAmount}
+          onComplete={() => {
+            setShowBigWinAnim(false);
+            setZoomState("idle");
+          }}
+        />
 
         <div style={{
           display: "flex",
@@ -1232,7 +1218,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
           <button
             onClick={startSpin}
-            disabled={spinning || (!isFreeSpinMode && balance < totalBet) || showFreeSpinTrigger || showFreeSpinEnd}
+            disabled={spinning || (!isFreeSpinMode && balance < totalBet) || showFreeSpinTrigger || showFreeSpinEnd || showBigWinAnim}
             style={{
               width: isMobile ? "64px" : "90px", height: isMobile ? "64px" : "90px",
               borderRadius: "50%",
