@@ -217,7 +217,8 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
   const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
   const maxGridWidth = Math.min(w - (isMobile ? 8 : 24), 740);
   const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
-  const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, SYMBOL_SIZE));
+  const maxSymCap = isRotatedMobile ? 75 : isMobile ? 85 : SYMBOL_SIZE;
+  const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, maxSymCap));
 
   useEffect(() => {
     scaleRef.current = actualSymSize / SYMBOL_SIZE;

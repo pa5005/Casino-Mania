@@ -712,7 +712,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
   const maxGridWidth = Math.min(vw - (isMobile ? 8 : 24), 740);
   const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
-  const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, SYMBOL_HEIGHT));
+  const maxSymCap = isRotatedMobile ? 75 : isMobile ? 85 : SYMBOL_HEIGHT;
+  const actualSymSize = Math.max(40, Math.min(maxSymFromWidth, maxSymFromHeight, maxSymCap));
   const gridWidth = REEL_COUNT * actualSymSize + (REEL_COUNT - 1) * reelGap;
   const gridHeight = ROW_COUNT * actualSymSize;
   const scale = actualSymSize / SYMBOL_HEIGHT;
@@ -746,7 +747,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       position: "relative",
       overflow: "hidden",
       background: "#050510",
-      backgroundImage: "url('/images/neon-dragon-bg.png')",
+      backgroundImage: "url('/images/neon-dragon-bg.jpg')",
       backgroundSize: "cover",
       backgroundPosition: "center",
       fontFamily: "'Inter', sans-serif",
