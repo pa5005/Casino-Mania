@@ -1007,21 +1007,19 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div className="slot2d-reel-frame" style={{
             position: "relative",
-            padding: isRotatedMobile ? "8px 10px" : isMobile ? "10px 12px" : "22px 26px",
-            borderRadius: isMobile ? "4px" : "6px",
           }}>
             <img
               src="/images/slots/custom-frame.png"
               alt=""
               style={{
                 position: "absolute",
-                top: 0, left: 0,
-                width: "100%",
-                height: "100%",
+                top: isRotatedMobile ? "-8px" : isMobile ? "-10px" : "-22px",
+                left: isRotatedMobile ? "-10px" : isMobile ? "-12px" : "-26px",
+                width: `calc(100% + ${isRotatedMobile ? 20 : isMobile ? 24 : 52}px)`,
+                height: `calc(100% + ${isRotatedMobile ? 16 : isMobile ? 20 : 44}px)`,
                 objectFit: "fill",
-                borderRadius: "inherit",
                 pointerEvents: "none",
-                zIndex: 0,
+                zIndex: 13,
               }}
             />
             <div style={{
