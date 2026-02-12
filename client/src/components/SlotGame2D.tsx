@@ -16,9 +16,9 @@ const SYMBOL_IMAGES = [
 
 const REEL_COUNT = 5;
 const ROW_COUNT = 3;
-const SYMBOL_HEIGHT = 140;
-const SYMBOL_WIDTH = 140;
-const REEL_GAP = 8;
+const SYMBOL_HEIGHT = 120;
+const SYMBOL_WIDTH = 120;
+const REEL_GAP = 6;
 const VISIBLE_BUFFER = 2;
 const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
 
@@ -427,16 +427,22 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           </div>
         </div>
 
-        <div style={{ position: "relative" }}>
+        <div style={{
+          position: "relative",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}>
           <img
             src="/images/slots/frame.png"
             alt=""
             style={{
               position: "absolute",
-              top: `${-gridHeight * 0.22}px`,
-              left: `${-gridWidth * 0.14}px`,
-              width: `${gridWidth * 1.28}px`,
-              height: `${gridHeight * 1.44}px`,
+              top: "50%",
+              left: "50%",
+              transform: "translate(-50%, -50%)",
+              width: `${gridWidth + 220}px`,
+              height: `${gridHeight + 180}px`,
               objectFit: "fill",
               zIndex: 20,
               pointerEvents: "none",
@@ -454,6 +460,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             height: `${gridHeight}px`,
             position: "relative",
             background: "rgba(5,3,15,0.6)",
+            zIndex: 10,
           }}>
             {reelStrips.map((strip, reelIndex) => {
               const offset = reelOffsets[reelIndex];
