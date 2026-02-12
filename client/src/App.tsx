@@ -325,102 +325,78 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
   );
 }
 
-function requestFullscreen(element?: HTMLElement | null) {
-  const el = (element || document.getElementById('root') || document.documentElement) as any;
-  
-  const tryFullscreen = (target: any): Promise<void> | void => {
-    if (target.requestFullscreen) return target.requestFullscreen();
-    if (target.webkitRequestFullscreen) return target.webkitRequestFullscreen();
-    if (target.webkitEnterFullscreen) return target.webkitEnterFullscreen();
-    if (target.msRequestFullscreen) return target.msRequestFullscreen();
-    return undefined;
-  };
-
-  const result = tryFullscreen(el);
-  if (result && typeof result.catch === 'function') {
-    result.catch(() => {
-      if (el !== document.documentElement) {
-        const fallback = tryFullscreen(document.documentElement as any);
-        if (fallback && typeof fallback.catch === 'function') {
-          fallback.catch(() => {
-            window.scrollTo(0, 1);
-          });
-        }
-      }
-    });
-  }
-}
-
-function exitFullscreen() {
-  const doc = document as any;
-  if (doc.exitFullscreen) doc.exitFullscreen().catch(() => {});
-  else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
-  else if (doc.webkitCancelFullScreen) doc.webkitCancelFullScreen();
-  else if (doc.msExitFullscreen) doc.msExitFullscreen();
-}
-
-function isInFullscreen(): boolean {
-  const doc = document as any;
-  return !!(doc.fullscreenElement || doc.webkitFullscreenElement || doc.webkitCurrentFullScreenElement || doc.msFullscreenElement);
-}
-
-function RotatePhoneOverlay({ onEnterFullscreen }: { onEnterFullscreen: () => void }) {
-  const [isPortrait, setIsPortrait] = useState(false);
+function MobileSwipeOverlay() {
   const [isMobile, setIsMobile] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showLandscapeEntry, setShowLandscapeEntry] = useState(false);
+  const [isPortrait, setIsPortrait] = useState(false);
+  const [showSwipeUp, setShowSwipeUp] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const startY = useRef(0);
 
   useEffect(() => {
-    const checkOrientation = () => {
+    const check = () => {
       const mobile = window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
       const portrait = window.innerHeight > window.innerWidth;
       setIsMobile(mobile);
       setIsPortrait(portrait);
 
-      const inFs = isInFullscreen();
-      setIsFullscreen(inFs);
-
-      if (mobile && !portrait && !inFs) {
-        setShowLandscapeEntry(true);
-      } else {
-        setShowLandscapeEntry(false);
+      if (mobile && !portrait && !dismissed) {
+        setShowSwipeUp(true);
+      }
+      if (portrait) {
+        setDismissed(false);
       }
     };
-    checkOrientation();
-
-    const onFsChange = () => {
-      const inFs = isInFullscreen();
-      setIsFullscreen(inFs);
-      if (inFs) setShowLandscapeEntry(false);
-    };
-
-    window.addEventListener("resize", checkOrientation);
-    window.addEventListener("orientationchange", () => setTimeout(checkOrientation, 200));
-    document.addEventListener("fullscreenchange", onFsChange);
-    document.addEventListener("webkitfullscreenchange", onFsChange);
+    check();
+    window.addEventListener("resize", check);
+    window.addEventListener("orientationchange", () => setTimeout(check, 200));
     return () => {
-      window.removeEventListener("resize", checkOrientation);
-      window.removeEventListener("orientationchange", checkOrientation);
-      document.removeEventListener("fullscreenchange", onFsChange);
-      document.removeEventListener("webkitfullscreenchange", onFsChange);
+      window.removeEventListener("resize", check);
+      window.removeEventListener("orientationchange", check);
     };
-  }, []);
+  }, [dismissed]);
 
-  const handleTapFullscreen = () => {
-    const gameWrapper = document.getElementById('game-fullscreen-wrapper') || document.getElementById('root');
-    requestFullscreen(gameWrapper);
-    onEnterFullscreen();
-    setShowLandscapeEntry(false);
+  useEffect(() => {
+    if (!showSwipeUp || dismissed) return;
 
-    setTimeout(() => {
-      window.scrollTo(0, 1);
-      setTimeout(() => window.scrollTo(0, 0), 50);
-    }, 300);
+    const onTouchStart = (e: TouchEvent) => {
+      startY.current = e.touches[0].clientY;
+    };
 
-    try {
-      (screen.orientation as any)?.lock?.('landscape').catch(() => {});
-    } catch {}
-  };
+    const onTouchEnd = (e: TouchEvent) => {
+      const endY = e.changedTouches[0].clientY;
+      const diff = startY.current - endY;
+      if (diff > 40) {
+        document.body.style.height = '100.5vh';
+        document.body.style.overflow = 'auto';
+        window.scrollTo({ top: 1, behavior: 'smooth' });
+
+        setTimeout(() => {
+          window.scrollTo({ top: 999, behavior: 'smooth' });
+        }, 100);
+
+        setTimeout(() => {
+          document.body.style.height = '';
+          document.body.style.overflow = 'hidden';
+          setShowSwipeUp(false);
+          setDismissed(true);
+        }, 600);
+      }
+    };
+
+    const overlay = overlayRef.current;
+    if (overlay) {
+      overlay.addEventListener('touchstart', onTouchStart, { passive: true });
+      overlay.addEventListener('touchend', onTouchEnd, { passive: true });
+    }
+
+    return () => {
+      if (overlay) {
+        overlay.removeEventListener('touchstart', onTouchStart);
+        overlay.removeEventListener('touchend', onTouchEnd);
+      }
+    };
+  }, [showSwipeUp, dismissed]);
 
   if (isMobile && isPortrait) {
     return (
@@ -484,7 +460,7 @@ function RotatePhoneOverlay({ onEnterFullscreen }: { onEnterFullscreen: () => vo
           maxWidth: "260px",
           lineHeight: 1.5,
         }}>
-          Turn your device sideways for fullscreen gameplay
+          Turn your device sideways for the best experience
         </div>
 
         <style>{`
@@ -498,78 +474,75 @@ function RotatePhoneOverlay({ onEnterFullscreen }: { onEnterFullscreen: () => vo
     );
   }
 
-  if (isMobile && showLandscapeEntry && !isFullscreen) {
+  if (isMobile && showSwipeUp && !dismissed) {
     return (
       <div
-        onClick={handleTapFullscreen}
+        ref={overlayRef}
         style={{
           position: "fixed",
           inset: 0,
           zIndex: 10000,
-          background: "linear-gradient(135deg, #050510 0%, #0a0a2e 40%, #120828 70%, #050510 100%)",
+          background: "rgba(0, 0, 0, 0.85)",
+          backdropFilter: "blur(8px)",
+          WebkitBackdropFilter: "blur(8px)",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
           fontFamily: "'Inter', sans-serif",
-          gap: "16px",
-          cursor: "pointer",
+          gap: "10px",
+          touchAction: "none",
         }}
       >
         <div style={{
-          position: "absolute",
-          inset: 0,
-          background: "radial-gradient(ellipse at 50% 40%, rgba(138,43,226,0.12) 0%, transparent 60%)",
-          pointerEvents: "none",
-        }} />
-
-        <div style={{
-          fontSize: "clamp(22px, 5vw, 36px)",
-          fontWeight: 900,
-          background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
-          WebkitBackgroundClip: "text",
-          WebkitTextFillColor: "transparent",
-          letterSpacing: "2px",
-          filter: "drop-shadow(0 0 15px rgba(255,215,0,0.4))",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          animation: "swipeHandAnim 1.8s ease-in-out infinite",
         }}>
-          MEGA SLOTS
+          <div style={{
+            width: "3px",
+            height: "60px",
+            background: "linear-gradient(to top, rgba(255,255,255,0.05), rgba(255,255,255,0.6))",
+            borderRadius: "2px",
+            marginBottom: "4px",
+          }} />
+
+          <svg width="40" height="50" viewBox="0 0 40 50" fill="none" style={{ filter: "drop-shadow(0 0 10px rgba(255,255,255,0.3))" }}>
+            <path d="M20 48C20 48 16 44 16 40V22C16 20.9 16.9 20 18 20H22C23.1 20 24 20.9 24 22V40C24 44 20 48 20 48Z" fill="white" fillOpacity="0.9"/>
+            <path d="M12 36V28C12 26.9 12.9 26 14 26C15.1 26 16 26.9 16 28V36" fill="white" fillOpacity="0.7"/>
+            <path d="M24 36V28C24 26.9 24.9 26 26 26C27.1 26 28 26.9 28 28V36" fill="white" fillOpacity="0.7"/>
+            <path d="M8 34V30C8 28.9 8.9 28 10 28C11.1 28 12 28.9 12 30V34" fill="white" fillOpacity="0.5"/>
+            <circle cx="20" cy="14" r="6" stroke="white" strokeWidth="2" fill="none" strokeOpacity="0.6"/>
+            <path d="M20 8V2" stroke="white" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.8"/>
+            <path d="M16 4L20 0L24 4" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeOpacity="0.8"/>
+          </svg>
         </div>
 
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            handleTapFullscreen();
-          }}
-          style={{
-            marginTop: "10px",
-            padding: "14px 48px",
-            fontSize: "clamp(14px, 3vw, 18px)",
-            fontWeight: 800,
-            letterSpacing: "3px",
-            color: "#050510",
-            background: "linear-gradient(135deg, #FFD700, #FFA500, #FF8C00)",
-            border: "none",
-            borderRadius: "30px",
-            cursor: "pointer",
-            boxShadow: "0 0 30px rgba(255,215,0,0.5), 0 4px 15px rgba(0,0,0,0.4)",
-            animation: "tapPulse 1.5s ease-in-out infinite",
-          }}
-        >
-          TAP TO PLAY
-        </button>
+        <div style={{
+          fontSize: "clamp(16px, 4vw, 22px)",
+          fontWeight: 700,
+          color: "white",
+          textAlign: "center",
+          letterSpacing: "2px",
+          textShadow: "0 0 20px rgba(255,255,255,0.3)",
+          marginTop: "8px",
+        }}>
+          SWIPE UP
+        </div>
 
         <div style={{
           fontSize: "clamp(10px, 2vw, 13px)",
-          color: "rgba(255,255,255,0.35)",
-          marginTop: "4px",
+          color: "rgba(255,255,255,0.4)",
+          textAlign: "center",
         }}>
-          Tap for fullscreen experience
+          to hide address bar
         </div>
 
         <style>{`
-          @keyframes tapPulse {
-            0%, 100% { transform: scale(1); box-shadow: 0 0 30px rgba(255,215,0,0.5), 0 4px 15px rgba(0,0,0,0.4); }
-            50% { transform: scale(1.05); box-shadow: 0 0 50px rgba(255,215,0,0.7), 0 4px 20px rgba(0,0,0,0.4); }
+          @keyframes swipeHandAnim {
+            0%, 100% { transform: translateY(10px); opacity: 0.7; }
+            50% { transform: translateY(-15px); opacity: 1; }
           }
         `}</style>
       </div>
@@ -739,9 +712,6 @@ function App() {
   const handleNavigate = useCallback((target: Screen, gameId?: string) => {
     if (target === "lobby") {
       setFadeOut(true);
-      if (isInFullscreen()) {
-        exitFullscreen();
-      }
       setTimeout(() => {
         setScreen("lobby");
         setFadeOut(false);
@@ -826,7 +796,7 @@ function App() {
       )}
 
       {(screen === "game2d" || screen === "game3d") && !gameLoading && (
-        <RotatePhoneOverlay onEnterFullscreen={() => {}} />
+        <MobileSwipeOverlay />
       )}
 
       </div>
