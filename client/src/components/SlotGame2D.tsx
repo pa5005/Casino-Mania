@@ -1036,6 +1036,32 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}>
+                {Array.from({ length: ROW_COUNT - 1 }, (_, ri) => (
+                  <div key={`hline-${ri}`} style={{
+                    position: "absolute",
+                    left: 0,
+                    right: 0,
+                    top: `${(ri + 1) * actualSymSize}px`,
+                    height: "1px",
+                    background: "linear-gradient(90deg, transparent 2%, rgba(218,165,32,0.5) 15%, rgba(255,215,0,0.7) 50%, rgba(218,165,32,0.5) 85%, transparent 98%)",
+                    boxShadow: "0 0 4px rgba(255,215,0,0.3)",
+                    zIndex: 12,
+                    pointerEvents: "none",
+                  }} />
+                ))}
+                {Array.from({ length: REEL_COUNT - 1 }, (_, ci) => (
+                  <div key={`vline-${ci}`} style={{
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    left: `${(ci + 1) * actualSymSize + ci * reelGap + Math.floor(reelGap / 2)}px`,
+                    width: "1px",
+                    background: "linear-gradient(180deg, transparent 2%, rgba(218,165,32,0.5) 15%, rgba(255,215,0,0.7) 50%, rgba(218,165,32,0.5) 85%, transparent 98%)",
+                    boxShadow: "0 0 4px rgba(255,215,0,0.3)",
+                    zIndex: 12,
+                    pointerEvents: "none",
+                  }} />
+                ))}
                 {reelStrips.map((strip, reelIndex) => {
                   const offset = reelOffsets[reelIndex];
                   const isStopped = reelsStopped[reelIndex];
