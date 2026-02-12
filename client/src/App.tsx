@@ -750,7 +750,7 @@ function App() {
         zIndex: 100,
         background: "linear-gradient(180deg, #0a0520 0%, #110830 100%)",
         borderBottom: "1px solid rgba(138,43,226,0.3)",
-        boxShadow: "0 4px 20px rgba(0,0,0,0.5), 0 0 30px rgba(138,43,226,0.15)",
+        boxShadow: "0 2px 10px rgba(0,0,0,0.5), 0 0 15px rgba(138,43,226,0.1)",
         flexShrink: 0,
       }}>
         <JackpotBar />

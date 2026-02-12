@@ -38,8 +38,8 @@ export default function JackpotBar() {
     <div style={{
       display: "flex",
       justifyContent: "center",
-      gap: "clamp(3px, 1.2vw, 8px)",
-      padding: "clamp(4px, 1vw, 8px) clamp(4px, 1.5vw, 12px)",
+      gap: "clamp(2px, 0.8vw, 8px)",
+      padding: "clamp(2px, 0.5vw, 8px) clamp(4px, 1.5vw, 12px)",
       width: "100%",
       maxWidth: "800px",
       margin: "0 auto",
@@ -52,8 +52,8 @@ export default function JackpotBar() {
             flex: 1,
             background: "linear-gradient(180deg, rgba(15,8,40,0.95), rgba(8,4,20,0.98))",
             border: `1px solid ${tier.color}40`,
-            borderRadius: "clamp(6px, 1.5vw, 10px)",
-            padding: "clamp(3px, 0.8vw, 6px) clamp(4px, 1vw, 8px)",
+            borderRadius: "clamp(4px, 1vw, 10px)",
+            padding: "clamp(1px, 0.4vw, 6px) clamp(3px, 0.8vw, 8px)",
             textAlign: "center",
             position: "relative",
             overflow: "hidden",
@@ -68,24 +68,26 @@ export default function JackpotBar() {
           }} />
 
           <div style={{
-            fontSize: "clamp(6px, 1.8vw, 9px)",
+            fontSize: "clamp(5px, 1.4vw, 9px)",
             fontWeight: "bold",
             letterSpacing: "clamp(0.5px, 0.4vw, 2px)",
             color: tier.color,
             textShadow: `0 0 8px ${tier.glowColor}`,
-            marginBottom: "1px",
+            marginBottom: "0px",
+            lineHeight: 1.2,
             position: "relative",
           }}>
             {tier.name}
           </div>
 
           <div style={{
-            fontSize: i === 3 ? "clamp(9px, 2.8vw, 14px)" : "clamp(8px, 2.4vw, 12px)",
+            fontSize: i === 3 ? "clamp(8px, 2.2vw, 14px)" : "clamp(7px, 2vw, 12px)",
             fontWeight: "900",
             color: tier.color,
             textShadow: `0 0 12px ${tier.glowColor}, 0 0 24px ${tier.glowColor}60`,
             fontFamily: "'Inter', monospace",
             letterSpacing: "0.5px",
+            lineHeight: 1.2,
             position: "relative",
             animation: i === 3 ? "jackpot-grand-pulse 2s ease-in-out infinite" : "none",
             whiteSpace: "nowrap",
