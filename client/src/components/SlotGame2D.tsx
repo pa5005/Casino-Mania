@@ -16,9 +16,9 @@ const SYMBOL_IMAGES = [
 
 const REEL_COUNT = 5;
 const ROW_COUNT = 3;
-const SYMBOL_HEIGHT = 140;
-const SYMBOL_WIDTH = 140;
-const REEL_GAP = 8;
+const SYMBOL_HEIGHT = 110;
+const SYMBOL_WIDTH = 110;
+const REEL_GAP = 6;
 const VISIBLE_BUFFER = 2;
 const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
 
@@ -428,19 +428,24 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         </div>
 
         <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <div className="slot2d-reel-frame" style={{
-            position: "relative",
-            padding: "6px",
-            borderRadius: "12px",
-            background: "linear-gradient(135deg, #b8860b, #daa520, #ffd700, #daa520, #b8860b)",
-            boxShadow: "0 0 30px rgba(218,165,32,0.3), 0 0 60px rgba(138,43,226,0.15), inset 0 2px 4px rgba(255,255,255,0.3)",
-          }}>
-            <div style={{
-              padding: "4px",
-              borderRadius: "8px",
-              background: "linear-gradient(135deg, #8b6914, #a0792c, #8b6914)",
-              boxShadow: "inset 0 2px 6px rgba(0,0,0,0.5)",
-            }}>
+          <div style={{ position: "relative" }}>
+            <img
+              src="/images/slots/frame.png"
+              alt=""
+              style={{
+                position: "absolute",
+                top: "50%",
+                left: "50%",
+                transform: "translate(-50%, -50%)",
+                width: `${gridWidth + 120}px`,
+                height: `${gridHeight + 100}px`,
+                objectFit: "fill",
+                zIndex: 20,
+                pointerEvents: "none",
+                filter: "drop-shadow(0 0 20px rgba(218,165,32,0.3))",
+              }}
+            />
+
               <div style={{
                 display: "flex",
                 gap: `${REEL_GAP}px`,
@@ -549,7 +554,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
               zIndex: 10, pointerEvents: "none",
             }} />
               </div>
-            </div>
           </div>
         </div>
 
