@@ -3,20 +3,22 @@ import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
 
 const SYMBOL_IMAGES = [
-  { id: "10", src: "/images/slots/sym_10.png", name: "10", payout: 2, weight: 25 },
-  { id: "j", src: "/images/slots/sym_j.png", name: "J", payout: 3, weight: 22 },
+  { id: "10", src: "/images/slots/sym_10.png", name: "10", payout: 2, weight: 28 },
+  { id: "j", src: "/images/slots/sym_j.png", name: "J", payout: 3, weight: 24 },
   { id: "q", src: "/images/slots/sym_q.png", name: "Q", payout: 4, weight: 18 },
-  { id: "k", src: "/images/slots/sym_k.png", name: "K", payout: 5, weight: 14 },
-  { id: "a", src: "/images/slots/sym_a.png", name: "A", payout: 8, weight: 9 },
-  { id: "frog", src: "/images/slots/sym_frog.png", name: "Frog", payout: 12, weight: 5 },
-  { id: "coin", src: "/images/slots/sym_coin.png", name: "Coin", payout: 15, weight: 3 },
-  { id: "lion", src: "/images/slots/sym_lion.png", name: "Lion", payout: 20, weight: 3 },
+  { id: "k", src: "/images/slots/sym_k.png", name: "K", payout: 5, weight: 13 },
+  { id: "a", src: "/images/slots/sym_a.png", name: "A", payout: 8, weight: 7 },
+  { id: "frog", src: "/images/slots/sym_frog.png", name: "Frog", payout: 12, weight: 4 },
+  { id: "coin", src: "/images/slots/sym_coin.png", name: "Coin", payout: 15, weight: 2 },
+  { id: "lion", src: "/images/slots/sym_lion.png", name: "Lion", payout: 20, weight: 2 },
   { id: "dragon", src: "/images/slots/sym_dragon.png", name: "Dragon", payout: 50, weight: 1 },
+  { id: "wild", src: "/images/slots/sym_wild.png", name: "WILD", payout: 25, weight: 3 },
 ];
 
 const TOTAL_WEIGHT = SYMBOL_IMAGES.reduce((sum, s) => sum + s.weight, 0);
 
 const LION_INDEX = 7;
+const WILD_INDEX = 9;
 const REEL_COUNT = 5;
 const ROW_COUNT = 3;
 const SYMBOL_HEIGHT = 140;
@@ -51,23 +53,37 @@ function calculateWins(grid: number[][], bet: number): { wins: WinLine[]; totalW
   let totalWin = 0;
 
   for (let row = 0; row < ROW_COUNT; row++) {
-    const firstSymbol = grid[0][row];
-    let count = 1;
-    const positions: [number, number][] = [[0, row]];
+    let baseSymbol = grid[0][row];
+    if (baseSymbol === WILD_INDEX) {
+      for (let reel = 1; reel < REEL_COUNT; reel++) {
+        if (grid[reel][row] !== WILD_INDEX && grid[reel][row] !== LION_INDEX) {
+          baseSymbol = grid[reel][row];
+          break;
+        }
+      }
+    }
+    if (baseSymbol === LION_INDEX) continue;
 
-    for (let reel = 1; reel < REEL_COUNT; reel++) {
-      if (grid[reel][row] === firstSymbol) {
+    let count = 0;
+    const positions: [number, number][] = [];
+    let hasWild = false;
+
+    for (let reel = 0; reel < REEL_COUNT; reel++) {
+      const sym = grid[reel][row];
+      if (sym === baseSymbol || sym === WILD_INDEX) {
         count++;
         positions.push([reel, row]);
+        if (sym === WILD_INDEX) hasWild = true;
       } else {
         break;
       }
     }
 
     if (count >= 3) {
-      const sym = SYMBOL_IMAGES[firstSymbol];
-      const multiplier = count === 3 ? 1 : count === 4 ? 3 : 8;
-      const payout = bet * sym.payout * multiplier;
+      const sym = SYMBOL_IMAGES[baseSymbol];
+      const countMultiplier = count === 3 ? 1 : count === 4 ? 3 : 8;
+      const wildMultiplier = hasWild ? 2 : 1;
+      const payout = bet * sym.payout * countMultiplier * wildMultiplier;
       totalWin += payout;
       wins.push({ row, count, symbolId: sym.id, positions, payout });
     }
@@ -91,9 +107,9 @@ function countLionsInGrid(grid: number[][]): { count: number; positions: [number
 }
 
 function getFreeSpinsCount(lionCount: number): number {
-  if (lionCount >= 5) return 15;
-  if (lionCount >= 4) return 12;
-  if (lionCount >= 3) return 8;
+  if (lionCount >= 5) return 20;
+  if (lionCount >= 4) return 15;
+  if (lionCount >= 3) return 10;
   return 0;
 }
 
@@ -343,14 +359,23 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
     let nearMissReel = -1;
     for (let row = 0; row < ROW_COUNT; row++) {
-      const sym = finalGrid[0][row];
+      let sym = finalGrid[0][row];
+      if (sym === WILD_INDEX) {
+        for (let r = 1; r < REEL_COUNT; r++) {
+          if (finalGrid[r][row] !== WILD_INDEX && finalGrid[r][row] !== LION_INDEX) {
+            sym = finalGrid[r][row];
+            break;
+          }
+        }
+      }
+      if (sym === WILD_INDEX || sym === LION_INDEX) continue;
       if (SYMBOL_IMAGES[sym].payout >= 8) {
-        let matchCount = 1;
-        for (let r = 1; r < REEL_COUNT - 1; r++) {
-          if (finalGrid[r][row] === sym) matchCount++;
+        let matchCount = 0;
+        for (let r = 0; r < REEL_COUNT - 1; r++) {
+          if (finalGrid[r][row] === sym || finalGrid[r][row] === WILD_INDEX) matchCount++;
           else break;
         }
-        if (matchCount >= 2 && finalGrid[REEL_COUNT - 1][row] !== sym) {
+        if (matchCount >= 2 && finalGrid[REEL_COUNT - 1][row] !== sym && finalGrid[REEL_COUNT - 1][row] !== WILD_INDEX) {
           nearMissReel = REEL_COUNT - 1;
           break;
         }
@@ -860,6 +885,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
                           let isWinSymbol = false;
                           let isLionSymbol = false;
+                          let isWildSymbol = false;
                           if (isStopped && !spinning) {
                             const rd = reelDataRef.current[reelIndex];
                             if (rd) {
@@ -867,6 +893,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                               if (rowInGrid >= 0 && rowInGrid < ROW_COUNT) {
                                 isWinSymbol = winPositions.has(`${reelIndex}-${rowInGrid}`);
                                 isLionSymbol = lionPositions.has(`${reelIndex}-${rowInGrid}`);
+                                isWildSymbol = symIdx === WILD_INDEX && isWinSymbol;
                               }
                             }
                           }
@@ -907,6 +934,17 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                                   boxShadow: "0 0 25px rgba(255,140,0,0.8), 0 0 50px rgba(255,215,0,0.4), inset 0 0 25px rgba(255,140,0,0.3)",
                                   animation: "slot2d-lion-glow 0.6s ease-in-out infinite",
                                   zIndex: 5,
+                                }} />
+                              )}
+                              {isWildSymbol && (
+                                <div style={{
+                                  position: "absolute",
+                                  top: 0, left: 0, right: 0, bottom: 0,
+                                  borderRadius: "12px",
+                                  border: "3px solid #00ff88",
+                                  boxShadow: "0 0 25px rgba(0,255,136,0.8), 0 0 50px rgba(0,255,200,0.4), inset 0 0 25px rgba(0,255,136,0.3)",
+                                  animation: "slot2d-win-glow 0.6s ease-in-out infinite",
+                                  zIndex: 6,
                                 }} />
                               )}
                               <img
