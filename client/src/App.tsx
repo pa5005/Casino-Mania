@@ -325,215 +325,153 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
   );
 }
 
-function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: () => void }) {
+function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) => void }) {
   const [isMobile, setIsMobile] = useState(false);
-  const [isPortrait, setIsPortrait] = useState(false);
-  const [barHidden, setBarHidden] = useState(false);
-  const barHiddenRef = useRef(false);
+  const [showSlideUp, setShowSlideUp] = useState(false);
+  const preventScrollRef = useRef<((e: TouchEvent) => void) | null>(null);
 
   useEffect(() => {
-    const check = () => {
-      const mobile = window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-      const portrait = window.innerHeight > window.innerWidth;
-      setIsMobile(mobile);
-      setIsPortrait(portrait);
-    };
-    check();
-    window.addEventListener("resize", check);
-    window.addEventListener("orientationchange", () => setTimeout(check, 200));
-    return () => {
-      window.removeEventListener("resize", check);
-      window.removeEventListener("orientationchange", check);
-    };
+    const mobile = window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    setIsMobile(mobile);
+    if (!mobile) {
+      onBarHidden?.(true);
+    }
   }, []);
 
   useEffect(() => {
-    if (!isMobile || isPortrait || barHiddenRef.current) return;
+    if (!isMobile) return;
+
+    setShowSlideUp(true);
+    onBarHidden?.(false);
 
     const body = document.body;
-    body.style.height = '200vh';
+    body.style.height = '300vh';
     body.style.overflow = 'auto';
     body.style.overflowX = 'hidden';
     body.style.overflowY = 'scroll';
     window.scrollTo(0, 0);
 
-    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
+    let handled = false;
 
     const onScroll = () => {
-      if (window.scrollY > 5 && !barHiddenRef.current) {
-        if (scrollTimer) clearTimeout(scrollTimer);
-        scrollTimer = setTimeout(() => {
-          barHiddenRef.current = true;
-          setBarHidden(true);
-          onBarHidden?.();
+      if (window.scrollY > 3 && !handled) {
+        handled = true;
 
+        setTimeout(() => {
           body.style.height = '100%';
           body.style.overflow = 'hidden';
-          body.style.overflowX = '';
           body.style.overflowY = '';
           window.scrollTo(0, 0);
 
-          const preventScroll = (e: TouchEvent) => {
-            const target = e.target as HTMLElement;
-            if (target && (target.closest('.scrollable-content') || target.closest('[data-allow-scroll]'))) {
-              return;
-            }
+          setShowSlideUp(false);
+          onBarHidden?.(true);
+
+          if (preventScrollRef.current) {
+            document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
+          }
+          const prevent = (e: TouchEvent) => {
+            const t = e.target as HTMLElement;
+            if (t?.closest?.('[data-allow-scroll]') || t?.closest?.('.scrollable-content')) return;
             e.preventDefault();
           };
-          document.body.addEventListener('touchmove', preventScroll, { passive: false });
-        }, 300);
+          preventScrollRef.current = prevent;
+          document.addEventListener('touchmove', prevent, { passive: false });
+        }, 250);
       }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
 
+    const checkBarReturn = setInterval(() => {
+      if (handled) {
+        const viewH = window.innerHeight;
+        const screenH = window.screen?.availHeight || window.screen?.height || viewH;
+        const isPortrait = viewH > window.innerWidth;
+        const expectedH = isPortrait ? screenH : Math.min(screenH, window.screen?.width || screenH);
+        const barVisible = viewH < expectedH * 0.85;
+
+        if (barVisible) {
+          handled = false;
+          setShowSlideUp(true);
+          onBarHidden?.(false);
+
+          if (preventScrollRef.current) {
+            document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
+            preventScrollRef.current = null;
+          }
+
+          body.style.height = '300vh';
+          body.style.overflow = 'auto';
+          body.style.overflowX = 'hidden';
+          body.style.overflowY = 'scroll';
+          window.scrollTo(0, 0);
+        }
+      }
+    }, 1000);
+
     return () => {
       window.removeEventListener('scroll', onScroll);
-      if (scrollTimer) clearTimeout(scrollTimer);
-      if (!barHiddenRef.current) {
-        body.style.height = '';
-        body.style.overflow = 'hidden';
-        body.style.overflowX = '';
-        body.style.overflowY = '';
-      }
+      clearInterval(checkBarReturn);
     };
-  }, [isMobile, isPortrait]);
+  }, [isMobile]);
 
-  if (isMobile && isPortrait) {
-    return (
-      <div style={{
+  if (!isMobile || !showSlideUp) return null;
+
+  return (
+    <div
+      style={{
         position: "fixed",
-        inset: 0,
+        top: 0,
+        left: 0,
+        width: "100%",
+        height: "100%",
         zIndex: 10000,
-        background: "linear-gradient(135deg, #050510 0%, #0a0a2e 40%, #120828 70%, #050510 100%)",
+        background: "rgba(0, 0, 0, 0.88)",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
         fontFamily: "'Inter', sans-serif",
-        gap: "20px",
+        gap: "10px",
+        pointerEvents: "none",
+      }}
+    >
+      <div style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        animation: "swipeHandAnim 1.8s ease-in-out infinite",
       }}>
-        <div style={{
-          position: "absolute",
-          inset: 0,
-          background: "radial-gradient(ellipse at 50% 40%, rgba(138,43,226,0.1) 0%, transparent 60%)",
-          pointerEvents: "none",
-        }} />
-
-        <div style={{
-          width: "60px",
-          height: "100px",
-          border: "3px solid rgba(255,215,0,0.6)",
-          borderRadius: "12px",
-          position: "relative",
-          animation: "rotatePhoneAnim 2s ease-in-out infinite",
-          boxShadow: "0 0 20px rgba(255,215,0,0.2)",
-        }}>
-          <div style={{
-            position: "absolute",
-            bottom: "8px",
-            left: "50%",
-            transform: "translateX(-50%)",
-            width: "16px",
-            height: "16px",
-            borderRadius: "50%",
-            border: "2px solid rgba(255,215,0,0.4)",
-          }} />
-        </div>
-
-        <div style={{
-          fontSize: "clamp(16px, 4vw, 22px)",
-          fontWeight: 700,
-          background: "linear-gradient(135deg, #FFD700, #FFA500)",
-          WebkitBackgroundClip: "text",
-          WebkitTextFillColor: "transparent",
-          textAlign: "center",
-          letterSpacing: "1px",
-          filter: "drop-shadow(0 0 10px rgba(255,215,0,0.3))",
-        }}>
-          Rotate Your Phone
-        </div>
-
-        <div style={{
-          fontSize: "clamp(12px, 2.5vw, 15px)",
-          color: "rgba(255,255,255,0.45)",
-          textAlign: "center",
-          maxWidth: "260px",
-          lineHeight: 1.5,
-        }}>
-          Turn your device sideways for the best experience
-        </div>
-
-        <style>{`
-          @keyframes rotatePhoneAnim {
-            0%, 20% { transform: rotate(0deg); }
-            50%, 70% { transform: rotate(-90deg); }
-            100% { transform: rotate(0deg); }
-          }
-        `}</style>
+        <svg width="44" height="80" viewBox="0 0 44 80" fill="none" style={{ filter: "drop-shadow(0 0 12px rgba(255,255,255,0.4))" }}>
+          <path d="M22 0L14 10H20V30H24V10H30L22 0Z" fill="white" fillOpacity="0.9"/>
+          <path d="M22 76C22 76 17 71 17 66V48C17 46.6 18.1 45.5 19.5 45.5H24.5C25.9 45.5 27 46.6 27 48V66C27 71 22 76 22 76Z" fill="white" fillOpacity="0.85"/>
+          <path d="M13 70V60C13 58.6 14.1 57.5 15.5 57.5C16.9 57.5 18 58.6 18 60V70" fill="white" fillOpacity="0.65"/>
+          <path d="M26 70V60C26 58.6 27.1 57.5 28.5 57.5C29.9 57.5 31 58.6 31 60V70" fill="white" fillOpacity="0.65"/>
+          <path d="M8 68V63C8 61.6 9.1 60.5 10.5 60.5C11.9 60.5 13 61.6 13 63V68" fill="white" fillOpacity="0.45"/>
+          <path d="M31 68V63C31 61.6 32.1 60.5 33.5 60.5C34.9 60.5 36 61.6 36 63V68" fill="white" fillOpacity="0.45"/>
+        </svg>
       </div>
-    );
-  }
 
-  if (isMobile && !isPortrait && !barHidden) {
-    return (
-      <div
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          width: "100%",
-          height: "100%",
-          zIndex: 10000,
-          background: "rgba(0, 0, 0, 0.88)",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: "'Inter', sans-serif",
-          gap: "10px",
-          pointerEvents: "none",
-        }}
-      >
-        <div style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          animation: "swipeHandAnim 1.8s ease-in-out infinite",
-        }}>
-          <svg width="44" height="80" viewBox="0 0 44 80" fill="none" style={{ filter: "drop-shadow(0 0 12px rgba(255,255,255,0.4))" }}>
-            <path d="M22 0L14 10H20V30H24V10H30L22 0Z" fill="white" fillOpacity="0.9"/>
-            <path d="M22 76C22 76 17 71 17 66V48C17 46.6 18.1 45.5 19.5 45.5H24.5C25.9 45.5 27 46.6 27 48V66C27 71 22 76 22 76Z" fill="white" fillOpacity="0.85"/>
-            <path d="M13 70V60C13 58.6 14.1 57.5 15.5 57.5C16.9 57.5 18 58.6 18 60V70" fill="white" fillOpacity="0.65"/>
-            <path d="M26 70V60C26 58.6 27.1 57.5 28.5 57.5C29.9 57.5 31 58.6 31 60V70" fill="white" fillOpacity="0.65"/>
-            <path d="M8 68V63C8 61.6 9.1 60.5 10.5 60.5C11.9 60.5 13 61.6 13 63V68" fill="white" fillOpacity="0.45"/>
-            <path d="M31 68V63C31 61.6 32.1 60.5 33.5 60.5C34.9 60.5 36 61.6 36 63V68" fill="white" fillOpacity="0.45"/>
-          </svg>
-        </div>
-
-        <div style={{
-          fontSize: "clamp(18px, 5vw, 26px)",
-          fontWeight: 800,
-          color: "white",
-          textAlign: "center",
-          letterSpacing: "3px",
-          textShadow: "0 0 25px rgba(255,255,255,0.4)",
-          marginTop: "6px",
-        }}>
-          Slide up to jump screen.
-        </div>
-
-        <style>{`
-          @keyframes swipeHandAnim {
-            0%, 100% { transform: translateY(12px); opacity: 0.6; }
-            50% { transform: translateY(-18px); opacity: 1; }
-          }
-        `}</style>
+      <div style={{
+        fontSize: "clamp(18px, 5vw, 26px)",
+        fontWeight: 800,
+        color: "white",
+        textAlign: "center",
+        letterSpacing: "3px",
+        textShadow: "0 0 25px rgba(255,255,255,0.4)",
+        marginTop: "6px",
+      }}>
+        Slide up to jump screen.
       </div>
-    );
-  }
 
-  return null;
+      <style>{`
+        @keyframes swipeHandAnim {
+          0%, 100% { transform: translateY(12px); opacity: 0.6; }
+          50% { transform: translateY(-18px); opacity: 1; }
+        }
+      `}</style>
+    </div>
+  );
 }
 
 type Screen = "lobby" | "game3d" | "game2d";
@@ -665,6 +603,20 @@ function App() {
     const mobile = window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
     return !mobile;
   });
+  const [isMobileDevice] = useState(() => {
+    return window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  });
+  const [isPortraitMode, setIsPortraitMode] = useState(() => window.innerHeight > window.innerWidth);
+
+  useEffect(() => {
+    const check = () => setIsPortraitMode(window.innerHeight > window.innerWidth);
+    window.addEventListener("resize", check);
+    window.addEventListener("orientationchange", () => setTimeout(check, 200));
+    return () => {
+      window.removeEventListener("resize", check);
+      window.removeEventListener("orientationchange", check);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -731,16 +683,25 @@ function App() {
     }, 400);
   }, []);
 
+  const needsRotation = isMobileDevice && isPortraitMode;
+
   return (
     <div style={{
-      width: "100vw",
-      height: "100dvh",
+      width: needsRotation ? "100vh" : "100vw",
+      height: needsRotation ? "100vw" : "100dvh",
       position: "relative",
       overflow: "hidden",
       display: "flex",
       flexDirection: "column",
+      ...(needsRotation ? {
+        transform: "rotate(90deg)",
+        transformOrigin: "top left",
+        position: "absolute" as const,
+        top: 0,
+        left: "100vw",
+      } : {}),
     }}>
-      <MobileSwipeOverlay onBarHidden={() => setMobileBarHidden(true)} />
+      <MobileSwipeOverlay onBarHidden={(hidden) => setMobileBarHidden(hidden)} />
 
       {!loadingDone && (
         <LoadingScreen progress={loadProgress} loaded={assetsLoaded} />
