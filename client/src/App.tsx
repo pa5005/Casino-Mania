@@ -339,10 +339,11 @@ function exitFullscreen() {
   else if (doc.msExitFullscreen) doc.msExitFullscreen();
 }
 
-function RotatePhoneOverlay() {
+function RotatePhoneOverlay({ onEnterFullscreen }: { onEnterFullscreen: () => void }) {
   const [isPortrait, setIsPortrait] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const hasTriggeredFullscreen = useRef(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showLandscapeEntry, setShowLandscapeEntry] = useState(false);
 
   useEffect(() => {
     const checkOrientation = () => {
@@ -351,28 +352,49 @@ function RotatePhoneOverlay() {
       setIsMobile(mobile);
       setIsPortrait(portrait);
 
-      if (mobile && !portrait && !hasTriggeredFullscreen.current) {
-        hasTriggeredFullscreen.current = true;
-        requestFullscreen();
+      const doc = document as any;
+      const inFullscreen = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+      setIsFullscreen(inFullscreen);
+
+      if (mobile && !portrait && !inFullscreen) {
+        setShowLandscapeEntry(true);
+      } else {
+        setShowLandscapeEntry(false);
       }
     };
     checkOrientation();
+
+    const onFsChange = () => {
+      const doc = document as any;
+      const inFs = !!(doc.fullscreenElement || doc.webkitFullscreenElement);
+      setIsFullscreen(inFs);
+      if (inFs) setShowLandscapeEntry(false);
+    };
+
     window.addEventListener("resize", checkOrientation);
-    window.addEventListener("orientationchange", () => setTimeout(checkOrientation, 150));
+    window.addEventListener("orientationchange", () => setTimeout(checkOrientation, 200));
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
     return () => {
       window.removeEventListener("resize", checkOrientation);
       window.removeEventListener("orientationchange", checkOrientation);
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
     };
   }, []);
 
-  if (!isMobile || !isPortrait) return null;
+  const handleTapFullscreen = () => {
+    requestFullscreen();
+    onEnterFullscreen();
+    setShowLandscapeEntry(false);
 
-  return (
-    <div
-      onClick={() => {
-        requestFullscreen();
-      }}
-      style={{
+    window.scrollTo(0, 1);
+    setTimeout(() => window.scrollTo(0, 0), 100);
+  };
+
+  if (isMobile && isPortrait) {
+    return (
+      <div style={{
         position: "fixed",
         inset: 0,
         zIndex: 10000,
@@ -383,69 +405,148 @@ function RotatePhoneOverlay() {
         justifyContent: "center",
         fontFamily: "'Inter', sans-serif",
         gap: "20px",
-        cursor: "pointer",
-      }}
-    >
-      <div style={{
-        position: "absolute",
-        inset: 0,
-        background: "radial-gradient(ellipse at 50% 40%, rgba(138,43,226,0.1) 0%, transparent 60%)",
-        pointerEvents: "none",
-      }} />
-
-      <div style={{
-        width: "60px",
-        height: "100px",
-        border: "3px solid rgba(255,215,0,0.6)",
-        borderRadius: "12px",
-        position: "relative",
-        animation: "rotatePhoneAnim 2s ease-in-out infinite",
-        boxShadow: "0 0 20px rgba(255,215,0,0.2)",
       }}>
         <div style={{
           position: "absolute",
-          bottom: "8px",
-          left: "50%",
-          transform: "translateX(-50%)",
-          width: "16px",
-          height: "16px",
-          borderRadius: "50%",
-          border: "2px solid rgba(255,215,0,0.4)",
+          inset: 0,
+          background: "radial-gradient(ellipse at 50% 40%, rgba(138,43,226,0.1) 0%, transparent 60%)",
+          pointerEvents: "none",
         }} />
-      </div>
 
-      <div style={{
-        fontSize: "clamp(16px, 4vw, 22px)",
-        fontWeight: 700,
-        background: "linear-gradient(135deg, #FFD700, #FFA500)",
-        WebkitBackgroundClip: "text",
-        WebkitTextFillColor: "transparent",
-        textAlign: "center",
-        letterSpacing: "1px",
-        filter: "drop-shadow(0 0 10px rgba(255,215,0,0.3))",
-      }}>
-        Rotate Your Phone
-      </div>
+        <div style={{
+          width: "60px",
+          height: "100px",
+          border: "3px solid rgba(255,215,0,0.6)",
+          borderRadius: "12px",
+          position: "relative",
+          animation: "rotatePhoneAnim 2s ease-in-out infinite",
+          boxShadow: "0 0 20px rgba(255,215,0,0.2)",
+        }}>
+          <div style={{
+            position: "absolute",
+            bottom: "8px",
+            left: "50%",
+            transform: "translateX(-50%)",
+            width: "16px",
+            height: "16px",
+            borderRadius: "50%",
+            border: "2px solid rgba(255,215,0,0.4)",
+          }} />
+        </div>
 
-      <div style={{
-        fontSize: "clamp(12px, 2.5vw, 15px)",
-        color: "rgba(255,255,255,0.45)",
-        textAlign: "center",
-        maxWidth: "260px",
-        lineHeight: 1.5,
-      }}>
-        Turn your device sideways for the best gaming experience
-      </div>
+        <div style={{
+          fontSize: "clamp(16px, 4vw, 22px)",
+          fontWeight: 700,
+          background: "linear-gradient(135deg, #FFD700, #FFA500)",
+          WebkitBackgroundClip: "text",
+          WebkitTextFillColor: "transparent",
+          textAlign: "center",
+          letterSpacing: "1px",
+          filter: "drop-shadow(0 0 10px rgba(255,215,0,0.3))",
+        }}>
+          Rotate Your Phone
+        </div>
 
-      <style>{`
-        @keyframes rotatePhoneAnim {
-          0%, 20% { transform: rotate(0deg); }
-          50%, 70% { transform: rotate(-90deg); }
-          100% { transform: rotate(0deg); }
-        }
-      `}</style>
-    </div>
-  );
+        <div style={{
+          fontSize: "clamp(12px, 2.5vw, 15px)",
+          color: "rgba(255,255,255,0.45)",
+          textAlign: "center",
+          maxWidth: "260px",
+          lineHeight: 1.5,
+        }}>
+          Turn your device sideways for fullscreen gameplay
+        </div>
+
+        <style>{`
+          @keyframes rotatePhoneAnim {
+            0%, 20% { transform: rotate(0deg); }
+            50%, 70% { transform: rotate(-90deg); }
+            100% { transform: rotate(0deg); }
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  if (isMobile && showLandscapeEntry && !isFullscreen) {
+    return (
+      <div
+        onClick={handleTapFullscreen}
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 10000,
+          background: "linear-gradient(135deg, #050510 0%, #0a0a2e 40%, #120828 70%, #050510 100%)",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: "'Inter', sans-serif",
+          gap: "16px",
+          cursor: "pointer",
+        }}
+      >
+        <div style={{
+          position: "absolute",
+          inset: 0,
+          background: "radial-gradient(ellipse at 50% 40%, rgba(138,43,226,0.12) 0%, transparent 60%)",
+          pointerEvents: "none",
+        }} />
+
+        <div style={{
+          fontSize: "clamp(22px, 5vw, 36px)",
+          fontWeight: 900,
+          background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
+          WebkitBackgroundClip: "text",
+          WebkitTextFillColor: "transparent",
+          letterSpacing: "2px",
+          filter: "drop-shadow(0 0 15px rgba(255,215,0,0.4))",
+        }}>
+          MEGA SLOTS
+        </div>
+
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            handleTapFullscreen();
+          }}
+          style={{
+            marginTop: "10px",
+            padding: "14px 48px",
+            fontSize: "clamp(14px, 3vw, 18px)",
+            fontWeight: 800,
+            letterSpacing: "3px",
+            color: "#050510",
+            background: "linear-gradient(135deg, #FFD700, #FFA500, #FF8C00)",
+            border: "none",
+            borderRadius: "30px",
+            cursor: "pointer",
+            boxShadow: "0 0 30px rgba(255,215,0,0.5), 0 4px 15px rgba(0,0,0,0.4)",
+            animation: "tapPulse 1.5s ease-in-out infinite",
+          }}
+        >
+          TAP TO PLAY
+        </button>
+
+        <div style={{
+          fontSize: "clamp(10px, 2vw, 13px)",
+          color: "rgba(255,255,255,0.35)",
+          marginTop: "4px",
+        }}>
+          Tap for fullscreen experience
+        </div>
+
+        <style>{`
+          @keyframes tapPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 30px rgba(255,215,0,0.5), 0 4px 15px rgba(0,0,0,0.4); }
+            50% { transform: scale(1.05); box-shadow: 0 0 50px rgba(255,215,0,0.7), 0 4px 20px rgba(0,0,0,0.4); }
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 type Screen = "lobby" | "game3d" | "game2d";
@@ -696,7 +797,7 @@ function App() {
       )}
 
       {(screen === "game2d" || screen === "game3d") && !gameLoading && (
-        <RotatePhoneOverlay />
+        <RotatePhoneOverlay onEnterFullscreen={() => {}} />
       )}
 
       </div>
