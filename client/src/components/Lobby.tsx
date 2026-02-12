@@ -312,7 +312,7 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
   );
 }
 
-export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
+export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) => void }) {
   const balance = useSlots(state => state.balance);
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -541,7 +541,7 @@ export default function Lobby({ onStartGame }: { onStartGame: () => void }) {
           >
             {filteredGames.map((game, i) => (
               <div key={game.id} style={{ scrollSnapAlign: "center" }}>
-                <GameCardItem game={game} onPlay={onStartGame} index={i} />
+                <GameCardItem game={game} onPlay={() => onStartGame(game.id)} index={i} />
               </div>
             ))}
           </div>

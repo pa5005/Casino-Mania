@@ -7,8 +7,9 @@ import SlotMachine3D from "./components/SlotMachine3D";
 import GameUI from "./components/GameUI";
 import SoundManager from "./components/SoundManager";
 import Lobby from "./components/Lobby";
+import SlotGame2D from "./components/SlotGame2D";
 
-type Screen = "lobby" | "game";
+type Screen = "lobby" | "game3d" | "game2d";
 
 function PostEffects() {
   return (
@@ -24,7 +25,7 @@ function PostEffects() {
   );
 }
 
-function SlotGame({ onBack }: { onBack: () => void }) {
+function SlotGame3D({ onBack }: { onBack: () => void }) {
   return (
     <div style={{
       width: "100vw",
@@ -124,11 +125,23 @@ function App() {
       <SoundManager />
 
       {screen === "lobby" && (
-        <Lobby onStartGame={() => handleNavigate("game")} />
+        <Lobby
+          onStartGame={(gameId?: string) => {
+            if (gameId === "neon-dragon") {
+              handleNavigate("game2d");
+            } else {
+              handleNavigate("game3d");
+            }
+          }}
+        />
       )}
 
-      {screen === "game" && (
-        <SlotGame onBack={() => handleNavigate("lobby")} />
+      {screen === "game3d" && (
+        <SlotGame3D onBack={() => handleNavigate("lobby")} />
+      )}
+
+      {screen === "game2d" && (
+        <SlotGame2D onBack={() => handleNavigate("lobby")} />
       )}
 
       {(fadeOut || fadeIn) && (

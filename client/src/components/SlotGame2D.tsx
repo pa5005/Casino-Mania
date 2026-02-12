@@ -1,0 +1,688 @@
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useSlots } from "../lib/stores/useSlots";
+import { useAudio } from "../lib/stores/useAudio";
+
+const SYMBOL_IMAGES = [
+  { id: "10", src: "/images/slots/sym_10.png", name: "10", payout: 2 },
+  { id: "j", src: "/images/slots/sym_j.png", name: "J", payout: 3 },
+  { id: "q", src: "/images/slots/sym_q.png", name: "Q", payout: 4 },
+  { id: "k", src: "/images/slots/sym_k.png", name: "K", payout: 5 },
+  { id: "a", src: "/images/slots/sym_a.png", name: "A", payout: 8 },
+  { id: "frog", src: "/images/slots/sym_frog.png", name: "Frog", payout: 12 },
+  { id: "coin", src: "/images/slots/sym_coin.png", name: "Coin", payout: 15 },
+  { id: "lion", src: "/images/slots/sym_lion.png", name: "Lion", payout: 20 },
+  { id: "dragon", src: "/images/slots/sym_dragon.png", name: "Dragon", payout: 50 },
+];
+
+const REEL_COUNT = 5;
+const ROW_COUNT = 3;
+const SYMBOL_HEIGHT = 140;
+const SYMBOL_WIDTH = 140;
+const REEL_GAP = 8;
+const VISIBLE_BUFFER = 2;
+const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
+
+function getRandomSymbolIndex(): number {
+  return Math.floor(Math.random() * SYMBOL_IMAGES.length);
+}
+
+function generateSymbols(count: number): number[] {
+  return Array.from({ length: count }, () => getRandomSymbolIndex());
+}
+
+interface WinLine {
+  row: number;
+  count: number;
+  symbolId: string;
+  positions: [number, number][];
+  payout: number;
+}
+
+function calculateWins(grid: number[][], bet: number): { wins: WinLine[]; totalWin: number } {
+  const wins: WinLine[] = [];
+  let totalWin = 0;
+
+  for (let row = 0; row < ROW_COUNT; row++) {
+    const firstSymbol = grid[0][row];
+    let count = 1;
+    const positions: [number, number][] = [[0, row]];
+
+    for (let reel = 1; reel < REEL_COUNT; reel++) {
+      if (grid[reel][row] === firstSymbol) {
+        count++;
+        positions.push([reel, row]);
+      } else {
+        break;
+      }
+    }
+
+    if (count >= 3) {
+      const sym = SYMBOL_IMAGES[firstSymbol];
+      const multiplier = count === 3 ? 1 : count === 4 ? 3 : 8;
+      const payout = bet * sym.payout * multiplier;
+      totalWin += payout;
+      wins.push({ row, count, symbolId: sym.id, positions, payout });
+    }
+  }
+
+  return { wins, totalWin };
+}
+
+enum ReelPhase {
+  IDLE = 0,
+  ACCELERATING = 1,
+  FULL_SPEED = 2,
+  DECELERATING = 3,
+}
+
+interface ReelData {
+  phase: ReelPhase;
+  offset: number;
+  speed: number;
+  stripSymbols: number[];
+  finalSymbols: number[];
+  phaseStartTime: number;
+  targetStopOffset: number;
+  decelStartOffset: number;
+  finalStartIndex: number;
+}
+
+const ACCEL_DURATION = 300;
+const MAX_SPEED = 40;
+const DECEL_DURATION = 600;
+const STOP_STAGGER = 250;
+const STRIP_LENGTH = 40;
+
+function easeOutBack(t: number): number {
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+export default function SlotGame2D({ onBack }: { onBack: () => void }) {
+  const balance = useSlots(s => s.balance);
+  const bet = useSlots(s => s.bet);
+  const increaseBet = useSlots(s => s.increaseBet);
+  const decreaseBet = useSlots(s => s.decreaseBet);
+  const { playHit, playSuccess } = useAudio();
+
+  const [spinning, setSpinning] = useState(false);
+  const [wins, setWins] = useState<WinLine[]>([]);
+  const [totalWin, setTotalWin] = useState(0);
+  const [showWin, setShowWin] = useState(false);
+  const [winPositions, setWinPositions] = useState<Set<string>>(new Set());
+  const [reelOffsets, setReelOffsets] = useState<number[]>(() => Array(REEL_COUNT).fill(0));
+  const [reelStrips, setReelStrips] = useState<number[][]>(() =>
+    Array.from({ length: REEL_COUNT }, () => generateSymbols(STRIP_LENGTH))
+  );
+  const [displayedFinals, setDisplayedFinals] = useState<number[][]>(() =>
+    Array.from({ length: REEL_COUNT }, () => generateSymbols(ROW_COUNT))
+  );
+  const [reelsStopped, setReelsStopped] = useState<boolean[]>(() => Array(REEL_COUNT).fill(true));
+
+  const reelDataRef = useRef<ReelData[]>([]);
+  const animRef = useRef<number>(0);
+  const spinActiveRef = useRef(false);
+
+  useEffect(() => {
+    let loaded = 0;
+    SYMBOL_IMAGES.forEach(sym => {
+      const img = new Image();
+      img.onload = () => { loaded++; };
+      img.onerror = () => { loaded++; };
+      img.src = sym.src;
+    });
+  }, []);
+
+  const startSpin = useCallback(() => {
+    if (spinning) return;
+    if (balance < bet) return;
+
+    useSlots.setState(s => ({ balance: s.balance - bet, lastWin: 0 }));
+    setShowWin(false);
+    setWins([]);
+    setTotalWin(0);
+    setWinPositions(new Set());
+    setSpinning(true);
+    setReelsStopped(Array(REEL_COUNT).fill(false));
+    playHit();
+
+    const finalGrid: number[][] = [];
+    for (let r = 0; r < REEL_COUNT; r++) {
+      finalGrid.push(generateSymbols(ROW_COUNT));
+    }
+
+    const now = performance.now();
+    const newReelData: ReelData[] = [];
+    const newStrips: number[][] = [];
+
+    for (let r = 0; r < REEL_COUNT; r++) {
+      const strip: number[] = [];
+      const finalStartIndex = STRIP_LENGTH - ROW_COUNT - VISIBLE_BUFFER;
+      for (let i = 0; i < finalStartIndex; i++) {
+        strip.push(getRandomSymbolIndex());
+      }
+      strip.push(...finalGrid[r]);
+      while (strip.length < STRIP_LENGTH) {
+        strip.push(getRandomSymbolIndex());
+      }
+      newStrips.push(strip);
+
+      const targetStopOffset = finalStartIndex * SYMBOL_HEIGHT;
+
+      newReelData.push({
+        phase: ReelPhase.ACCELERATING,
+        offset: 0,
+        speed: 0,
+        stripSymbols: strip,
+        finalSymbols: finalGrid[r],
+        phaseStartTime: now,
+        targetStopOffset,
+        decelStartOffset: 0,
+        finalStartIndex,
+      });
+    }
+
+    reelDataRef.current = newReelData;
+    spinActiveRef.current = true;
+    setReelStrips(newStrips);
+    setReelOffsets(Array(REEL_COUNT).fill(0));
+
+    const stopTimes = Array.from({ length: REEL_COUNT }, (_, i) =>
+      now + ACCEL_DURATION + 500 + i * STOP_STAGGER
+    );
+
+    const animate = (timestamp: number) => {
+      if (!spinActiveRef.current) return;
+
+      const data = reelDataRef.current;
+      const newOffsets: number[] = [];
+      const stoppedArr: boolean[] = [];
+
+      for (let r = 0; r < REEL_COUNT; r++) {
+        const rd = data[r];
+
+        if (rd.phase === ReelPhase.IDLE) {
+          newOffsets.push(rd.targetStopOffset);
+          stoppedArr.push(true);
+          continue;
+        }
+
+        if (rd.phase === ReelPhase.ACCELERATING) {
+          const elapsed = timestamp - rd.phaseStartTime;
+          const t = Math.min(elapsed / ACCEL_DURATION, 1);
+          rd.speed = MAX_SPEED * t;
+          rd.offset += rd.speed;
+
+          if (t >= 1) {
+            rd.phase = ReelPhase.FULL_SPEED;
+            rd.phaseStartTime = timestamp;
+          }
+        } else if (rd.phase === ReelPhase.FULL_SPEED) {
+          rd.speed = MAX_SPEED;
+          rd.offset += rd.speed;
+
+          if (timestamp >= stopTimes[r]) {
+            rd.phase = ReelPhase.DECELERATING;
+            rd.phaseStartTime = timestamp;
+            if (rd.offset > rd.targetStopOffset) {
+              rd.offset = rd.targetStopOffset - SYMBOL_HEIGHT * 4;
+            }
+            rd.decelStartOffset = rd.offset;
+          }
+        } else if (rd.phase === ReelPhase.DECELERATING) {
+          const elapsed = timestamp - rd.phaseStartTime;
+          const t = Math.min(elapsed / DECEL_DURATION, 1);
+          const totalDist = rd.targetStopOffset - rd.decelStartOffset;
+
+          const eased = easeOutBack(t);
+          rd.offset = rd.decelStartOffset + totalDist * eased;
+
+          if (t >= 1) {
+            rd.offset = rd.targetStopOffset;
+            rd.phase = ReelPhase.IDLE;
+            rd.speed = 0;
+          }
+        }
+
+        newOffsets.push(rd.offset);
+        stoppedArr.push(rd.phase === ReelPhase.IDLE);
+      }
+
+      setReelOffsets([...newOffsets]);
+      setReelsStopped([...stoppedArr]);
+
+      const allDone = stoppedArr.every(s => s);
+      if (allDone) {
+        spinActiveRef.current = false;
+
+        const grid = data.map(rd => rd.finalSymbols);
+        setDisplayedFinals(grid);
+
+        const { wins: w, totalWin: tw } = calculateWins(grid, bet);
+
+        setTimeout(() => {
+          setSpinning(false);
+          if (tw > 0) {
+            setWins(w);
+            setTotalWin(tw);
+            setShowWin(true);
+            const wp = new Set<string>();
+            w.forEach(win => win.positions.forEach(([rx, ry]) => wp.add(`${rx}-${ry}`)));
+            setWinPositions(wp);
+            playSuccess();
+            useSlots.setState(s => ({ balance: s.balance + tw, lastWin: tw }));
+          } else {
+            useSlots.setState({ lastWin: 0 });
+          }
+        }, 150);
+      } else {
+        animRef.current = requestAnimationFrame(animate);
+      }
+    };
+
+    animRef.current = requestAnimationFrame(animate);
+  }, [spinning, balance, bet, playHit, playSuccess]);
+
+  useEffect(() => {
+    return () => {
+      spinActiveRef.current = false;
+      if (animRef.current) cancelAnimationFrame(animRef.current);
+    };
+  }, []);
+
+  const gridWidth = REEL_COUNT * SYMBOL_WIDTH + (REEL_COUNT - 1) * REEL_GAP;
+  const gridHeight = ROW_COUNT * SYMBOL_HEIGHT;
+
+  return (
+    <div style={{
+      width: "100vw",
+      height: "100vh",
+      position: "relative",
+      overflow: "hidden",
+      background: "#050510",
+      fontFamily: "'Inter', sans-serif",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+    }}>
+      <div style={{
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
+        background: "radial-gradient(ellipse at 50% 30%, rgba(138,43,226,0.15), transparent 60%), radial-gradient(ellipse at 50% 80%, rgba(255,140,0,0.08), transparent 50%)",
+      }} />
+
+      <div style={{
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
+        overflow: "hidden",
+        pointerEvents: "none",
+        zIndex: 1,
+      }}>
+        {useMemo(() => Array.from({ length: 20 }).map((_, i) => (
+          <div key={i} style={{
+            position: "absolute",
+            left: `${(i * 17 + 5) % 100}%`,
+            bottom: "-5%",
+            width: `${2 + (i % 3) * 1.5}px`,
+            height: `${2 + (i % 3) * 1.5}px`,
+            borderRadius: "50%",
+            background: i % 3 === 0 ? "#ffd700" : i % 3 === 1 ? "#8a2be2" : "#ff8c00",
+            boxShadow: `0 0 ${4 + i % 4}px currentColor`,
+            animation: `slot2d-particle ${10 + i * 0.7}s ${-i * 1.2}s linear infinite`,
+            opacity: 0,
+          }} />
+        )), [])}
+      </div>
+
+      <button
+        onClick={onBack}
+        style={{
+          position: "absolute",
+          top: "12px",
+          left: "12px",
+          background: "rgba(15,8,40,0.9)",
+          border: "1px solid rgba(138,43,226,0.4)",
+          borderRadius: "12px",
+          padding: "10px 18px",
+          color: "#fff",
+          cursor: "pointer",
+          fontSize: "14px",
+          display: "flex",
+          alignItems: "center",
+          gap: "6px",
+          backdropFilter: "blur(10px)",
+          transition: "all 0.2s ease",
+          zIndex: 50,
+        }}
+      >
+        <span style={{ fontSize: "16px" }}>←</span>
+        <span>Lobby</span>
+      </button>
+
+      <div style={{
+        position: "relative",
+        zIndex: 10,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+      }}>
+        <div style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          width: `${gridWidth + 80}px`,
+          maxWidth: "95vw",
+          padding: "10px 0 12px",
+        }}>
+          <div style={{
+            background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+            border: "1px solid rgba(255,215,0,0.4)",
+            borderRadius: "20px",
+            padding: "8px 20px",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}>
+            <span style={{ fontSize: "16px" }}>💰</span>
+            <span style={{ color: "#ffd700", fontSize: "18px", fontWeight: "bold" }}>
+              ${balance.toFixed(2)}
+            </span>
+          </div>
+
+          <div style={{
+            background: "linear-gradient(135deg, rgba(15,8,40,0.9), rgba(25,12,55,0.9))",
+            border: "1px solid rgba(138,43,226,0.4)",
+            borderRadius: "20px",
+            padding: "6px 8px",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}>
+            <button onClick={decreaseBet} disabled={spinning} style={{
+              width: "32px", height: "32px",
+              borderRadius: "50%",
+              background: "rgba(138,43,226,0.3)",
+              border: "1px solid rgba(138,43,226,0.5)",
+              color: "#fff", fontSize: "18px",
+              cursor: spinning ? "not-allowed" : "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              opacity: spinning ? 0.5 : 1,
+            }}>−</button>
+            <div style={{ textAlign: "center", minWidth: "70px" }}>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "9px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
+              <div style={{ color: "#fff", fontSize: "16px", fontWeight: "bold" }}>${bet}</div>
+            </div>
+            <button onClick={increaseBet} disabled={spinning} style={{
+              width: "32px", height: "32px",
+              borderRadius: "50%",
+              background: "rgba(138,43,226,0.3)",
+              border: "1px solid rgba(138,43,226,0.5)",
+              color: "#fff", fontSize: "18px",
+              cursor: spinning ? "not-allowed" : "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              opacity: spinning ? 0.5 : 1,
+            }}>+</button>
+          </div>
+        </div>
+
+        <div style={{ position: "relative", width: `${gridWidth + 80}px`, maxWidth: "95vw" }}>
+          <img
+            src="/images/slots/frame.png"
+            alt=""
+            style={{
+              position: "absolute",
+              top: "-30px", left: "-40px",
+              width: `calc(100% + 80px)`,
+              height: `calc(${gridHeight}px + 60px)`,
+              objectFit: "fill",
+              zIndex: 20,
+              pointerEvents: "none",
+              filter: "drop-shadow(0 0 20px rgba(138,43,226,0.3))",
+            }}
+          />
+
+          <div style={{
+            display: "flex",
+            gap: `${REEL_GAP}px`,
+            justifyContent: "center",
+            overflow: "hidden",
+            borderRadius: "8px",
+            height: `${gridHeight}px`,
+            position: "relative",
+            background: "rgba(5,3,15,0.6)",
+          }}>
+            {reelStrips.map((strip, reelIndex) => {
+              const offset = reelOffsets[reelIndex];
+              const isStopped = reelsStopped[reelIndex];
+
+              const startIdx = Math.max(0, Math.floor(offset / SYMBOL_HEIGHT) - VISIBLE_BUFFER);
+              const endIdx = Math.min(strip.length, startIdx + TOTAL_VISIBLE + 2);
+              const visibleSlice = strip.slice(startIdx, endIdx);
+
+              return (
+                <div
+                  key={reelIndex}
+                  style={{
+                    width: `${SYMBOL_WIDTH}px`,
+                    height: `${gridHeight}px`,
+                    overflow: "hidden",
+                    position: "relative",
+                  }}
+                >
+                  <div style={{
+                    position: "absolute",
+                    top: 0, left: 0, width: "100%",
+                    transform: `translateY(${-(offset - startIdx * SYMBOL_HEIGHT)}px)`,
+                    willChange: "transform",
+                  }}>
+                    {visibleSlice.map((symIdx, sIdx) => {
+                      const globalIdx = startIdx + sIdx;
+                      const sym = SYMBOL_IMAGES[symIdx];
+
+                      let isWinSymbol = false;
+                      if (isStopped && !spinning) {
+                        const rd = reelDataRef.current[reelIndex];
+                        if (rd) {
+                          const rowInGrid = globalIdx - rd.finalStartIndex;
+                          if (rowInGrid >= 0 && rowInGrid < ROW_COUNT) {
+                            isWinSymbol = winPositions.has(`${reelIndex}-${rowInGrid}`);
+                          }
+                        }
+                      }
+
+                      return (
+                        <div
+                          key={`${reelIndex}-${globalIdx}`}
+                          style={{
+                            width: SYMBOL_WIDTH,
+                            height: SYMBOL_HEIGHT,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            padding: "6px",
+                            boxSizing: "border-box",
+                            position: "relative",
+                          }}
+                        >
+                          {isWinSymbol && (
+                            <div style={{
+                              position: "absolute",
+                              top: 4, left: 4, right: 4, bottom: 4,
+                              borderRadius: "10px",
+                              border: "2px solid #ffd700",
+                              boxShadow: "0 0 15px rgba(255,215,0,0.6), inset 0 0 15px rgba(255,215,0,0.15)",
+                              animation: "slot2d-win-glow 1s ease-in-out infinite",
+                              zIndex: 5,
+                            }} />
+                          )}
+                          <img
+                            src={sym.src}
+                            alt={sym.name}
+                            style={{
+                              width: "88%",
+                              height: "88%",
+                              objectFit: "contain",
+                              filter: isWinSymbol ? "brightness(1.3) drop-shadow(0 0 10px rgba(255,215,0,0.6))" : "none",
+                              animation: isWinSymbol ? "slot2d-sym-bounce 0.6s ease-in-out infinite" : "none",
+                            }}
+                            draggable={false}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+
+            <div style={{
+              position: "absolute",
+              top: 0, left: 0, right: 0, height: "25px",
+              background: "linear-gradient(to bottom, rgba(5,3,15,0.9), transparent)",
+              zIndex: 10, pointerEvents: "none",
+            }} />
+            <div style={{
+              position: "absolute",
+              bottom: 0, left: 0, right: 0, height: "25px",
+              background: "linear-gradient(to top, rgba(5,3,15,0.9), transparent)",
+              zIndex: 10, pointerEvents: "none",
+            }} />
+          </div>
+        </div>
+
+        {showWin && totalWin > 0 && (
+          <div style={{
+            position: "absolute",
+            top: "50%", left: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: 30,
+            textAlign: "center",
+            animation: "slot2d-win-popup 0.5s ease-out",
+            pointerEvents: "none",
+          }}>
+            <div style={{
+              background: "linear-gradient(135deg, rgba(15,8,40,0.95), rgba(25,12,55,0.95))",
+              border: "2px solid #ffd700",
+              borderRadius: "20px",
+              padding: "20px 40px",
+              boxShadow: "0 0 40px rgba(255,215,0,0.4), 0 0 80px rgba(138,43,226,0.3)",
+            }}>
+              <div style={{
+                color: "#ffd700", fontSize: "14px",
+                letterSpacing: "4px", textTransform: "uppercase", marginBottom: "4px",
+              }}>YOU WIN</div>
+              <div style={{
+                fontSize: "36px", fontWeight: "900",
+                background: "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)",
+                WebkitBackgroundClip: "text",
+                WebkitTextFillColor: "transparent",
+                filter: "drop-shadow(0 2px 8px rgba(255,215,0,0.5))",
+              }}>${totalWin.toFixed(2)}</div>
+              {wins.map((w, i) => (
+                <div key={i} style={{ color: "rgba(255,255,255,0.7)", fontSize: "11px", marginTop: "4px" }}>
+                  {w.count}x {SYMBOL_IMAGES.find(s => s.id === w.symbolId)?.name} — Row {w.row + 1}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: "16px",
+          marginTop: "16px",
+        }}>
+          <div style={{
+            textAlign: "center",
+            background: "rgba(15,8,40,0.8)",
+            borderRadius: "12px",
+            padding: "6px 16px",
+            border: "1px solid rgba(138,43,226,0.3)",
+          }}>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "9px", letterSpacing: "1px" }}>LAST WIN</div>
+            <div style={{ color: totalWin > 0 ? "#ffd700" : "rgba(255,255,255,0.5)", fontSize: "14px", fontWeight: "bold" }}>
+              ${totalWin > 0 ? totalWin.toFixed(2) : "0.00"}
+            </div>
+          </div>
+
+          <button
+            onClick={startSpin}
+            disabled={spinning || balance < bet}
+            style={{
+              width: "90px", height: "90px",
+              borderRadius: "50%",
+              border: "3px solid",
+              borderColor: spinning ? "rgba(100,100,100,0.5)" : "#ffd700",
+              background: spinning
+                ? "linear-gradient(135deg, rgba(60,60,60,0.8), rgba(40,40,40,0.8))"
+                : "linear-gradient(135deg, rgba(138,43,226,0.8), rgba(100,30,180,0.8))",
+              cursor: spinning || balance < bet ? "not-allowed" : "pointer",
+              padding: 0, overflow: "hidden",
+              boxShadow: spinning ? "none" : "0 0 25px rgba(138,43,226,0.5), 0 0 50px rgba(255,215,0,0.2)",
+              transition: "all 0.3s ease",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              animation: !spinning && balance >= bet ? "slot2d-spin-pulse 2s ease-in-out infinite" : "none",
+            }}
+          >
+            <img
+              src="/images/slots/spin_button.png"
+              alt="SPIN"
+              style={{
+                width: "100%", height: "100%",
+                objectFit: "cover",
+                borderRadius: "50%",
+                opacity: spinning ? 0.5 : 1,
+                animation: spinning ? "slot2d-spin-rotate 1s linear infinite" : "none",
+              }}
+            />
+          </button>
+
+          <div style={{
+            textAlign: "center",
+            background: "rgba(15,8,40,0.8)",
+            borderRadius: "12px",
+            padding: "6px 16px",
+            border: "1px solid rgba(138,43,226,0.3)",
+          }}>
+            <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "9px", letterSpacing: "1px" }}>LINES</div>
+            <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>3</div>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes slot2d-particle {
+          0% { transform: translateY(0); opacity: 0; }
+          10% { opacity: 0.6; }
+          90% { opacity: 0.4; }
+          100% { transform: translateY(-110vh); opacity: 0; }
+        }
+        @keyframes slot2d-win-glow {
+          0%, 100% { box-shadow: 0 0 10px rgba(255,215,0,0.4), inset 0 0 10px rgba(255,215,0,0.1); }
+          50% { box-shadow: 0 0 25px rgba(255,215,0,0.8), inset 0 0 25px rgba(255,215,0,0.2); }
+        }
+        @keyframes slot2d-sym-bounce {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.08); }
+        }
+        @keyframes slot2d-win-popup {
+          0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+          60% { transform: translate(-50%, -50%) scale(1.1); }
+          100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        @keyframes slot2d-spin-pulse {
+          0%, 100% { box-shadow: 0 0 25px rgba(138,43,226,0.5), 0 0 50px rgba(255,215,0,0.2); }
+          50% { box-shadow: 0 0 35px rgba(138,43,226,0.7), 0 0 70px rgba(255,215,0,0.35); transform: scale(1.05); }
+        }
+        @keyframes slot2d-spin-rotate {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+      `}</style>
+    </div>
+  );
+}
