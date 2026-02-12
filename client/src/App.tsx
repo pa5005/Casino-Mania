@@ -325,9 +325,24 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
   );
 }
 
+function requestFullscreen() {
+  const el = document.documentElement as any;
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  else if (el.msRequestFullscreen) el.msRequestFullscreen();
+}
+
+function exitFullscreen() {
+  const doc = document as any;
+  if (doc.exitFullscreen) doc.exitFullscreen().catch(() => {});
+  else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+  else if (doc.msExitFullscreen) doc.msExitFullscreen();
+}
+
 function RotatePhoneOverlay() {
   const [isPortrait, setIsPortrait] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const hasTriggeredFullscreen = useRef(false);
 
   useEffect(() => {
     const checkOrientation = () => {
@@ -335,10 +350,15 @@ function RotatePhoneOverlay() {
       const portrait = window.innerHeight > window.innerWidth;
       setIsMobile(mobile);
       setIsPortrait(portrait);
+
+      if (mobile && !portrait && !hasTriggeredFullscreen.current) {
+        hasTriggeredFullscreen.current = true;
+        requestFullscreen();
+      }
     };
     checkOrientation();
     window.addEventListener("resize", checkOrientation);
-    window.addEventListener("orientationchange", () => setTimeout(checkOrientation, 100));
+    window.addEventListener("orientationchange", () => setTimeout(checkOrientation, 150));
     return () => {
       window.removeEventListener("resize", checkOrientation);
       window.removeEventListener("orientationchange", checkOrientation);
@@ -348,18 +368,24 @@ function RotatePhoneOverlay() {
   if (!isMobile || !isPortrait) return null;
 
   return (
-    <div style={{
-      position: "fixed",
-      inset: 0,
-      zIndex: 10000,
-      background: "linear-gradient(135deg, #050510 0%, #0a0a2e 40%, #120828 70%, #050510 100%)",
-      display: "flex",
-      flexDirection: "column",
-      alignItems: "center",
-      justifyContent: "center",
-      fontFamily: "'Inter', sans-serif",
-      gap: "20px",
-    }}>
+    <div
+      onClick={() => {
+        requestFullscreen();
+      }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 10000,
+        background: "linear-gradient(135deg, #050510 0%, #0a0a2e 40%, #120828 70%, #050510 100%)",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        fontFamily: "'Inter', sans-serif",
+        gap: "20px",
+        cursor: "pointer",
+      }}
+    >
       <div style={{
         position: "absolute",
         inset: 0,
@@ -582,6 +608,10 @@ function App() {
   const handleNavigate = useCallback((target: Screen, gameId?: string) => {
     if (target === "lobby") {
       setFadeOut(true);
+      const doc = document as any;
+      if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+        exitFullscreen();
+      }
       setTimeout(() => {
         setScreen("lobby");
         setFadeOut(false);
