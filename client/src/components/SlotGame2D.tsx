@@ -428,6 +428,22 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         </div>
 
         <div style={{ position: "relative" }}>
+          <img
+            src="/images/slots/frame.png"
+            alt=""
+            style={{
+              position: "absolute",
+              top: `${-gridHeight * 0.28}px`,
+              left: `${-gridWidth * 0.18}px`,
+              width: `${gridWidth * 1.36}px`,
+              height: `${gridHeight * 1.56}px`,
+              objectFit: "fill",
+              zIndex: 20,
+              pointerEvents: "none",
+              filter: "drop-shadow(0 0 25px rgba(138,43,226,0.3))",
+            }}
+          />
+
           <div style={{
             display: "flex",
             gap: `${REEL_GAP}px`,
