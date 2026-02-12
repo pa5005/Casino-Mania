@@ -1,5 +1,5 @@
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import { OrbitControls } from "@react-three/drei";
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import "@fontsource/inter";
@@ -10,19 +10,172 @@ import Lobby from "./components/Lobby";
 import SlotGame2D from "./components/SlotGame2D";
 import JackpotBar from "./components/JackpotBar";
 
-const PRELOAD_IMAGES = [
+const ALL_IMAGES = [
   "/images/bigwin/BW-Background-Rays.png",
   "/images/bigwin/BW-Shockwave-Ring.png",
   "/images/bigwin/BW-Text-Big-Win.png",
   "/images/bigwin/BW-Coin-01.png",
   "/images/bigwin/BW-Golden-Flash.png",
   ...Array.from({ length: 10 }, (_, i) => `/images/bigwin/BW-Number-${i}.png`),
+  "/images/game-fishing-treasure.jpg",
+  "/images/game-lucky-goddess.jpg",
+  "/images/game-neon-dragon.jpg",
+  "/images/game-pig-king.jpg",
+  "/images/game-sevens-deluxe.jpg",
+  "/images/game-spin-fortune.jpg",
+  "/images/lobby-bg.jpg",
+  "/images/slots/frame.png",
+  "/images/slots/spin_button.png",
+  "/images/slots/sym_10.png",
+  "/images/slots/sym_a.png",
+  "/images/slots/sym_coin.png",
+  "/images/slots/sym_dragon.png",
+  "/images/slots/sym_frog.png",
+  "/images/slots/sym_j.png",
+  "/images/slots/sym_k.png",
+  "/images/slots/sym_lion.png",
+  "/images/slots/sym_q.png",
+  "/images/slots/sym_wild.png",
 ];
 
-PRELOAD_IMAGES.forEach(src => {
-  const img = new Image();
-  img.src = src;
-});
+const ALL_SOUNDS = [
+  "/sounds/background.mp3",
+  "/sounds/bet-change.mp3",
+  "/sounds/big-win.mp3",
+  "/sounds/coin-explosion.mp3",
+  "/sounds/free-spins.mp3",
+  "/sounds/hit.mp3",
+  "/sounds/impact.mp3",
+  "/sounds/lion-roar.mp3",
+  "/sounds/reel-spin.mp3",
+  "/sounds/reel-stop.mp3",
+  "/sounds/success.mp3",
+  "/sounds/whoosh.mp3",
+  "/sounds/win.mp3",
+];
+
+const TOTAL_ASSETS = ALL_IMAGES.length + ALL_SOUNDS.length;
+
+function preloadImage(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve();
+    img.onerror = () => resolve();
+    img.src = src;
+  });
+}
+
+function preloadSound(src: string): Promise<void> {
+  return new Promise((resolve) => {
+    fetch(src)
+      .then(r => r.arrayBuffer())
+      .then(() => resolve())
+      .catch(() => resolve());
+  });
+}
+
+function LoadingScreen({ progress, loaded }: { progress: number; loaded: boolean }) {
+  const [dots, setDots] = useState("");
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setDots(d => d.length >= 3 ? "" : d + ".");
+    }, 400);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 9999,
+      background: "linear-gradient(135deg, #050510 0%, #0a0a2e 30%, #120828 60%, #050510 100%)",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      fontFamily: "'Inter', sans-serif",
+      opacity: loaded ? 0 : 1,
+      transition: "opacity 0.6s ease",
+      pointerEvents: loaded ? "none" : "auto",
+    }}>
+      <div style={{
+        position: "absolute",
+        inset: 0,
+        background: "radial-gradient(ellipse at 50% 30%, rgba(138,43,226,0.15) 0%, transparent 60%)",
+        pointerEvents: "none",
+      }} />
+
+      <div style={{
+        fontSize: "clamp(32px, 6vw, 56px)",
+        fontWeight: 900,
+        background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
+        WebkitBackgroundClip: "text",
+        WebkitTextFillColor: "transparent",
+        letterSpacing: "4px",
+        marginBottom: "8px",
+        textShadow: "0 0 40px rgba(255,215,0,0.3)",
+        filter: "drop-shadow(0 0 20px rgba(255,215,0,0.3))",
+      }}>
+        MEGA SLOTS
+      </div>
+
+      <div style={{
+        fontSize: "clamp(11px, 2vw, 14px)",
+        color: "rgba(255,215,0,0.6)",
+        letterSpacing: "6px",
+        textTransform: "uppercase",
+        marginBottom: "clamp(30px, 6vh, 60px)",
+      }}>
+        CASINO
+      </div>
+
+      <div style={{
+        width: "clamp(220px, 60vw, 360px)",
+        height: "6px",
+        background: "rgba(255,255,255,0.08)",
+        borderRadius: "3px",
+        overflow: "hidden",
+        position: "relative",
+        border: "1px solid rgba(138,43,226,0.2)",
+      }}>
+        <div style={{
+          width: `${progress}%`,
+          height: "100%",
+          background: "linear-gradient(90deg, #8B5CF6, #A855F7, #D946EF)",
+          borderRadius: "3px",
+          transition: "width 0.15s ease-out",
+          boxShadow: "0 0 12px rgba(168,85,247,0.5)",
+        }} />
+      </div>
+
+      <div style={{
+        marginTop: "16px",
+        fontSize: "clamp(12px, 2vw, 14px)",
+        color: "rgba(255,255,255,0.5)",
+        letterSpacing: "2px",
+      }}>
+        {Math.round(progress)}%
+      </div>
+
+      <div style={{
+        marginTop: "8px",
+        fontSize: "clamp(11px, 1.8vw, 13px)",
+        color: "rgba(255,255,255,0.35)",
+        letterSpacing: "1px",
+      }}>
+        Loading{dots}
+      </div>
+
+      <style>{`
+        @keyframes shimmer {
+          0% { background-position: -200% 0; }
+          100% { background-position: 200% 0; }
+        }
+      `}</style>
+    </div>
+  );
+}
 
 type Screen = "lobby" | "game3d" | "game2d";
 
@@ -113,14 +266,44 @@ function SlotGame3D({ onBack }: { onBack: () => void }) {
 function App() {
   const [screen, setScreen] = useState<Screen>("lobby");
   const [fadeOut, setFadeOut] = useState(false);
-  const [fadeIn, setFadeIn] = useState(true);
+  const [fadeIn, setFadeIn] = useState(false);
+  const [assetsLoaded, setAssetsLoaded] = useState(false);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [loadingDone, setLoadingDone] = useState(false);
+  const loadedCountRef = useRef(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => setFadeIn(false), 500);
-    return () => clearTimeout(timer);
+    let cancelled = false;
+
+    const onAssetLoaded = () => {
+      loadedCountRef.current += 1;
+      const pct = Math.min((loadedCountRef.current / TOTAL_ASSETS) * 100, 100);
+      if (!cancelled) setLoadProgress(pct);
+      if (loadedCountRef.current >= TOTAL_ASSETS && !cancelled) {
+        setTimeout(() => {
+          setAssetsLoaded(true);
+          setTimeout(() => setLoadingDone(true), 700);
+        }, 300);
+      }
+    };
+
+    ALL_IMAGES.forEach(src => preloadImage(src).then(onAssetLoaded));
+    ALL_SOUNDS.forEach(src => preloadSound(src).then(onAssetLoaded));
+
+    const safetyTimer = setTimeout(() => {
+      if (!cancelled && loadedCountRef.current < TOTAL_ASSETS) {
+        setAssetsLoaded(true);
+        setTimeout(() => setLoadingDone(true), 700);
+      }
+    }, 15000);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(safetyTimer);
+    };
   }, []);
 
-  const handleNavigate = (target: Screen) => {
+  const handleNavigate = useCallback((target: Screen) => {
     setFadeOut(true);
     setTimeout(() => {
       setScreen(target);
@@ -128,7 +311,7 @@ function App() {
       setFadeIn(true);
       setTimeout(() => setFadeIn(false), 400);
     }, 400);
-  };
+  }, []);
 
   return (
     <div style={{
@@ -139,6 +322,10 @@ function App() {
       display: "flex",
       flexDirection: "column",
     }}>
+      {!loadingDone && (
+        <LoadingScreen progress={loadProgress} loaded={assetsLoaded} />
+      )}
+
       <SoundManager />
 
       <div style={{
