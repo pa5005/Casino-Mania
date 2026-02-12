@@ -653,9 +653,16 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const { w: vw, h: vh } = useResponsiveSize();
   const isMobile = vw < 600;
   const reelGap = isMobile ? 4 : REEL_GAP;
+
+  const topBarHeight = isMobile ? 44 : 50;
+  const bottomControlsHeight = isMobile ? 70 : 90;
+  const framePadding = isMobile ? 14 : 28;
+  const availableHeight = vh - topBarHeight - bottomControlsHeight - framePadding;
+  const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
+
   const maxGridWidth = Math.min(vw - (isMobile ? 16 : 24), 740);
-  const symSize = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
-  const actualSymSize = Math.min(symSize, SYMBOL_HEIGHT);
+  const maxSymFromWidth = Math.floor((maxGridWidth - (REEL_COUNT - 1) * reelGap) / REEL_COUNT);
+  const actualSymSize = Math.min(maxSymFromWidth, maxSymFromHeight, SYMBOL_HEIGHT);
   const gridWidth = REEL_COUNT * actualSymSize + (REEL_COUNT - 1) * reelGap;
   const gridHeight = ROW_COUNT * actualSymSize;
   const scale = actualSymSize / SYMBOL_HEIGHT;
