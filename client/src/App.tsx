@@ -330,8 +330,6 @@ function MobileSwipeOverlay() {
   const [isPortrait, setIsPortrait] = useState(false);
   const [showSwipeUp, setShowSwipeUp] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  const overlayRef = useRef<HTMLDivElement>(null);
-  const startY = useRef(0);
 
   useEffect(() => {
     const check = () => {
@@ -359,42 +357,48 @@ function MobileSwipeOverlay() {
   useEffect(() => {
     if (!showSwipeUp || dismissed) return;
 
-    const onTouchStart = (e: TouchEvent) => {
-      startY.current = e.touches[0].clientY;
-    };
+    const html = document.documentElement;
+    const body = document.body;
+    const root = document.getElementById('root');
 
-    const onTouchEnd = (e: TouchEvent) => {
-      const endY = e.changedTouches[0].clientY;
-      const diff = startY.current - endY;
-      if (diff > 40) {
-        document.body.style.height = '100.5vh';
-        document.body.style.overflow = 'auto';
-        window.scrollTo({ top: 1, behavior: 'smooth' });
+    html.style.height = 'auto';
+    html.style.overflow = 'auto';
+    body.style.height = 'auto';
+    body.style.overflow = 'auto';
+    body.style.minHeight = 'calc(100vh + 1px)';
+    body.style.overflowY = 'scroll';
+    if (root) root.style.minHeight = 'calc(100vh + 1px)';
 
+    window.scrollTo(0, 0);
+
+    const onScroll = () => {
+      if (window.scrollY > 0) {
         setTimeout(() => {
-          window.scrollTo({ top: 999, behavior: 'smooth' });
-        }, 100);
-
-        setTimeout(() => {
-          document.body.style.height = '';
-          document.body.style.overflow = 'hidden';
+          html.style.height = '';
+          html.style.overflow = '';
+          body.style.height = '';
+          body.style.overflow = 'hidden';
+          body.style.minHeight = '';
+          body.style.overflowY = '';
+          if (root) root.style.minHeight = '';
+          window.scrollTo(0, 0);
           setShowSwipeUp(false);
           setDismissed(true);
-        }, 600);
+        }, 400);
       }
     };
 
-    const overlay = overlayRef.current;
-    if (overlay) {
-      overlay.addEventListener('touchstart', onTouchStart, { passive: true });
-      overlay.addEventListener('touchend', onTouchEnd, { passive: true });
-    }
+    window.addEventListener('scroll', onScroll, { passive: true });
 
     return () => {
-      if (overlay) {
-        overlay.removeEventListener('touchstart', onTouchStart);
-        overlay.removeEventListener('touchend', onTouchEnd);
-      }
+      window.removeEventListener('scroll', onScroll);
+      html.style.height = '';
+      html.style.overflow = '';
+      body.style.height = '';
+      body.style.overflow = 'hidden';
+      body.style.minHeight = '';
+      body.style.overflowY = '';
+      if (root) root.style.minHeight = '';
     };
   }, [showSwipeUp, dismissed]);
 
@@ -477,12 +481,14 @@ function MobileSwipeOverlay() {
   if (isMobile && showSwipeUp && !dismissed) {
     return (
       <div
-        ref={overlayRef}
         style={{
-          position: "fixed",
-          inset: 0,
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
           zIndex: 10000,
-          background: "rgba(0, 0, 0, 0.85)",
+          background: "rgba(0, 0, 0, 0.88)",
           backdropFilter: "blur(8px)",
           WebkitBackdropFilter: "blur(8px)",
           display: "flex",
@@ -491,7 +497,7 @@ function MobileSwipeOverlay() {
           justifyContent: "center",
           fontFamily: "'Inter', sans-serif",
           gap: "10px",
-          touchAction: "none",
+          pointerEvents: "none",
         }}
       >
         <div style={{
@@ -500,40 +506,31 @@ function MobileSwipeOverlay() {
           alignItems: "center",
           animation: "swipeHandAnim 1.8s ease-in-out infinite",
         }}>
-          <div style={{
-            width: "3px",
-            height: "60px",
-            background: "linear-gradient(to top, rgba(255,255,255,0.05), rgba(255,255,255,0.6))",
-            borderRadius: "2px",
-            marginBottom: "4px",
-          }} />
-
-          <svg width="40" height="50" viewBox="0 0 40 50" fill="none" style={{ filter: "drop-shadow(0 0 10px rgba(255,255,255,0.3))" }}>
-            <path d="M20 48C20 48 16 44 16 40V22C16 20.9 16.9 20 18 20H22C23.1 20 24 20.9 24 22V40C24 44 20 48 20 48Z" fill="white" fillOpacity="0.9"/>
-            <path d="M12 36V28C12 26.9 12.9 26 14 26C15.1 26 16 26.9 16 28V36" fill="white" fillOpacity="0.7"/>
-            <path d="M24 36V28C24 26.9 24.9 26 26 26C27.1 26 28 26.9 28 28V36" fill="white" fillOpacity="0.7"/>
-            <path d="M8 34V30C8 28.9 8.9 28 10 28C11.1 28 12 28.9 12 30V34" fill="white" fillOpacity="0.5"/>
-            <circle cx="20" cy="14" r="6" stroke="white" strokeWidth="2" fill="none" strokeOpacity="0.6"/>
-            <path d="M20 8V2" stroke="white" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.8"/>
-            <path d="M16 4L20 0L24 4" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" strokeOpacity="0.8"/>
+          <svg width="44" height="80" viewBox="0 0 44 80" fill="none" style={{ filter: "drop-shadow(0 0 12px rgba(255,255,255,0.4))" }}>
+            <path d="M22 0L14 10H20V30H24V10H30L22 0Z" fill="white" fillOpacity="0.9"/>
+            <path d="M22 76C22 76 17 71 17 66V48C17 46.6 18.1 45.5 19.5 45.5H24.5C25.9 45.5 27 46.6 27 48V66C27 71 22 76 22 76Z" fill="white" fillOpacity="0.85"/>
+            <path d="M13 70V60C13 58.6 14.1 57.5 15.5 57.5C16.9 57.5 18 58.6 18 60V70" fill="white" fillOpacity="0.65"/>
+            <path d="M26 70V60C26 58.6 27.1 57.5 28.5 57.5C29.9 57.5 31 58.6 31 60V70" fill="white" fillOpacity="0.65"/>
+            <path d="M8 68V63C8 61.6 9.1 60.5 10.5 60.5C11.9 60.5 13 61.6 13 63V68" fill="white" fillOpacity="0.45"/>
+            <path d="M31 68V63C31 61.6 32.1 60.5 33.5 60.5C34.9 60.5 36 61.6 36 63V68" fill="white" fillOpacity="0.45"/>
           </svg>
         </div>
 
         <div style={{
-          fontSize: "clamp(16px, 4vw, 22px)",
-          fontWeight: 700,
+          fontSize: "clamp(18px, 5vw, 26px)",
+          fontWeight: 800,
           color: "white",
           textAlign: "center",
-          letterSpacing: "2px",
-          textShadow: "0 0 20px rgba(255,255,255,0.3)",
-          marginTop: "8px",
+          letterSpacing: "3px",
+          textShadow: "0 0 25px rgba(255,255,255,0.4)",
+          marginTop: "6px",
         }}>
           SWIPE UP
         </div>
 
         <div style={{
-          fontSize: "clamp(10px, 2vw, 13px)",
-          color: "rgba(255,255,255,0.4)",
+          fontSize: "clamp(11px, 2.5vw, 14px)",
+          color: "rgba(255,255,255,0.45)",
           textAlign: "center",
         }}>
           to hide address bar
@@ -541,8 +538,8 @@ function MobileSwipeOverlay() {
 
         <style>{`
           @keyframes swipeHandAnim {
-            0%, 100% { transform: translateY(10px); opacity: 0.7; }
-            50% { transform: translateY(-15px); opacity: 1; }
+            0%, 100% { transform: translateY(12px); opacity: 0.6; }
+            50% { transform: translateY(-18px); opacity: 1; }
           }
         `}</style>
       </div>
