@@ -128,7 +128,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const bet = useSlots(s => s.bet);
   const increaseBet = useSlots(s => s.increaseBet);
   const decreaseBet = useSlots(s => s.decreaseBet);
-  const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playLionRoar, playFreeSpins } = useAudio();
+  const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playLionRoar, playFreeSpins, isMuted, toggleMute } = useAudio();
 
   const [spinning, setSpinning] = useState(false);
   const [wins, setWins] = useState<WinLine[]>([]);
@@ -175,6 +175,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       img.src = sym.src;
     });
     useAudio.getState().initSlotSounds();
+    if (useAudio.getState().isMuted) {
+      useAudio.getState().toggleMute();
+    }
   }, []);
 
   const triggerReelStopEffect = useCallback((reelIdx: number) => {
@@ -651,6 +654,25 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       >
         <span style={{ fontSize: "16px" }}>←</span>
         <span>Lobby</span>
+      </button>
+
+      <button
+        onClick={toggleMute}
+        style={{
+          position: "absolute",
+          top: "12px", left: "120px",
+          background: isMuted ? "rgba(15,8,40,0.9)" : "rgba(138,43,226,0.3)",
+          border: `1px solid ${isMuted ? "rgba(138,43,226,0.4)" : "rgba(255,215,0,0.6)"}`,
+          borderRadius: "12px",
+          padding: "10px 18px",
+          color: "#fff", cursor: "pointer", fontSize: "14px",
+          display: "flex", alignItems: "center", gap: "6px",
+          backdropFilter: "blur(10px)",
+          transition: "all 0.2s ease",
+          zIndex: 50,
+        }}
+      >
+        <span style={{ fontSize: "20px" }}>{isMuted ? "\uD83D\uDD07" : "\uD83D\uDD0A"}</span>
       </button>
 
       <div style={{
