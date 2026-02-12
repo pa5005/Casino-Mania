@@ -1196,6 +1196,32 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           }}
         />
 
+        <button
+          onClick={() => {
+            setBigWinAmount(totalBet * 25);
+            setShowBigWinAnim(true);
+            setZoomState("big-win");
+          }}
+          style={{
+            position: "absolute",
+            top: isMobile ? "6px" : "10px",
+            right: isMobile ? "6px" : "10px",
+            zIndex: 50,
+            background: "linear-gradient(135deg, #ff4444, #cc0000)",
+            border: "2px solid #ffd700",
+            borderRadius: "8px",
+            color: "#ffd700",
+            fontSize: isMobile ? "9px" : "11px",
+            fontWeight: "bold",
+            padding: isMobile ? "4px 8px" : "6px 12px",
+            cursor: "pointer",
+            letterSpacing: "1px",
+            boxShadow: "0 2px 10px rgba(255,0,0,0.4)",
+          }}
+        >
+          TEST BIG WIN
+        </button>
+
         <div style={{
           display: "flex",
           alignItems: "center",
