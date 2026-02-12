@@ -1032,7 +1032,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                 width: `${gridWidth}px`,
                 height: `${gridHeight}px`,
                 position: "relative",
-                background: "linear-gradient(180deg, rgba(8,4,20,0.95), rgba(15,8,35,0.9), rgba(8,4,20,0.95))",
+                backgroundImage: "url(/images/slots/reel-bg.png)",
+                backgroundSize: "cover",
+                backgroundPosition: "center",
               }}>
                 {reelStrips.map((strip, reelIndex) => {
                   const offset = reelOffsets[reelIndex];
