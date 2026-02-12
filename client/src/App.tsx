@@ -6,6 +6,9 @@ import "@fontsource/inter";
 import SlotMachine3D from "./components/SlotMachine3D";
 import GameUI from "./components/GameUI";
 import SoundManager from "./components/SoundManager";
+import Lobby from "./components/Lobby";
+
+type Screen = "lobby" | "game";
 
 function PostEffects() {
   return (
@@ -21,14 +24,7 @@ function PostEffects() {
   );
 }
 
-function App() {
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setReady(true), 300);
-    return () => clearTimeout(timer);
-  }, []);
-
+function SlotGame({ onBack }: { onBack: () => void }) {
   return (
     <div style={{
       width: "100vw",
@@ -37,43 +33,126 @@ function App() {
       overflow: "hidden",
       background: "linear-gradient(135deg, #0a0a1a, #16213e, #0a0a1a)",
     }}>
+      <Canvas
+        shadows
+        camera={{
+          position: [0, 0.5, 10],
+          fov: 45,
+          near: 0.1,
+          far: 100,
+        }}
+        gl={{
+          antialias: true,
+          powerPreference: "default",
+          toneMapping: 3,
+          toneMappingExposure: 1.2,
+        }}
+      >
+        <color attach="background" args={["#060612"]} />
+        <fog attach="fog" args={["#060612", 18, 35]} />
+        <Suspense fallback={null}>
+          <SlotMachine3D />
+          <OrbitControls
+            enablePan={false}
+            enableZoom={false}
+            enableRotate={true}
+            minPolarAngle={Math.PI / 3}
+            maxPolarAngle={Math.PI / 1.8}
+            minAzimuthAngle={-Math.PI / 8}
+            maxAzimuthAngle={Math.PI / 8}
+          />
+          <PostEffects />
+        </Suspense>
+      </Canvas>
+      <GameUI />
+
+      <button
+        onClick={onBack}
+        style={{
+          position: "absolute",
+          top: "12px",
+          left: "12px",
+          background: "rgba(15,15,40,0.9)",
+          border: "1px solid rgba(138,43,226,0.4)",
+          borderRadius: "12px",
+          padding: "10px 18px",
+          color: "#fff",
+          cursor: "pointer",
+          fontSize: "14px",
+          display: "flex",
+          alignItems: "center",
+          gap: "6px",
+          backdropFilter: "blur(10px)",
+          transition: "all 0.2s ease",
+          zIndex: 50,
+        }}
+      >
+        <span style={{ fontSize: "16px" }}>←</span>
+        <span>Lobby</span>
+      </button>
+    </div>
+  );
+}
+
+function App() {
+  const [screen, setScreen] = useState<Screen>("lobby");
+  const [fadeOut, setFadeOut] = useState(false);
+  const [fadeIn, setFadeIn] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setFadeIn(false), 500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleNavigate = (target: Screen) => {
+    setFadeOut(true);
+    setTimeout(() => {
+      setScreen(target);
+      setFadeOut(false);
+      setFadeIn(true);
+      setTimeout(() => setFadeIn(false), 400);
+    }, 400);
+  };
+
+  return (
+    <div style={{
+      width: "100vw",
+      height: "100vh",
+      position: "relative",
+      overflow: "hidden",
+    }}>
       <SoundManager />
-      {ready && (
-        <>
-          <Canvas
-            shadows
-            camera={{
-              position: [0, 0.5, 10],
-              fov: 45,
-              near: 0.1,
-              far: 100,
-            }}
-            gl={{
-              antialias: true,
-              powerPreference: "default",
-              toneMapping: 3,
-              toneMappingExposure: 1.2,
-            }}
-          >
-            <color attach="background" args={["#060612"]} />
-            <fog attach="fog" args={["#060612", 18, 35]} />
-            <Suspense fallback={null}>
-              <SlotMachine3D />
-              <OrbitControls
-                enablePan={false}
-                enableZoom={false}
-                enableRotate={true}
-                minPolarAngle={Math.PI / 3}
-                maxPolarAngle={Math.PI / 1.8}
-                minAzimuthAngle={-Math.PI / 8}
-                maxAzimuthAngle={Math.PI / 8}
-              />
-              <PostEffects />
-            </Suspense>
-          </Canvas>
-          <GameUI />
-        </>
+
+      {screen === "lobby" && (
+        <Lobby onStartGame={() => handleNavigate("game")} />
       )}
+
+      {screen === "game" && (
+        <SlotGame onBack={() => handleNavigate("lobby")} />
+      )}
+
+      {(fadeOut || fadeIn) && (
+        <div style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: "#050510",
+          zIndex: 1000,
+          pointerEvents: "none",
+          opacity: fadeOut ? 1 : 0,
+          transition: "opacity 0.4s ease",
+          animation: fadeIn ? "fadeOutAnim 0.4s ease forwards" : undefined,
+        }} />
+      )}
+
+      <style>{`
+        @keyframes fadeOutAnim {
+          0% { opacity: 1; }
+          100% { opacity: 0; }
+        }
+      `}</style>
     </div>
   );
 }

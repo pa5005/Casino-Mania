@@ -116,8 +116,8 @@ export default function GameUI() {
 
       <div style={{
         position: "absolute",
-        top: "10px",
-        left: "10px",
+        top: "12px",
+        right: "170px",
         display: "flex",
         gap: "10px",
         alignItems: "center",
@@ -127,7 +127,7 @@ export default function GameUI() {
           style={{
             background: "rgba(15,15,40,0.9)",
             border: "1px solid rgba(255,215,0,0.3)",
-            borderRadius: "8px",
+            borderRadius: "10px",
             padding: "8px 12px",
             color: "#fff",
             cursor: "pointer",
