@@ -50,6 +50,9 @@ function arcPath(startDeg: number, endDeg: number, outerR: number, innerR: numbe
 
 export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
+  const bet = useSlots(s => s.bet);
+  const increaseBet = useSlots(s => s.increaseBet);
+  const decreaseBet = useSlots(s => s.decreaseBet);
   const {
     playHit, playSuccess, playWin, playBigWin,
     playImpact, playWhoosh, playBetChange,
@@ -58,7 +61,6 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const isMuted = useAudio(s => s.isMuted);
   const toggleMute = useAudio(s => s.toggleMute);
 
-  const [betAmount, setBetAmount] = useState(10);
   const [gameState, setGameState] = useState<GameState>("idle");
   const [indicatorAngle, setIndicatorAngle] = useState(0);
   const [safeZoneStart, setSafeZoneStart] = useState(0);
@@ -166,10 +168,10 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   }, []);
 
   const startRound = useCallback(() => {
-    if (betAmount > balance || betAmount <= 0) return;
+    if (bet > balance || bet <= 0) return;
     autoUnmute();
-    useSlots.setState(s => ({ balance: s.balance - betAmount }));
-    betLockedRef.current = betAmount;
+    useSlots.setState(s => ({ balance: s.balance - bet }));
+    betLockedRef.current = bet;
 
     const szStart = Math.random() * 360;
     safeZoneStartRef.current = szStart;
@@ -234,7 +236,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     };
 
     rafRef.current = requestAnimationFrame(animate);
-  }, [betAmount, balance, autoUnmute, playReelSpin, playWhoosh]);
+  }, [bet, balance, autoUnmute, playReelSpin, playWhoosh]);
 
   const handleHit = useCallback(() => {
     const gs = gameStateRef.current;
@@ -407,11 +409,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     }, 2500);
   }, [playSuccess, playWin, playBigWin, playCoinExplosion, addTimeout, startRound]);
 
-  const handleBetChange = useCallback((newBet: number) => {
-    const clamped = Math.max(1, Math.min(500, Math.min(newBet, balance)));
-    setBetAmount(clamped);
-    playBetChange();
-  }, [balance, playBetChange]);
+
 
   const isActive = gameState === "spinning";
   const canStart = gameState === "idle" || gameState === "cashed_out" || gameState === "failure";
@@ -761,41 +759,26 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
 
             {/* Bet Controls */}
             <div style={panelStyle}>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "6px" }}>
-                <button onClick={() => handleBetChange(Math.max(1, Math.floor(betAmount / 2)))}
-                  disabled={isActive} style={{
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                <button onClick={() => { decreaseBet(); playBetChange(); }}
+                  disabled={isActive || gameState === "success"} style={{
                   background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)",
-                  borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: isActive ? "not-allowed" : "pointer",
-                  fontSize: isRotatedMobile ? "0.65rem" : "0.75rem", fontWeight: 700,
-                  opacity: isActive ? 0.4 : 1, minHeight: "36px",
-                }}>½</button>
+                  borderRadius: "8px", color: "#fff", padding: "6px 14px", cursor: (isActive || gameState === "success") ? "not-allowed" : "pointer",
+                  fontSize: isRotatedMobile ? "0.9rem" : "1.1rem", fontWeight: 700,
+                  opacity: (isActive || gameState === "success") ? 0.4 : 1, minHeight: "36px",
+                }}>−</button>
                 <div style={{
                   flex: 1, textAlign: "center", color: "#ffd700",
                   fontSize: isRotatedMobile ? "0.9rem" : "1.1rem", fontWeight: 900,
                   textShadow: "0 0 8px rgba(255,215,0,0.3)",
-                }}>${betAmount.toFixed(2)}</div>
-                <button onClick={() => handleBetChange(Math.min(500, betAmount * 2))}
-                  disabled={isActive} style={{
+                }}>${bet.toFixed(2)}</div>
+                <button onClick={() => { increaseBet(); playBetChange(); }}
+                  disabled={isActive || gameState === "success"} style={{
                   background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)",
-                  borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: isActive ? "not-allowed" : "pointer",
-                  fontSize: isRotatedMobile ? "0.65rem" : "0.75rem", fontWeight: 700,
-                  opacity: isActive ? 0.4 : 1, minHeight: "36px",
-                }}>2x</button>
-              </div>
-              <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", justifyContent: "center" }}>
-                {[1, 5, 10, 25, 50, 100].map(v => (
-                  <button key={v} onClick={() => handleBetChange(v)} disabled={isActive || v > balance}
-                    style={{
-                      background: betAmount === v ? "linear-gradient(135deg, #8a2be2, #6a1b9a)" : "rgba(255,255,255,0.06)",
-                      border: `1px solid ${betAmount === v ? "rgba(138,43,226,0.6)" : "rgba(255,255,255,0.1)"}`,
-                      borderRadius: "8px", color: betAmount === v ? "#fff" : "rgba(255,255,255,0.6)",
-                      padding: isRotatedMobile ? "4px 8px" : "5px 10px",
-                      cursor: isActive || v > balance ? "not-allowed" : "pointer",
-                      fontSize: isRotatedMobile ? "0.6rem" : "0.7rem", fontWeight: 700,
-                      opacity: isActive || v > balance ? 0.35 : 1,
-                      minHeight: "30px", transition: "all 0.15s",
-                    }}>${v}</button>
-                ))}
+                  borderRadius: "8px", color: "#fff", padding: "6px 14px", cursor: (isActive || gameState === "success") ? "not-allowed" : "pointer",
+                  fontSize: isRotatedMobile ? "0.9rem" : "1.1rem", fontWeight: 700,
+                  opacity: (isActive || gameState === "success") ? 0.4 : 1, minHeight: "36px",
+                }}>+</button>
               </div>
             </div>
 
@@ -803,16 +786,16 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
             <div style={{ display: "flex", gap: "6px" }}>
               {canStart && !isActive && (
                 <button onClick={startRound}
-                  disabled={betAmount > balance || betAmount <= 0}
+                  disabled={bet > balance || bet <= 0}
                   style={{
                     flex: 1, padding: isRotatedMobile ? "10px" : "14px",
                     borderRadius: "10px", border: "none", cursor: "pointer",
-                    background: betAmount > balance ? "rgba(100,100,100,0.3)" : "linear-gradient(135deg, #ffd700, #ff8c00)",
-                    color: betAmount > balance ? "rgba(255,255,255,0.4)" : "#1a0533",
+                    background: bet > balance ? "rgba(100,100,100,0.3)" : "linear-gradient(135deg, #ffd700, #ff8c00)",
+                    color: bet > balance ? "rgba(255,255,255,0.4)" : "#1a0533",
                     fontSize: isRotatedMobile ? "0.85rem" : "1rem", fontWeight: 900,
                     letterSpacing: "1px",
-                    boxShadow: betAmount > balance ? "none" : "0 4px 20px rgba(255,215,0,0.4)",
-                    animation: betAmount <= balance ? "crBtnPulse 2s ease-in-out infinite" : "none",
+                    boxShadow: bet > balance ? "none" : "0 4px 20px rgba(255,215,0,0.4)",
+                    animation: bet <= balance ? "crBtnPulse 2s ease-in-out infinite" : "none",
                     minHeight: "48px", transition: "all 0.15s",
                   }}>START ROUND</button>
               )}

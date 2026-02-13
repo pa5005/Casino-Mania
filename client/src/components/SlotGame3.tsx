@@ -44,8 +44,6 @@ const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
 const STRIP_LENGTH = 40;
 const PAYLINE_COUNT = 25;
 
-const COIN_VALUES = [0.01, 0.02, 0.05, 0.10, 0.25, 0.50, 1.00];
-const MAX_BET_LEVEL = 10;
 
 const TOTAL_WEIGHT = SYMBOLS.reduce((sum, s) => sum + s.weight, 0);
 
@@ -187,17 +185,16 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
   }, []);
 
   const balance = useSlots(s => s.balance);
+  const bet = useSlots(s => s.bet);
+  const increaseBet = useSlots(s => s.increaseBet);
+  const decreaseBet = useSlots(s => s.decreaseBet);
   const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playBetChange, playWhoosh, playCoinExplosion, isMuted, toggleMute } = useAudio();
 
   const { w, h } = useResponsiveSize();
   const isRotatedMobile = window.innerWidth < 1024 && window.innerHeight > window.innerWidth && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
   const isMobile = w < 800 || isRotatedMobile;
 
-  const [coinValueIdx, setCoinValueIdx] = useState(2);
-  const [betLevel, setBetLevel] = useState(1);
-  const coinValue = COIN_VALUES[coinValueIdx];
-  const lineBet = coinValue * betLevel;
-  const totalBet = lineBet * PAYLINE_COUNT;
+  const lineBet = bet / PAYLINE_COUNT;
 
   const [spinning, setSpinning] = useState(false);
   const [reelStrips, setReelStrips] = useState<number[][]>(() =>
@@ -301,7 +298,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
             lastWin: tw2,
           }));
 
-          const winMultiple = tw2 / totalBet;
+          const winMultiple = tw2 / bet;
           if (winMultiple >= 15) {
             playBigWin();
             playImpact();
@@ -330,7 +327,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
         lastWin: tw,
       }));
 
-      const winMultiple = tw / totalBet;
+      const winMultiple = tw / bet;
       if (winMultiple >= 15) {
         playBigWin();
         playImpact();
@@ -344,7 +341,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
     setSpinning(false);
     setExpandingWildReels([]);
     setIsReSpin(false);
-  }, [lineBet, totalBet, playWin, playBigWin, playImpact]);
+  }, [lineBet, bet, playWin, playBigWin, playImpact]);
 
   useEffect(() => {
     if (reSpinPending) {
@@ -533,9 +530,9 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
   const startSpin = useCallback(() => {
     if (spinning) return;
-    if (balance < totalBet) return;
+    if (balance < bet) return;
 
-    useSlots.setState(s => ({ balance: s.balance - totalBet, lastWin: 0 }));
+    useSlots.setState(s => ({ balance: s.balance - bet, lastWin: 0 }));
 
     setShowWin(false);
     setWins([]);
@@ -549,7 +546,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
     playWhoosh();
 
     doSpin(false);
-  }, [spinning, balance, totalBet, playReelSpin, playWhoosh, doSpin]);
+  }, [spinning, balance, bet, playReelSpin, playWhoosh, doSpin]);
 
   useEffect(() => {
     return () => {
@@ -921,10 +918,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           padding: isRotatedMobile ? "1px 2px" : "1px 3px",
           display: "flex", alignItems: "center", gap: "2px",
         }}>
-          <button onClick={() => {
-            if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
-            else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
-          }} disabled={spinning} style={{
+          <button onClick={() => { decreaseBet(); playBetChange(); }} disabled={spinning} style={{
             width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
             borderRadius: "50%",
             background: "rgba(138,43,226,0.3)",
@@ -937,12 +931,9 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           }}>−</button>
           <div style={{ textAlign: "center", minWidth: isRotatedMobile ? "30px" : "36px" }}>
             <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : "5px", letterSpacing: "1px" }}>BET</div>
-            <div style={{ color: "#fff", fontSize: isRotatedMobile ? "8px" : "9px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+            <div style={{ color: "#fff", fontSize: isRotatedMobile ? "8px" : "9px", fontWeight: "bold" }}>${bet.toFixed(2)}</div>
           </div>
-          <button onClick={() => {
-            if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
-            else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
-          }} disabled={spinning} style={{
+          <button onClick={() => { increaseBet(); playBetChange(); }} disabled={spinning} style={{
             width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
             borderRadius: "50%",
             background: "rgba(138,43,226,0.3)",
@@ -964,10 +955,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           padding: "4px 6px",
           display: "flex", alignItems: "center", gap: "6px",
         }}>
-          <button onClick={() => {
-            if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
-            else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
-          }} disabled={spinning} style={{
+          <button onClick={() => { decreaseBet(); playBetChange(); }} disabled={spinning} style={{
             width: "28px", height: "28px",
             borderRadius: "50%",
             background: "rgba(138,43,226,0.3)",
@@ -980,12 +968,9 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           }}>−</button>
           <div style={{ textAlign: "center", minWidth: "70px" }}>
             <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
-            <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+            <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>${bet.toFixed(2)}</div>
           </div>
-          <button onClick={() => {
-            if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
-            else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
-          }} disabled={spinning} style={{
+          <button onClick={() => { increaseBet(); playBetChange(); }} disabled={spinning} style={{
             width: "28px", height: "28px",
             borderRadius: "50%",
             background: "rgba(138,43,226,0.3)",
@@ -1016,7 +1001,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
         <button
           onClick={startSpin}
-          disabled={spinning || balance < totalBet}
+          disabled={spinning || balance < bet}
           style={{
             width: isRotatedMobile ? "28px" : isMobile ? "34px" : "90px",
             height: isRotatedMobile ? "28px" : isMobile ? "34px" : "90px",

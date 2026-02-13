@@ -53,7 +53,9 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
   const isMuted = useAudio(s => s.isMuted);
   const toggleMute = useAudio(s => s.toggleMute);
 
-  const [betAmount, setBetAmount] = useState(10);
+  const bet = useSlots(s => s.bet);
+  const increaseBet = useSlots(s => s.increaseBet);
+  const decreaseBet = useSlots(s => s.decreaseBet);
   const [rollOver, setRollOver] = useState(50.50);
   const [winChance, setWinChance] = useState(calculateWinChance(50.50));
   const [multiplier, setMultiplier] = useState(calculateMultiplier(calculateWinChance(50.50)));
@@ -147,22 +149,17 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
     playBetChange();
   }, [playBetChange]);
 
-  const handleBetChange = useCallback((newBet: number) => {
-    setBetAmount(newBet);
-    playBetChange();
-  }, [playBetChange]);
-
   const doRoll = useCallback(() => {
     if (rollingRef.current) return;
     const currentBalance = useSlots.getState().balance;
-    if (betAmount > currentBalance || betAmount <= 0) return;
+    if (bet > currentBalance || bet <= 0) return;
 
     const muteState = useAudio.getState().isMuted;
     if (muteState) {
       useAudio.getState().toggleMute();
     }
 
-    useSlots.setState(s => ({ balance: s.balance - betAmount }));
+    useSlots.setState(s => ({ balance: s.balance - bet }));
     setRolling(true);
     rollingRef.current = true;
     setResult(null);
@@ -176,7 +173,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
 
     const localRollOver = rollOver;
     const localMultiplier = multiplier;
-    const localBet = betAmount;
+    const localBet = bet;
     const finalResult = parseFloat((Math.random() * 99.99).toFixed(2));
 
     const totalSteps = 16;
@@ -299,14 +296,14 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
     };
 
     animIntervalRef.current = setTimeout(runStep, delays[0]);
-  }, [betAmount, rollOver, multiplier, playHit, playSuccess, playWin, playBigWin, playImpact, playWhoosh, playBetChange, playCoinExplosion, playPegTick, addToast, spawnParticles]);
+  }, [bet, rollOver, multiplier, playHit, playSuccess, playWin, playBigWin, playImpact, playWhoosh, playBetChange, playCoinExplosion, playPegTick, addToast, spawnParticles]);
 
   useEffect(() => {
     if (autoRunning && autoMode) {
       const scheduleNext = () => {
         autoIntervalRef.current = setTimeout(() => {
           const bal = useSlots.getState().balance;
-          if (bal < betAmount || betAmount <= 0) {
+          if (bal < bet || bet <= 0) {
             setAutoRunning(false);
             return;
           }
@@ -321,7 +318,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
         if (autoIntervalRef.current) clearTimeout(autoIntervalRef.current);
       };
     }
-  }, [autoRunning, autoMode, autoSpeed, betAmount, doRoll]);
+  }, [autoRunning, autoMode, autoSpeed, bet, doRoll]);
 
   const stopAuto = useCallback(() => {
     setAutoRunning(false);
@@ -363,7 +360,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
   const displayResult = animatedResult ?? result;
   const sliderPercent = displayResult !== null ? displayResult : 50;
   const rollOverPercent = rollOver;
-  const profitOnWin = betAmount * multiplier - betAmount;
+  const profitOnWin = bet * multiplier - bet;
 
   const streakText = streak >= 5 ? "🔥🔥 ON FIRE!" : streak >= 3 ? "🔥 HOT STREAK!" : streak >= 2 ? `🔥 x${streak}` : null;
 
@@ -645,6 +642,25 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
                 </span>
               </div>
               <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                <button
+                  onClick={() => decreaseBet()}
+                  disabled={rolling}
+                  style={{
+                    background: "rgba(138,43,226,0.3)",
+                    border: "1px solid rgba(138,43,226,0.4)",
+                    borderRadius: "6px",
+                    color: "#fff",
+                    padding: isRotatedMobile ? "8px 10px" : "10px 14px",
+                    cursor: rolling ? "not-allowed" : "pointer",
+                    fontSize: isRotatedMobile ? "1rem" : "1.2rem",
+                    fontWeight: "bold",
+                    minHeight: "44px",
+                    minWidth: "44px",
+                    transition: "box-shadow 0.2s",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}>−</button>
                 <div style={{
                   flex: 1,
                   background: "rgba(0,0,0,0.3)",
@@ -652,59 +668,37 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
                   padding: isRotatedMobile ? "8px 10px" : "10px 12px",
                   display: "flex",
                   alignItems: "center",
+                  justifyContent: "center",
                   border: "1px solid rgba(255,255,255,0.1)",
                   minHeight: "44px",
                 }}>
-                  <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "0.8rem" : "0.95rem", marginRight: "4px" }}>$</span>
-                  <input
-                    type="number"
-                    value={betAmount}
-                    onChange={e => handleBetChange(Math.max(0, parseFloat(e.target.value) || 0))}
-                    disabled={rolling || autoRunning}
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      color: "#fff",
-                      fontSize: isRotatedMobile ? "0.85rem" : "1rem",
-                      fontWeight: "bold",
-                      width: "100%",
-                      outline: "none",
-                      padding: "0",
-                    }}
-                  />
+                  <span style={{
+                    color: "#fff",
+                    fontSize: isRotatedMobile ? "0.85rem" : "1rem",
+                    fontWeight: "bold",
+                  }}>
+                    ${bet.toFixed(2)}
+                  </span>
                 </div>
                 <button
-                  onClick={() => handleBetChange(Math.max(1, betAmount / 2))}
-                  disabled={rolling || autoRunning}
+                  onClick={() => increaseBet()}
+                  disabled={rolling}
                   style={{
                     background: "rgba(138,43,226,0.3)",
                     border: "1px solid rgba(138,43,226,0.4)",
                     borderRadius: "6px",
                     color: "#fff",
                     padding: isRotatedMobile ? "8px 10px" : "10px 14px",
-                    cursor: rolling || autoRunning ? "not-allowed" : "pointer",
-                    fontSize: isRotatedMobile ? "0.75rem" : "0.85rem",
+                    cursor: rolling ? "not-allowed" : "pointer",
+                    fontSize: isRotatedMobile ? "1rem" : "1.2rem",
                     fontWeight: "bold",
                     minHeight: "44px",
                     minWidth: "44px",
                     transition: "box-shadow 0.2s",
-                  }}>½</button>
-                <button
-                  onClick={() => handleBetChange(Math.min(balance, betAmount * 2))}
-                  disabled={rolling || autoRunning}
-                  style={{
-                    background: "rgba(138,43,226,0.3)",
-                    border: "1px solid rgba(138,43,226,0.4)",
-                    borderRadius: "6px",
-                    color: "#fff",
-                    padding: isRotatedMobile ? "8px 10px" : "10px 14px",
-                    cursor: rolling || autoRunning ? "not-allowed" : "pointer",
-                    fontSize: isRotatedMobile ? "0.75rem" : "0.85rem",
-                    fontWeight: "bold",
-                    minHeight: "44px",
-                    minWidth: "44px",
-                    transition: "box-shadow 0.2s",
-                  }}>2x</button>
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}>+</button>
               </div>
             </div>
 
@@ -720,13 +714,13 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
                   doRoll();
                 }
               }}
-              disabled={!autoRunning && (rolling || betAmount > balance || betAmount <= 0)}
+              disabled={!autoRunning && (rolling || bet > balance || bet <= 0)}
               style={{
                 width: "100%",
                 padding: isRotatedMobile ? "10px" : "16px",
                 borderRadius: "8px",
                 border: "none",
-                cursor: (rolling || betAmount > balance) && !autoRunning ? "not-allowed" : "pointer",
+                cursor: (rolling || bet > balance) && !autoRunning ? "not-allowed" : "pointer",
                 fontWeight: "900",
                 fontSize: isRotatedMobile ? "0.9rem" : "1.15rem",
                 letterSpacing: "2px",
@@ -927,7 +921,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
                     marginTop: "4px",
                     animation: "diceResultPop 0.5s cubic-bezier(0.34,1.56,0.64,1) 0.1s both",
                   }}>
-                    {won ? `+$${(betAmount * multiplier - betAmount).toFixed(2)}` : `-$${betAmount.toFixed(2)}`}
+                    {won ? `+$${(bet * multiplier - bet).toFixed(2)}` : `-$${bet.toFixed(2)}`}
                   </div>
                 </div>
               )}

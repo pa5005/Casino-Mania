@@ -50,8 +50,6 @@ const VISIBLE_BUFFER = 2;
 const TOTAL_VISIBLE = ROW_COUNT + VISIBLE_BUFFER * 2;
 const PAYLINE_COUNT = 25;
 
-const COIN_VALUES = [0.01, 0.02, 0.05, 0.10, 0.25, 0.50, 1.00];
-const MAX_BET_LEVEL = 10;
 
 const PAYLINES: number[][] = [
   [1,1,1,1,1], [0,0,0,0,0], [2,2,2,2,2],
@@ -233,11 +231,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
   const { playReelSpin, playReelStop, playImpact, playWin, playBigWin, playLionRoar, playFreeSpins, playBetChange, playWhoosh, playCoinExplosion, isMuted, toggleMute } = useAudio();
 
-  const [coinValueIdx, setCoinValueIdx] = useState(2);
-  const [betLevel, setBetLevel] = useState(1);
-  const coinValue = COIN_VALUES[coinValueIdx];
-  const lineBet = coinValue * betLevel;
-  const totalBet = lineBet * PAYLINE_COUNT;
+  const bet = useSlots(s => s.bet);
+  const increaseBet = useSlots(s => s.increaseBet);
+  const decreaseBet = useSlots(s => s.decreaseBet);
+  const lineBet = bet / PAYLINE_COUNT;
 
   const [spinning, setSpinning] = useState(false);
   const [wins, setWins] = useState<WinLine[]>([]);
@@ -312,7 +309,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
     const { count: lCount, positions: lPositions } = countLionsInGrid(grid);
     const awardedFreeSpins = getFreeSpinsCount(lCount);
 
-    const scatterPay = lCount >= 3 ? totalBet * 2 : 0;
+    const scatterPay = lCount >= 3 ? bet * 2 : 0;
     const tw = (isFreeSpinMode ? baseTw * FREE_SPIN_MULTIPLIER : baseTw) + scatterPay;
 
     const lp = new Set<string>();
@@ -344,7 +341,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         playCoinExplosion();
         setTimeout(() => setWinExplosion(false), 2000);
 
-        const winMultiple = tw / totalBet;
+        const winMultiple = tw / bet;
         const isEpicWin = winMultiple >= 50;
         const isMegaWin = winMultiple >= 30;
         const isBigWin = winMultiple >= 15;
@@ -403,17 +400,17 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         }, tw > 0 ? 1500 : 300);
       }
     }, 150);
-  }, [lineBet, totalBet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar, playCoinExplosion]);
+  }, [lineBet, bet, playWin, playBigWin, playImpact, playFreeSpins, playLionRoar, playCoinExplosion]);
 
   const startSpin = useCallback(() => {
     if (spinning) return;
     if (showFreeSpinTrigger || showFreeSpinEnd) return;
 
     const isFreeSpinMode = freeSpins > 0;
-    if (!isFreeSpinMode && balance < totalBet) return;
+    if (!isFreeSpinMode && balance < bet) return;
 
     if (!isFreeSpinMode) {
-      useSlots.setState(s => ({ balance: s.balance - totalBet, lastWin: 0 }));
+      useSlots.setState(s => ({ balance: s.balance - bet, lastWin: 0 }));
     }
 
     setShowWin(false);
@@ -660,7 +657,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
       gsapTimelinesRef.current.push(tl);
     }
-  }, [spinning, balance, totalBet, lineBet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playReelSpin, playWhoosh, playLionRoar, playImpact, processSpinResult]);
+  }, [spinning, balance, bet, lineBet, freeSpins, showFreeSpinTrigger, showFreeSpinEnd, playReelSpin, playWhoosh, playLionRoar, playImpact, processSpinResult]);
 
   const acceptFreeSpins = useCallback(() => {
     const awarded = pendingFreeSpinsRef.current;
@@ -1478,7 +1475,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
         <button
           onClick={() => {
-            setBigWinAmount(totalBet * 25);
+            setBigWinAmount(bet * 25);
             setShowBigWinAnim(true);
             setZoomState("big-win");
           }}
@@ -1523,10 +1520,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             padding: isRotatedMobile ? "1px 2px" : "1px 3px",
             display: "flex", alignItems: "center", gap: "2px",
           }}>
-            <button onClick={() => {
-              if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
-              else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
-            }} disabled={spinning || isFreeSpinMode} style={{
+            <button onClick={() => { decreaseBet(); playBetChange(); }} disabled={spinning || isFreeSpinMode} style={{
               width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
@@ -1539,12 +1533,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             }}>−</button>
             <div style={{ textAlign: "center", minWidth: isRotatedMobile ? "30px" : "36px" }}>
               <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : "5px", letterSpacing: "1px" }}>BET</div>
-              <div style={{ color: "#fff", fontSize: isRotatedMobile ? "8px" : "9px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+              <div style={{ color: "#fff", fontSize: isRotatedMobile ? "8px" : "9px", fontWeight: "bold" }}>${bet.toFixed(2)}</div>
             </div>
-            <button onClick={() => {
-              if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
-              else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
-            }} disabled={spinning || isFreeSpinMode} style={{
+            <button onClick={() => { increaseBet(); playBetChange(); }} disabled={spinning || isFreeSpinMode} style={{
               width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
@@ -1566,10 +1557,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             padding: "4px 6px",
             display: "flex", alignItems: "center", gap: "6px",
           }}>
-            <button onClick={() => {
-              if (coinValueIdx > 0) { setCoinValueIdx(i => i - 1); playBetChange(); }
-              else if (betLevel > 1) { setBetLevel(l => l - 1); setCoinValueIdx(COIN_VALUES.length - 1); playBetChange(); }
-            }} disabled={spinning || isFreeSpinMode} style={{
+            <button onClick={() => { decreaseBet(); playBetChange(); }} disabled={spinning || isFreeSpinMode} style={{
               width: "28px", height: "28px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
@@ -1582,12 +1570,9 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             }}>−</button>
             <div style={{ textAlign: "center", minWidth: "70px" }}>
               <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
-              <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>{totalBet.toFixed(2)}</div>
+              <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>${bet.toFixed(2)}</div>
             </div>
-            <button onClick={() => {
-              if (coinValueIdx < COIN_VALUES.length - 1) { setCoinValueIdx(i => i + 1); playBetChange(); }
-              else if (betLevel < MAX_BET_LEVEL) { setBetLevel(l => l + 1); setCoinValueIdx(0); playBetChange(); }
-            }} disabled={spinning || isFreeSpinMode} style={{
+            <button onClick={() => { increaseBet(); playBetChange(); }} disabled={spinning || isFreeSpinMode} style={{
               width: "28px", height: "28px",
               borderRadius: "50%",
               background: "rgba(138,43,226,0.3)",
@@ -1618,7 +1603,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
           <button
             onClick={startSpin}
-            disabled={spinning || (!isFreeSpinMode && balance < totalBet) || showFreeSpinTrigger || showFreeSpinEnd || showBigWinAnim}
+            disabled={spinning || (!isFreeSpinMode && balance < bet) || showFreeSpinTrigger || showFreeSpinEnd || showBigWinAnim}
             style={{
               width: isRotatedMobile ? "28px" : isMobile ? "34px" : "90px", height: isRotatedMobile ? "28px" : isMobile ? "34px" : "90px",
               borderRadius: "50%",

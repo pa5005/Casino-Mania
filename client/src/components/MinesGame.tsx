@@ -41,10 +41,11 @@ interface ShockwaveState {
 
 export default function MinesGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
+  const bet = useSlots(s => s.bet);
+  const increaseBet = useSlots(s => s.increaseBet);
+  const decreaseBet = useSlots(s => s.decreaseBet);
   const storeLastWin = useSlots(s => s.lastWin);
   const { playHit, playSuccess, playWin, playBigWin, playImpact, playWhoosh, playBetChange, playCoinExplosion, playPegTick, isMuted, toggleMute } = useAudio();
-
-  const [betAmount, setBetAmount] = useState(10);
   const [mineCount, setMineCount] = useState(3);
   const [gameActive, setGameActive] = useState(false);
   const [gameOver, setGameOver] = useState(false);
@@ -245,10 +246,10 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   }, [addTimeout]);
 
   const startGame = useCallback(() => {
-    if (betAmount > balance || betAmount <= 0) return;
+    if (bet > balance || bet <= 0) return;
     autoUnmute();
-    useSlots.setState({ balance: balance - betAmount });
-    betLockedRef.current = betAmount;
+    useSlots.setState({ balance: balance - bet });
+    betLockedRef.current = bet;
     const mines = new Set<number>();
     while (mines.size < mineCount) {
       mines.add(Math.floor(Math.random() * TOTAL_TILES));
@@ -270,7 +271,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     setParticleBursts([]);
     setShockwaves([]);
     playWhoosh();
-  }, [betAmount, balance, mineCount, playWhoosh, autoUnmute]);
+  }, [bet, balance, mineCount, playWhoosh, autoUnmute]);
 
   const handleTileClick = useCallback((index: number) => {
     if (!gameActive || gameOver || tiles[index].revealed || clickLockRef.current) return;
@@ -362,10 +363,6 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     handleTileClick(unrevealed[Math.floor(Math.random() * unrevealed.length)]);
   }, [gameActive, gameOver, tiles, handleTileClick]);
 
-  const handleBetChange = useCallback((newBet: number) => {
-    setBetAmount(newBet);
-    playBetChange();
-  }, [playBetChange]);
 
   const handleMineCountChange = useCallback((newCount: number) => {
     setMineCount(newCount);
@@ -378,7 +375,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
 
   const rm = isRotatedMobile;
   const mob = isMobileState && !isRotatedMobile;
-  const betDisabled = betAmount > balance || betAmount <= 0;
+  const betDisabled = bet > balance || bet <= 0;
   const cashoutDisabled = gameOver || safeRevealed === 0;
 
   const renderSoundToggle = (size: string) => (
@@ -723,31 +720,32 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         <div style={{ display: "flex", gap: sz.gap, alignItems: "stretch" }}>
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "3px" }}>
             <label style={{ color: "rgba(255,255,255,0.6)", fontSize: sz.label, fontWeight: 600, textTransform: "uppercase" as const, letterSpacing: "1px" }}>Bet Amount</label>
-            <div style={{ display: "flex", gap: sz.gap, flex: 1 }}>
-              <input type="number" value={betAmount} onChange={e => handleBetChange(Math.max(0, Number(e.target.value)))} disabled={gameActive}
+            <div style={{ display: "flex", gap: sz.gap, flex: 1, alignItems: "center" }}>
+              <button onClick={() => { decreaseBet(); playBetChange(); }} disabled={gameActive}
                 style={{
-                  flex: 1, background: "rgba(0,0,0,0.4)", border: "1px solid rgba(138,43,226,0.2)",
-                  borderRadius: compact ? "7px" : "10px", padding: sz.pad, color: "#FFD700",
-                  fontSize: sz.input, fontWeight: 700, outline: "none", minWidth: 0,
-                  transition: "border-color 0.2s ease",
+                  background: "rgba(138,43,226,0.15)", border: "1px solid rgba(138,43,226,0.3)",
+                  borderRadius: compact ? "7px" : "10px", color: "#FFD700",
+                  padding: `3px ${compact ? "7px" : "10px"}`, cursor: gameActive ? "not-allowed" : "pointer",
+                  fontSize: sz.btn, fontWeight: 700, opacity: gameActive ? 0.4 : 1, minWidth: "32px",
+                  transition: "all 0.2s ease",
                   height: compact ? undefined : mob ? "44px" : undefined,
-                }} />
-              <button onClick={() => handleBetChange(Math.max(1, Math.floor(betAmount / 2)))} disabled={gameActive}
+                }}>−</button>
+              <div style={{
+                flex: 1, background: "rgba(0,0,0,0.4)", border: "1px solid rgba(138,43,226,0.2)",
+                borderRadius: compact ? "7px" : "10px", padding: sz.pad, color: "#FFD700",
+                fontSize: sz.input, fontWeight: 700, textAlign: "center",
+                height: compact ? undefined : mob ? "44px" : undefined,
+                display: "flex", alignItems: "center", justifyContent: "center",
+              }}>${bet.toFixed(2)}</div>
+              <button onClick={() => { increaseBet(); playBetChange(); }} disabled={gameActive}
                 style={{
                   background: "rgba(138,43,226,0.15)", border: "1px solid rgba(138,43,226,0.3)",
                   borderRadius: compact ? "7px" : "10px", color: "#FFD700",
                   padding: `3px ${compact ? "7px" : "10px"}`, cursor: gameActive ? "not-allowed" : "pointer",
                   fontSize: sz.btn, fontWeight: 700, opacity: gameActive ? 0.4 : 1, minWidth: "32px",
                   transition: "all 0.2s ease",
-                }}>½</button>
-              <button onClick={() => handleBetChange(Math.min(balance, betAmount * 2))} disabled={gameActive}
-                style={{
-                  background: "rgba(138,43,226,0.15)", border: "1px solid rgba(138,43,226,0.3)",
-                  borderRadius: compact ? "7px" : "10px", color: "#FFD700",
-                  padding: `3px ${compact ? "7px" : "10px"}`, cursor: gameActive ? "not-allowed" : "pointer",
-                  fontSize: sz.btn, fontWeight: 700, opacity: gameActive ? 0.4 : 1, minWidth: "32px",
-                  transition: "all 0.2s ease",
-                }}>2×</button>
+                  height: compact ? undefined : mob ? "44px" : undefined,
+                }}>+</button>
             </div>
           </div>
           <div style={{ width: compact ? "58px" : mob ? "80px" : "80px", display: "flex", flexDirection: "column", gap: "3px" }}>

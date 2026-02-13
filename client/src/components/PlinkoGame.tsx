@@ -90,7 +90,10 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const { playHit, playSuccess, playImpact, playWin, playBigWin, playCoinExplosion, playBetChange, playPegTick } = useAudio();
   const playWhooshVariant = useAudio(s => s.playWhooshVariant);
 
-  const [betAmount, setBetAmount] = useState(10);
+  const bet = useSlots(s => s.bet);
+  const increaseBet = useSlots(s => s.increaseBet);
+  const decreaseBet = useSlots(s => s.decreaseBet);
+
   const [rows, setRows] = useState(16);
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [lastWin, setLastWin] = useState<number | null>(null);
@@ -197,14 +200,14 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
 
   const dropBall = useCallback(() => {
     const currentBalance = useSlots.getState().balance;
-    if (betAmount > currentBalance || betAmount <= 0) return;
+    if (bet > currentBalance || bet <= 0) return;
 
     if (!hasUnmutedRef.current && useAudio.getState().isMuted) {
       useAudio.getState().toggleMute();
       hasUnmutedRef.current = true;
     }
 
-    useSlots.setState(s => ({ balance: s.balance - betAmount }));
+    useSlots.setState(s => ({ balance: s.balance - bet }));
     playWhooshVariant();
 
     const { path, finalSlot } = generatePath();
@@ -238,7 +241,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     trailsRef.current.set(newBall.id, []);
 
     const mult = multipliers[finalSlot] || 1;
-    const winAmount = betAmount * mult;
+    const winAmount = bet * mult;
 
     const totalDelay = rows * ROW_DURATION + SETTLE_DURATION + 100;
     const tid = window.setTimeout(() => {
@@ -268,7 +271,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       timeoutsRef.current.push(fTid);
 
       const tId = toastIdRef.current++;
-      const profit = winAmount - betAmount;
+      const profit = winAmount - bet;
       setWinToasts(prev => [...prev, { id: tId, amount: profit, isWin: profit >= 0, startTime: Date.now() }]);
       const tTid = window.setTimeout(() => {
         if (mountedRef.current) setWinToasts(prev => prev.filter(t => t.id !== tId));
@@ -351,14 +354,14 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       keysToRemove.forEach(k => pegSoundsPlayedRef.current.delete(k));
     }, totalDelay);
     timeoutsRef.current.push(tid);
-  }, [betAmount, rows, multipliers, generatePath, playHit, playSuccess, playWhooshVariant, playImpact, playWin, playBigWin, playCoinExplosion, canvasSize, checkNearMiss]);
+  }, [bet, rows, multipliers, generatePath, playHit, playSuccess, playWhooshVariant, playImpact, playWin, playBigWin, playCoinExplosion, canvasSize, checkNearMiss]);
 
   useEffect(() => {
     if (mode === "Auto" && autoRunning) {
       const interval = AUTO_SPEEDS[autoSpeed];
       autoIntervalRef.current = window.setInterval(() => {
         const currentBalance = useSlots.getState().balance;
-        if (betAmount > currentBalance || betAmount <= 0) {
+        if (bet > currentBalance || bet <= 0) {
           setAutoRunning(false);
           return;
         }
@@ -373,7 +376,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         autoIntervalRef.current = null;
       }
     }
-  }, [mode, autoRunning, autoSpeed, betAmount, dropBall]);
+  }, [mode, autoRunning, autoSpeed, bet, dropBall]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1073,43 +1076,41 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                 Bet Amount
               </div>
               <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
-                <input
-                  type="number"
-                  value={betAmount}
-                  onChange={e => { setBetAmount(Math.max(1, Number(e.target.value))); playBetChange(); }}
-                  style={{
-                    flex: 1,
-                    background: "rgba(0,0,0,0.4)",
-                    border: "1px solid rgba(138,43,226,0.3)",
-                    borderRadius: "8px",
-                    color: "#fff",
-                    padding: "10px",
-                    fontSize: "14px",
-                    fontWeight: 700,
-                    outline: "none",
-                    minWidth: 0,
-                  }}
-                />
-                <button onClick={() => { setBetAmount(Math.max(1, Math.floor(betAmount / 2))); playBetChange(); }} style={{
+                <button onClick={() => { decreaseBet(); playBetChange(); }} disabled={autoRunning} style={{
                   background: "rgba(138,43,226,0.3)",
                   border: "none",
                   borderRadius: "8px",
                   color: "#fff",
-                  padding: "10px",
+                  padding: "10px 14px",
                   fontWeight: 700,
-                  fontSize: "12px",
-                  cursor: "pointer",
-                }}>½</button>
-                <button onClick={() => { setBetAmount(Math.min(balance, betAmount * 2)); playBetChange(); }} style={{
+                  fontSize: "16px",
+                  cursor: autoRunning ? "not-allowed" : "pointer",
+                  opacity: autoRunning ? 0.5 : 1,
+                }}>−</button>
+                <div style={{
+                  flex: 1,
+                  background: "rgba(0,0,0,0.4)",
+                  border: "1px solid rgba(138,43,226,0.3)",
+                  borderRadius: "8px",
+                  color: "#fff",
+                  padding: "10px",
+                  fontSize: "14px",
+                  fontWeight: 700,
+                  textAlign: "center",
+                }}>
+                  ${bet.toFixed(2)}
+                </div>
+                <button onClick={() => { increaseBet(); playBetChange(); }} disabled={autoRunning} style={{
                   background: "rgba(138,43,226,0.3)",
                   border: "none",
                   borderRadius: "8px",
                   color: "#fff",
-                  padding: "10px",
+                  padding: "10px 14px",
                   fontWeight: 700,
-                  fontSize: "12px",
-                  cursor: "pointer",
-                }}>2×</button>
+                  fontSize: "16px",
+                  cursor: autoRunning ? "not-allowed" : "pointer",
+                  opacity: autoRunning ? 0.5 : 1,
+                }}>+</button>
               </div>
             </div>
 
@@ -1160,24 +1161,24 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
             </div>
 
             {mode === "Manual" ? (
-              <button onClick={dropBall} disabled={betAmount > balance || betAmount <= 0} className="plinko-drop-btn" style={{
+              <button onClick={dropBall} disabled={bet > balance || bet <= 0} className="plinko-drop-btn" style={{
                 width: "100%",
                 padding: isRotatedMobile ? "12px" : "14px",
                 borderRadius: "10px",
                 border: "none",
-                backgroundImage: betAmount > balance
+                backgroundImage: bet > balance
                   ? "none"
                   : "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)",
-                backgroundColor: betAmount > balance ? "rgba(100,100,100,0.3)" : undefined,
+                backgroundColor: bet > balance ? "rgba(100,100,100,0.3)" : undefined,
                 backgroundSize: "200% 100%",
-                animation: betAmount <= balance ? "plinkoBtnShimmer 3s linear infinite" : "none",
-                color: betAmount > balance ? "rgba(255,255,255,0.4)" : "#1a0533",
+                animation: bet <= balance ? "plinkoBtnShimmer 3s linear infinite" : "none",
+                color: bet > balance ? "rgba(255,255,255,0.4)" : "#1a0533",
                 fontSize: "16px",
                 fontWeight: 900,
-                cursor: betAmount > balance ? "not-allowed" : "pointer",
+                cursor: bet > balance ? "not-allowed" : "pointer",
                 letterSpacing: "1px",
                 textTransform: "uppercase",
-                boxShadow: betAmount <= balance ? "0 4px 20px rgba(255,215,0,0.3)" : "none",
+                boxShadow: bet <= balance ? "0 4px 20px rgba(255,215,0,0.3)" : "none",
                 transition: "transform 0.1s ease, box-shadow 0.1s ease",
               }}>
                 🎱 Drop Ball
@@ -1190,16 +1191,16 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                 border: "none",
                 backgroundImage: autoRunning
                   ? "linear-gradient(135deg, #e74c3c, #c0392b, #e74c3c)"
-                  : betAmount > balance
+                  : bet > balance
                     ? "none"
                     : "linear-gradient(135deg, #2ecc71, #27ae60, #2ecc71)",
-                backgroundColor: (!autoRunning && betAmount > balance) ? "rgba(100,100,100,0.3)" : undefined,
+                backgroundColor: (!autoRunning && bet > balance) ? "rgba(100,100,100,0.3)" : undefined,
                 backgroundSize: "200% 100%",
-                animation: !autoRunning && betAmount <= balance ? "plinkoBtnShimmer 3s linear infinite" : "none",
-                color: autoRunning ? "#fff" : (betAmount > balance ? "rgba(255,255,255,0.4)" : "#1a0533"),
+                animation: !autoRunning && bet <= balance ? "plinkoBtnShimmer 3s linear infinite" : "none",
+                color: autoRunning ? "#fff" : (bet > balance ? "rgba(255,255,255,0.4)" : "#1a0533"),
                 fontSize: "16px",
                 fontWeight: 900,
-                cursor: (!autoRunning && betAmount > balance) ? "not-allowed" : "pointer",
+                cursor: (!autoRunning && bet > balance) ? "not-allowed" : "pointer",
                 letterSpacing: "1px",
                 textTransform: "uppercase",
                 boxShadow: autoRunning ? "0 4px 20px rgba(231,76,60,0.3)" : "0 4px 20px rgba(46,204,113,0.3)",
@@ -1229,9 +1230,9 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                 <div style={{
                   fontSize: "12px",
                   fontWeight: 700,
-                  color: (lastWin || 0) >= betAmount ? "#2ecc71" : "#e74c3c",
+                  color: (lastWin || 0) >= bet ? "#2ecc71" : "#e74c3c",
                 }}>
-                  {(lastWin || 0) >= betAmount ? "+" : ""}${((lastWin || 0) - betAmount).toFixed(2)}
+                  {(lastWin || 0) >= bet ? "+" : ""}${((lastWin || 0) - bet).toFixed(2)}
                 </div>
               </div>
             )}
@@ -1366,14 +1367,6 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         }
         .plinko-drop-btn:active {
           transform: scale(0.95) !important;
-        }
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-          -webkit-appearance: none;
-          margin: 0;
-        }
-        input[type="number"] {
-          -moz-appearance: textfield;
         }
       `}</style>
     </div>

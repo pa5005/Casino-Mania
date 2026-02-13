@@ -184,7 +184,7 @@ export default function GameUI() {
             }}>−</button>
             <div style={{ textAlign: "center", minWidth: isRotatedMobile ? "30px" : "36px" }}>
               <div style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "5px" : "5px", letterSpacing: "1px" }}>BET</div>
-              <div style={{ color: "#fff", fontSize: isRotatedMobile ? "8px" : "9px", fontWeight: "bold" }}>${bet}</div>
+              <div style={{ color: "#fff", fontSize: isRotatedMobile ? "8px" : "9px", fontWeight: "bold" }}>${bet.toFixed(2)}</div>
             </div>
             <button onClick={increaseBet} disabled={spinning} style={{
               width: isRotatedMobile ? "16px" : "18px", height: isRotatedMobile ? "16px" : "18px",
@@ -222,7 +222,7 @@ export default function GameUI() {
             }}>−</button>
             <div style={{ textAlign: "center", minWidth: "70px" }}>
               <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px", letterSpacing: "1px", textTransform: "uppercase" }}>BET</div>
-              <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>${bet}</div>
+              <div style={{ color: "#fff", fontSize: "14px", fontWeight: "bold" }}>${bet.toFixed(2)}</div>
             </div>
             <button onClick={increaseBet} disabled={spinning} style={{
               width: "28px", height: "28px",
