@@ -65,8 +65,9 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
   const [isRotatedMobile, setIsRotatedMobile] = useState(() => {
     if (typeof window === 'undefined') return false;
-    const mobile = window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
-    return mobile && window.innerHeight > window.innerWidth;
+    const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 500;
+    return touch && smallScreen;
   });
   const clickLockRef = useRef(false);
 
@@ -75,7 +76,8 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       const mobile = window.innerWidth < 1024;
       setIsMobile(mobile);
       const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-      setIsRotatedMobile(mobile && touch && window.innerHeight > window.innerWidth);
+      const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 500;
+      setIsRotatedMobile(touch && smallScreen);
     };
     window.addEventListener("resize", update);
     window.addEventListener("orientationchange", () => setTimeout(update, 200));
@@ -293,9 +295,9 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
           gap: "4px",
         }}>
           <div style={{
-            width: "52%",
-            minWidth: "180px",
-            maxWidth: "55%",
+            width: "42%",
+            minWidth: "160px",
+            maxWidth: "46%",
             height: "100%",
             display: "flex",
             flexDirection: "column",
