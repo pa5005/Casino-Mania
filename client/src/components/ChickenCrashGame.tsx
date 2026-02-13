@@ -58,6 +58,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
   const [autoRunning, setAutoRunning] = useState(false);
   const [autoCashout, setAutoCashout] = useState(2.00);
   const [autoRounds, setAutoRounds] = useState(10);
+  const [elapsedTime, setElapsedTime] = useState(0);
 
   const animFrameRef = useRef<number | null>(null);
   const crashPointRef = useRef(1.00);
@@ -70,6 +71,23 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
   const autoIntervalRef = useRef<number | null>(null);
   const autoRoundsLeftRef = useRef(0);
   const mountedRef = useRef(true);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const curvePointsRef = useRef<{time: number, mult: number}[]>([]);
+  const crashPositionRef = useRef<{x: number, y: number}>({x: 0, y: 0});
+  const explosionStartRef = useRef(0);
+  const cashedOutAtRef = useRef<{x: number, y: number}>({x: 0, y: 0});
+  const drawFrameRef = useRef<number | null>(null);
+  const showPanicRef = useRef(false);
+  const showExplosionRef = useRef(false);
+
+  const chickenIdleImg = useRef(new Image());
+  const chickenFlyImg = useRef(new Image());
+  const chickenPanicImg = useRef(new Image());
+  const explosionImg = useRef(new Image());
+  const cloudImg = useRef(new Image());
+  const boomImg = useRef(new Image());
 
   const [vw, setVw] = useState(() => typeof window !== "undefined" ? window.innerWidth : 800);
   const [vh, setVh] = useState(() => typeof window !== "undefined" ? window.innerHeight : 600);
@@ -84,10 +102,20 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
   const isRotatedMobile = useMemo(() => vw < 768 && vh < vw, [vw, vh]);
 
   useEffect(() => {
+    chickenIdleImg.current.src = "/images/chicken/idle.svg";
+    chickenFlyImg.current.src = "/images/chicken/fly.svg";
+    chickenPanicImg.current.src = "/images/chicken/panic.svg";
+    explosionImg.current.src = "/images/chicken/explosion.svg";
+    cloudImg.current.src = "/images/chicken/cloud.svg";
+    boomImg.current.src = "/images/chicken/boom.svg";
+  }, []);
+
+  useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      if (drawFrameRef.current) cancelAnimationFrame(drawFrameRef.current);
       timeoutsRef.current.forEach(t => clearTimeout(t));
       timeoutsRef.current = [];
       if (autoIntervalRef.current) clearInterval(autoIntervalRef.current);
@@ -110,16 +138,26 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     gameStateRef.current = "CRASHED";
     setGameState("CRASHED");
     setShowPanic(true);
+    showPanicRef.current = true;
     playHit();
+
+    const pts = curvePointsRef.current;
+    if (pts.length > 0) {
+      const last = pts[pts.length - 1];
+      crashPositionRef.current = { x: last.time, y: last.mult };
+    }
 
     addTimeout(() => {
       setShowPanic(false);
+      showPanicRef.current = false;
       setShowExplosion(true);
+      showExplosionRef.current = true;
+      explosionStartRef.current = performance.now();
       setShaking(true);
       playImpact();
 
       addTimeout(() => setShaking(false), 400);
-      addTimeout(() => setShowExplosion(false), 900);
+      addTimeout(() => { setShowExplosion(false); showExplosionRef.current = false; }, 900);
     }, 150);
 
     setCrashHistory(prev => [crashMult, ...prev].slice(0, 20));
@@ -152,8 +190,12 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     setCashedOutAmount(0);
     setChickenFlyOff(false);
     setShowExplosion(false);
+    showExplosionRef.current = false;
     setShowPanic(false);
+    showPanicRef.current = false;
     setNearMiss(false);
+    setElapsedTime(0);
+    curvePointsRef.current = [];
 
     gameStateRef.current = "RUNNING";
     setGameState("RUNNING");
@@ -166,8 +208,11 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
       const newMult = Math.floor(Math.pow(Math.E, elapsed * 0.00006 * speedFactor) * 100) / 100;
       multiplierRef.current = newMult;
       setMultiplier(newMult);
+      setElapsedTime(elapsed / 1000);
 
-      if (autoMode && autoRunning && newMult >= autoCashout) {
+      curvePointsRef.current.push({ time: elapsed / 1000, mult: newMult });
+
+      if (autoMode && autoRunning && newMult >= autoCashout && autoCashout > 1) {
         doCashout();
         return;
       }
@@ -181,7 +226,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     };
 
     animFrameRef.current = requestAnimationFrame(tick);
-  }, [autoMode, autoRunning, autoCashout, triggerCrash]);
+  }, [autoCashout, triggerCrash]);
 
   const doCashout = useCallback(() => {
     if (gameStateRef.current !== "RUNNING") return;
@@ -196,6 +241,12 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     useSlots.setState(s => ({ balance: s.balance + payout, lastWin: payout }));
     setCashedOutAmount(payout);
     setChickenFlyOff(true);
+
+    const pts = curvePointsRef.current;
+    if (pts.length > 0) {
+      const last = pts[pts.length - 1];
+      cashedOutAtRef.current = { x: last.time, y: last.mult };
+    }
 
     const profit = payout - currentBet;
 
@@ -225,10 +276,14 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     setMultiplier(1.00);
     multiplierRef.current = 1.00;
     setShowExplosion(false);
+    showExplosionRef.current = false;
     setShowPanic(false);
+    showPanicRef.current = false;
     setChickenFlyOff(false);
     setCashedOutAmount(0);
     setNearMiss(false);
+    setElapsedTime(0);
+    curvePointsRef.current = [];
   }, []);
 
   useEffect(() => {
@@ -308,19 +363,288 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     }
   }, []);
 
-  const chickenY = useMemo(() => {
-    if (gameState === "IDLE") return 0;
-    if (gameState === "CASHED_OUT" && chickenFlyOff) return -120;
-    const progress = Math.min((multiplier - 1) / 4, 1);
-    return progress * 60;
-  }, [gameState, multiplier, chickenFlyOff]);
+  const halfBet = useCallback(() => {
+    const currentBet = useSlots.getState().bet;
+    const newBet = Math.max(0.10, Math.round(currentBet / 2 * 100) / 100);
+    useSlots.getState().setBet(newBet);
+    playBetChange();
+  }, [playBetChange]);
 
-  const chickenRotation = useMemo(() => {
-    if (gameState !== "RUNNING") return 0;
-    return Math.sin(Date.now() / 300) * 5;
-  }, [gameState, multiplier]);
+  const doubleBet = useCallback(() => {
+    const currentBet = useSlots.getState().bet;
+    const currentBalance = useSlots.getState().balance;
+    const newBet = Math.min(currentBalance, currentBet * 2);
+    useSlots.getState().setBet(newBet);
+    playBetChange();
+  }, [playBetChange]);
 
-  const panelWidth = isRotatedMobile ? 220 : isMobile ? "100%" : 260;
+  const profitOnWin = useMemo(() => {
+    return Math.round((bet * autoCashout - bet) * 100) / 100;
+  }, [bet, autoCashout]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const drawCanvas = () => {
+      const rect = container.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = rect.width;
+      const h = rect.height;
+
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        canvas.style.width = w + "px";
+        canvas.style.height = h + "px";
+      }
+
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { drawFrameRef.current = requestAnimationFrame(drawCanvas); return; }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const padding = { top: 20, right: 20, bottom: 40, left: 55 };
+      const graphW = w - padding.left - padding.right;
+      const graphH = h - padding.top - padding.bottom;
+      const gx = padding.left;
+      const gy = padding.top;
+
+      const state = gameStateRef.current;
+      const points = curvePointsRef.current;
+      const currentMult = multiplierRef.current;
+
+      let maxTime = 10;
+      let maxMult = 2.0;
+
+      if (points.length > 0) {
+        const lastPt = points[points.length - 1];
+        maxTime = Math.max(10, Math.ceil(lastPt.time / 5) * 5 + 2);
+        maxMult = Math.max(2.0, lastPt.mult * 1.3);
+      }
+
+      if (state === "CRASHED" || state === "CASHED_OUT") {
+        if (points.length > 0) {
+          const lastPt = points[points.length - 1];
+          maxTime = Math.max(10, Math.ceil(lastPt.time / 5) * 5 + 2);
+          maxMult = Math.max(2.0, lastPt.mult * 1.3);
+        }
+      }
+
+      const timeToX = (t: number) => gx + (t / maxTime) * graphW;
+      const multToY = (m: number) => gy + graphH - ((m - 1) / (maxMult - 1)) * graphH;
+
+      ctx.strokeStyle = "rgba(255,255,255,0.07)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+
+      const multStep = maxMult <= 3 ? 0.2 : maxMult <= 10 ? 0.5 : maxMult <= 50 ? 5 : 10;
+      for (let m = 1; m <= maxMult; m += multStep) {
+        const y = multToY(m);
+        if (y < gy || y > gy + graphH) continue;
+        ctx.beginPath();
+        ctx.moveTo(gx, y);
+        ctx.lineTo(gx + graphW, y);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(255,255,255,0.4)";
+        ctx.font = "11px Inter, sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(m.toFixed(1) + "x", gx - 8, y);
+        ctx.setLineDash([4, 4]);
+      }
+
+      const timeStep = maxTime <= 15 ? 2 : maxTime <= 30 ? 5 : 10;
+      for (let t = timeStep; t <= maxTime; t += timeStep) {
+        const x = timeToX(t);
+        if (x < gx || x > gx + graphW) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, gy);
+        ctx.lineTo(x, gy + graphH);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(255,255,255,0.4)";
+        ctx.font = "11px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(t + "s", x, gy + graphH + 6);
+        ctx.setLineDash([]);
+      }
+      ctx.setLineDash([]);
+
+      if (state === "IDLE") {
+        ctx.fillStyle = "rgba(255,255,255,0.15)";
+        ctx.font = "bold 28px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("WAITING...", w / 2, h / 2 - 20);
+
+        const idleImg = chickenIdleImg.current;
+        if (idleImg.complete && idleImg.naturalWidth > 0) {
+          const sz = 100;
+          ctx.drawImage(idleImg, w / 2 - sz / 2, h / 2 + 10, sz, sz);
+        }
+      }
+
+      if ((state === "RUNNING" || state === "CRASHED" || state === "CASHED_OUT") && points.length > 1) {
+        const sampled: {time: number, mult: number}[] = [];
+        const step = Math.max(1, Math.floor(points.length / 300));
+        for (let i = 0; i < points.length; i += step) {
+          sampled.push(points[i]);
+        }
+        if (sampled[sampled.length - 1] !== points[points.length - 1]) {
+          sampled.push(points[points.length - 1]);
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(timeToX(sampled[0].time), multToY(sampled[0].mult));
+        for (let i = 1; i < sampled.length; i++) {
+          ctx.lineTo(timeToX(sampled[i].time), multToY(sampled[i].mult));
+        }
+
+        const lastPt = sampled[sampled.length - 1];
+        const tipX = timeToX(lastPt.time);
+        const tipY = multToY(lastPt.mult);
+
+        ctx.lineTo(tipX, gy + graphH);
+        ctx.lineTo(timeToX(sampled[0].time), gy + graphH);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(0, tipY, 0, gy + graphH);
+        grad.addColorStop(0, "rgba(255,165,0,0.5)");
+        grad.addColorStop(0.5, "rgba(255,140,0,0.3)");
+        grad.addColorStop(1, "rgba(255,100,0,0.05)");
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(timeToX(sampled[0].time), multToY(sampled[0].mult));
+        for (let i = 1; i < sampled.length; i++) {
+          ctx.lineTo(timeToX(sampled[i].time), multToY(sampled[i].mult));
+        }
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = "rgba(255,165,0,0.6)";
+        ctx.shadowBlur = 8;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        if (state === "RUNNING" && !showPanicRef.current && !showExplosionRef.current) {
+          const flyImg = chickenFlyImg.current;
+          if (flyImg.complete && flyImg.naturalWidth > 0) {
+            const sz = 80;
+            let angle = 0;
+            if (sampled.length >= 2) {
+              const prev = sampled[sampled.length - 2];
+              const dx = timeToX(lastPt.time) - timeToX(prev.time);
+              const dy = multToY(lastPt.mult) - multToY(prev.mult);
+              angle = Math.atan2(dy, dx);
+            }
+            ctx.save();
+            ctx.translate(tipX, tipY);
+            ctx.rotate(angle);
+            ctx.drawImage(flyImg, -sz / 2, -sz / 2, sz, sz);
+            ctx.restore();
+          }
+        }
+
+        if (showPanicRef.current && !showExplosionRef.current) {
+          const crashPos = crashPositionRef.current;
+          const panicX = timeToX(crashPos.x);
+          const panicY = multToY(crashPos.y);
+          const panicImg = chickenPanicImg.current;
+          if (panicImg.complete && panicImg.naturalWidth > 0) {
+            const sz = 90;
+            const shakeX = (Math.random() - 0.5) * 6;
+            const shakeY = (Math.random() - 0.5) * 6;
+            ctx.save();
+            ctx.shadowColor = "rgba(255,0,0,0.7)";
+            ctx.shadowBlur = 25;
+            ctx.drawImage(panicImg, panicX - sz / 2 + shakeX, panicY - sz / 2 + shakeY, sz, sz);
+            ctx.restore();
+          }
+        }
+
+        if (showExplosionRef.current) {
+          const crashPos = crashPositionRef.current;
+          const explX = timeToX(crashPos.x);
+          const explY = multToY(crashPos.y);
+          const elapsed = performance.now() - explosionStartRef.current;
+          const alpha = Math.max(0, 1 - elapsed / 800);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+
+          const cld = cloudImg.current;
+          if (cld.complete && cld.naturalWidth > 0) {
+            const sz = 200;
+            ctx.drawImage(cld, explX - sz / 2, explY - sz / 2, sz, sz);
+          }
+
+          const expl = explosionImg.current;
+          if (expl.complete && expl.naturalWidth > 0) {
+            const sz = 150;
+            ctx.drawImage(expl, explX - sz / 2, explY - sz / 2, sz, sz);
+          }
+
+          const bm = boomImg.current;
+          if (bm.complete && bm.naturalWidth > 0) {
+            const sz = 120;
+            ctx.drawImage(bm, explX - sz / 2, explY - sz / 2 - 80, sz, sz * 0.5);
+          }
+
+          ctx.restore();
+        }
+
+        if (state === "CASHED_OUT") {
+          const cashPos = cashedOutAtRef.current;
+          const cashX = timeToX(cashPos.x);
+          const cashY = multToY(cashPos.y);
+          ctx.save();
+          ctx.beginPath();
+          const checkSize = 40;
+          ctx.arc(cashX, cashY - 50, checkSize, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(76,175,80,0.9)";
+          ctx.fill();
+
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 4;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          ctx.moveTo(cashX - 15, cashY - 52);
+          ctx.lineTo(cashX - 3, cashY - 40);
+          ctx.lineTo(cashX + 18, cashY - 65);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      if (state === "RUNNING" || state === "CRASHED" || state === "CASHED_OUT") {
+        const elapsed = state === "RUNNING"
+          ? (performance.now() - startTimeRef.current) / 1000
+          : points.length > 0 ? points[points.length - 1].time : 0;
+        ctx.fillStyle = "rgba(255,255,255,0.5)";
+        ctx.font = "12px Inter, sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("Total " + elapsed.toFixed(1) + "s", w - 12, h - 8);
+      }
+
+      drawFrameRef.current = requestAnimationFrame(drawCanvas);
+    };
+
+    drawFrameRef.current = requestAnimationFrame(drawCanvas);
+    return () => {
+      if (drawFrameRef.current) cancelAnimationFrame(drawFrameRef.current);
+    };
+  }, []);
+
+  const panelWidth = isRotatedMobile ? 220 : isMobile ? "100%" : 280;
 
   const bgParticles = useMemo(() => Array.from({ length: 8 }).map(() => ({
     left: Math.random() * 100,
@@ -380,6 +704,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
         padding: isRotatedMobile ? "8px" : isMobile ? "12px" : "16px",
         gap: isRotatedMobile ? "6px" : "10px",
         ...(isMobile && !isRotatedMobile ? { order: 2 } : {}),
+        overflowY: "auto",
       }}>
         <button onClick={onBack} style={{
           background: "rgba(255,255,255,0.08)",
@@ -438,35 +763,6 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
           ))}
         </div>
 
-        {autoMode && (
-          <div style={{
-            display: "flex", flexDirection: "column", gap: "6px",
-            background: "rgba(0,0,0,0.2)", borderRadius: "8px",
-            border: "1px solid rgba(138,43,226,0.2)", padding: "8px",
-          }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.75rem" }}>Auto Cashout</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                <button onClick={() => setAutoCashout(v => Math.max(1.1, Math.round((v - 0.5) * 100) / 100))}
-                  style={{ background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)", borderRadius: "6px", color: "#fff", padding: "2px 8px", cursor: "pointer", fontSize: "0.8rem" }}>-</button>
-                <span style={{ color: "#ffd700", fontWeight: "bold", fontSize: "0.85rem", minWidth: "45px", textAlign: "center" }}>{autoCashout.toFixed(2)}x</span>
-                <button onClick={() => setAutoCashout(v => Math.round((v + 0.5) * 100) / 100)}
-                  style={{ background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)", borderRadius: "6px", color: "#fff", padding: "2px 8px", cursor: "pointer", fontSize: "0.8rem" }}>+</button>
-              </div>
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.75rem" }}>Rounds</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                <button onClick={() => setAutoRounds(v => Math.max(1, v - 5))}
-                  style={{ background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)", borderRadius: "6px", color: "#fff", padding: "2px 8px", cursor: "pointer", fontSize: "0.8rem" }}>-</button>
-                <span style={{ color: "#ffd700", fontWeight: "bold", fontSize: "0.85rem", minWidth: "30px", textAlign: "center" }}>{autoRounds}</span>
-                <button onClick={() => setAutoRounds(v => v + 5)}
-                  style={{ background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)", borderRadius: "6px", color: "#fff", padding: "2px 8px", cursor: "pointer", fontSize: "0.8rem" }}>+</button>
-              </div>
-            </div>
-          </div>
-        )}
-
         <div style={{
           background: "rgba(0,0,0,0.3)", borderRadius: "10px",
           border: "1px solid rgba(138,43,226,0.3)", padding: "10px",
@@ -496,7 +792,76 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
                 opacity: gameState === "RUNNING" ? 0.5 : 1,
               }}>+</button>
           </div>
+          <div style={{ display: "flex", gap: "6px", marginTop: "6px" }}>
+            <button onClick={halfBet} disabled={gameState === "RUNNING"} style={{
+              flex: 1, background: "rgba(138,43,226,0.2)", border: "1px solid rgba(138,43,226,0.3)",
+              borderRadius: "6px", color: "#fff", padding: "4px 0", cursor: "pointer",
+              fontSize: "0.75rem", fontWeight: "bold", opacity: gameState === "RUNNING" ? 0.5 : 1,
+            }}>½</button>
+            <button onClick={doubleBet} disabled={gameState === "RUNNING"} style={{
+              flex: 1, background: "rgba(138,43,226,0.2)", border: "1px solid rgba(138,43,226,0.3)",
+              borderRadius: "6px", color: "#fff", padding: "4px 0", cursor: "pointer",
+              fontSize: "0.75rem", fontWeight: "bold", opacity: gameState === "RUNNING" ? 0.5 : 1,
+            }}>2×</button>
+          </div>
         </div>
+
+        <div style={{
+          background: "rgba(0,0,0,0.3)", borderRadius: "10px",
+          border: "1px solid rgba(138,43,226,0.3)", padding: "10px",
+        }}>
+          <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.75rem", marginBottom: "6px" }}>Cashout At</div>
+          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+            <button onClick={() => setAutoCashout(v => Math.max(1.1, Math.round((v - 0.1) * 100) / 100))}
+              style={{
+                background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)",
+                borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: "pointer",
+                fontSize: "0.85rem", fontWeight: "bold", minHeight: "36px", minWidth: "36px",
+              }}>▼</button>
+            <div style={{
+              flex: 1, textAlign: "center", background: "rgba(0,0,0,0.3)",
+              borderRadius: "8px", padding: "8px", border: "1px solid rgba(255,215,0,0.3)",
+            }}>
+              <span style={{ color: "#ffd700", fontWeight: "bold", fontSize: "1rem" }}>{autoCashout.toFixed(2)}x</span>
+            </div>
+            <button onClick={() => setAutoCashout(v => Math.round((v + 0.1) * 100) / 100)}
+              style={{
+                background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)",
+                borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: "pointer",
+                fontSize: "0.85rem", fontWeight: "bold", minHeight: "36px", minWidth: "36px",
+              }}>▲</button>
+          </div>
+          <div style={{
+            display: "flex", justifyContent: "space-between", alignItems: "center",
+            marginTop: "8px", padding: "6px 8px",
+            background: "rgba(76,175,80,0.1)", borderRadius: "6px",
+            border: "1px solid rgba(76,175,80,0.2)",
+          }}>
+            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.75rem" }}>Profit on Win</span>
+            <span style={{ color: "#4caf50", fontWeight: "bold", fontSize: "0.85rem" }}>
+              ${profitOnWin.toFixed(2)}
+            </span>
+          </div>
+        </div>
+
+        {autoMode && (
+          <div style={{
+            display: "flex", flexDirection: "column", gap: "6px",
+            background: "rgba(0,0,0,0.2)", borderRadius: "8px",
+            border: "1px solid rgba(138,43,226,0.2)", padding: "8px",
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.75rem" }}>Rounds</span>
+              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                <button onClick={() => setAutoRounds(v => Math.max(1, v - 5))}
+                  style={{ background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)", borderRadius: "6px", color: "#fff", padding: "2px 8px", cursor: "pointer", fontSize: "0.8rem" }}>-</button>
+                <span style={{ color: "#ffd700", fontWeight: "bold", fontSize: "0.85rem", minWidth: "30px", textAlign: "center" }}>{autoRounds}</span>
+                <button onClick={() => setAutoRounds(v => v + 5)}
+                  style={{ background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)", borderRadius: "6px", color: "#fff", padding: "2px 8px", cursor: "pointer", fontSize: "0.8rem" }}>+</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {!autoMode ? (
           <button onClick={handleBetOrCashout}
@@ -553,27 +918,54 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
       <div style={{
         flex: 1, position: "relative", zIndex: 5,
         display: "flex", flexDirection: "column",
-        justifyContent: "center", alignItems: "center",
         minHeight: isMobile && !isRotatedMobile ? "50vh" : "100%",
         ...(isMobile && !isRotatedMobile ? { order: 1 } : {}),
       }}>
         <div style={{
-          position: "absolute", top: isRotatedMobile ? "8px" : "16px",
-          left: "50%", transform: "translateX(-50%)",
+          display: "flex", gap: "4px",
+          flexWrap: "nowrap", overflowX: "auto",
+          scrollbarWidth: "none",
+          padding: "8px 12px",
           zIndex: 20,
+          flexShrink: 0,
+        }}>
+          {crashHistory.map((val, i) => {
+            const colors = getCrashBadgeColor(val);
+            return (
+              <div key={i} style={{
+                padding: "4px 10px",
+                borderRadius: "12px",
+                fontSize: "0.75rem",
+                fontWeight: "bold",
+                background: colors.bg,
+                color: colors.color,
+                border: `1px solid ${colors.border}`,
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+              }}>
+                {val.toFixed(2)}x
+              </div>
+            );
+          })}
+        </div>
+
+        <div style={{
+          position: "absolute", top: isRotatedMobile ? "40px" : "50px",
+          left: "50%", transform: "translateX(-50%)",
+          zIndex: 20, pointerEvents: "none",
         }}>
           <div style={{
             fontSize: isRotatedMobile ? "2.5rem" : isMobile ? "3rem" : "4rem",
             fontWeight: 900,
-            color: getMultiplierColor(multiplier),
-            textShadow: `0 0 30px ${getMultiplierColor(multiplier)}80, 0 0 60px ${getMultiplierColor(multiplier)}40`,
+            color: gameState === "CRASHED" ? "#e74c3c" : getMultiplierColor(multiplier),
+            textShadow: `0 0 30px ${gameState === "CRASHED" ? "rgba(231,76,60,0.5)" : getMultiplierColor(multiplier) + "80"}, 0 0 60px ${gameState === "CRASHED" ? "rgba(231,76,60,0.3)" : getMultiplierColor(multiplier) + "40"}`,
             animation: gameState === "RUNNING" ? "chickenMultPulse 0.5s ease-in-out infinite alternate" : "none",
             transition: "color 0.3s",
             willChange: "transform",
             textAlign: "center",
             letterSpacing: "-2px",
           }}>
-            {multiplier.toFixed(2)}x
+            {gameState === "IDLE" ? "" : multiplier.toFixed(2) + "x"}
           </div>
           {gameState === "CRASHED" && (
             <div style={{
@@ -606,94 +998,21 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
           )}
         </div>
 
-        <div style={{
+        <div ref={containerRef} style={{
+          flex: 1,
           position: "relative",
-          width: isRotatedMobile ? "120px" : isMobile ? "140px" : "180px",
-          height: isRotatedMobile ? "120px" : isMobile ? "140px" : "180px",
-          willChange: "transform",
-          transform: `translateY(-${chickenY}%) rotate(${chickenRotation}deg)`,
-          transition: gameState === "IDLE" ? "transform 0.5s ease-out" :
-                      chickenFlyOff ? "transform 0.8s ease-in" : "none",
+          margin: "4px 12px 12px 12px",
+          borderRadius: "12px",
+          background: "rgba(0,0,0,0.3)",
+          border: "1px solid rgba(138,43,226,0.2)",
+          overflow: "hidden",
         }}>
-          {gameState === "RUNNING" && !showPanic && (
-            <div style={{
-              position: "absolute",
-              bottom: "-30px", left: "50%", transform: "translateX(-50%)",
-              width: "40px", height: "60px",
-              background: "linear-gradient(to top, transparent, rgba(255,100,0,0.6), rgba(255,200,0,0.3))",
-              borderRadius: "50%",
-              filter: "blur(8px)",
-              animation: "chickenFlame 0.3s ease-in-out infinite alternate",
-              pointerEvents: "none",
-            }} />
-          )}
-
-          {showPanic && !showExplosion && (
-            <img src="/images/chicken/panic.svg" alt="panic"
-              style={{
-                width: "100%", height: "100%", objectFit: "contain",
-                animation: "chickenPanicShake 0.1s linear infinite",
-              }} />
-          )}
-          {showExplosion && (
-            <div style={{ position: "relative", width: "100%", height: "100%" }}>
-              <img src="/images/chicken/cloud.svg" alt="cloud"
-                style={{
-                  position: "absolute", width: "200%", height: "200%",
-                  top: "-50%", left: "-50%", objectFit: "contain",
-                  animation: "chickenCloudExpand 0.8s ease-out forwards",
-                  opacity: 0.7,
-                }} />
-              <img src="/images/chicken/explosion.svg" alt="explosion"
-                style={{
-                  position: "absolute", width: "150%", height: "150%",
-                  top: "-25%", left: "-25%", objectFit: "contain",
-                  animation: "chickenExplosionScale 0.8s ease-out forwards",
-                }} />
-              <img src="/images/chicken/boom.svg" alt="boom"
-                style={{
-                  position: "absolute", width: "120%", height: "60%",
-                  top: "-40%", left: "-10%", objectFit: "contain",
-                  animation: "chickenBoomPop 0.6s ease-out forwards",
-                }} />
-            </div>
-          )}
-          {!showPanic && !showExplosion && gameState === "RUNNING" && (
-            <img src="/images/chicken/fly.svg" alt="flying chicken"
-              style={{
-                width: "100%", height: "100%", objectFit: "contain",
-                animation: "chickenFly 0.6s ease-in-out infinite alternate",
-              }} />
-          )}
-          {!showPanic && !showExplosion && (gameState === "IDLE" || gameState === "CASHED_OUT") && !chickenFlyOff && (
-            <img src="/images/chicken/idle.svg" alt="idle chicken"
-              style={{
-                width: "100%", height: "100%", objectFit: "contain",
-                animation: "chickenIdle 2s ease-in-out infinite alternate",
-              }} />
-          )}
+          <canvas ref={canvasRef} style={{
+            display: "block",
+            width: "100%",
+            height: "100%",
+          }} />
         </div>
-
-        {gameState === "CASHED_OUT" && (
-          <div style={{
-            position: "absolute",
-            top: "50%", left: "50%",
-            transform: "translate(-50%, -50%)",
-            pointerEvents: "none", zIndex: 30,
-          }}>
-            {Array.from({ length: 12 }).map((_, i) => (
-              <div key={i} style={{
-                position: "absolute",
-                width: "8px", height: "8px",
-                borderRadius: "50%",
-                background: ["#ffd700", "#4caf50", "#ff9800", "#e040fb"][i % 4],
-                animation: `chickenParticle 1.2s ease-out ${i * 0.05}s forwards`,
-                ["--angle" as any]: `${(360 / 12) * i}deg`,
-                opacity: 0,
-              }} />
-            ))}
-          </div>
-        )}
 
         {winToasts.map(toast => (
           <div key={toast.id} style={{
@@ -714,36 +1033,6 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
             {toast.amount >= 0 ? "+" : ""}${toast.amount.toFixed(2)}
           </div>
         ))}
-
-        <div style={{
-          position: "absolute",
-          bottom: isRotatedMobile ? "6px" : "12px",
-          left: "12px", right: "12px",
-          display: "flex", gap: "4px",
-          flexWrap: "nowrap", overflowX: "auto",
-          scrollbarWidth: "none",
-          padding: "4px 0",
-          zIndex: 20,
-        }}>
-          {crashHistory.map((val, i) => {
-            const colors = getCrashBadgeColor(val);
-            return (
-              <div key={i} style={{
-                padding: "3px 8px",
-                borderRadius: "10px",
-                fontSize: "0.7rem",
-                fontWeight: "bold",
-                background: colors.bg,
-                color: colors.color,
-                border: `1px solid ${colors.border}`,
-                whiteSpace: "nowrap",
-                flexShrink: 0,
-              }}>
-                {val.toFixed(2)}x
-              </div>
-            );
-          })}
-        </div>
       </div>
 
       <style>{`
@@ -761,39 +1050,6 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
         @keyframes chickenMultPulse {
           0% { transform: scale(1); }
           100% { transform: scale(1.05); }
-        }
-        @keyframes chickenFly {
-          0% { transform: translateY(0px) rotate(-2deg); }
-          100% { transform: translateY(-8px) rotate(2deg); }
-        }
-        @keyframes chickenIdle {
-          0% { transform: translateY(0px); }
-          100% { transform: translateY(-4px); }
-        }
-        @keyframes chickenFlame {
-          0% { opacity: 0.6; height: 50px; }
-          100% { opacity: 0.9; height: 70px; }
-        }
-        @keyframes chickenPanicShake {
-          0% { transform: translateX(-3px) rotate(-3deg); }
-          25% { transform: translateX(3px) rotate(3deg); }
-          50% { transform: translateX(-3px) rotate(-3deg); }
-          75% { transform: translateX(3px) rotate(3deg); }
-          100% { transform: translateX(-3px) rotate(-3deg); }
-        }
-        @keyframes chickenExplosionScale {
-          0% { transform: scale(0.6); opacity: 1; }
-          60% { transform: scale(1.2); opacity: 1; }
-          100% { transform: scale(1.3); opacity: 0; }
-        }
-        @keyframes chickenCloudExpand {
-          0% { transform: scale(0.5); opacity: 0.7; }
-          100% { transform: scale(1.5); opacity: 0.2; }
-        }
-        @keyframes chickenBoomPop {
-          0% { transform: scale(0) translateY(0); opacity: 0; }
-          30% { transform: scale(1.2) translateY(-10px); opacity: 1; }
-          100% { transform: scale(1) translateY(-20px); opacity: 0; }
         }
         @keyframes chickenCashoutPulse {
           0%, 100% { box-shadow: 0 4px 20px rgba(255,107,0,0.4); }
@@ -817,10 +1073,6 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
           10% { opacity: var(--opacity, 0.3); }
           90% { opacity: var(--opacity, 0.3); }
           100% { opacity: 0; transform: translateY(-100vh); }
-        }
-        @keyframes chickenParticle {
-          0% { opacity: 1; transform: rotate(var(--angle, 0deg)) translateX(0); }
-          100% { opacity: 0; transform: rotate(var(--angle, 0deg)) translateX(100px); }
         }
       `}</style>
     </div>
