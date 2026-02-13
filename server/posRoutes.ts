@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { createHmac } from "crypto";
 import { db } from "./db";
-import { posAdmins, shops, transactions, spinsLogs, jackpotsHistory, shopAccounts } from "@shared/schema";
+import { posAdmins, shops, transactions, spinsLogs, jackpotsHistory } from "@shared/schema";
 import { eq, desc, sql, like, and, gte, lte, or } from "drizzle-orm";
 
 const router = Router();
@@ -497,66 +497,6 @@ router.get("/jackpots", requireAuth, async (req: Request, res: Response) => {
 
   const result = await (query as any).orderBy(desc(jackpotsHistory.createdAt)).limit(200);
   return res.json(result);
-});
-
-router.get("/accounts", requireAuth, async (req: Request, res: Response) => {
-  const search = req.query.search as string | undefined;
-  const shopId = req.query.shopId ? parseInt(req.query.shopId as string) : undefined;
-  const authRole = (req as any).authRole;
-  const adminId = (req as any).adminId;
-
-  let shopIds: number[] = [];
-  if (authRole === "distributor") {
-    const ownedShops = await db.select({ id: shops.id }).from(shops).where(eq(shops.createdBy, adminId));
-    shopIds = ownedShops.map(s => s.id);
-    if (shopIds.length === 0) return res.json([]);
-  }
-
-  const conditions: any[] = [];
-  if (shopIds.length > 0) {
-    conditions.push(sql`${shopAccounts.shopId} IN (${sql.join(shopIds.map(id => sql`${id}`), sql`, `)})`);
-  }
-  if (shopId) {
-    conditions.push(eq(shopAccounts.shopId, shopId));
-  }
-  if (search) {
-    conditions.push(or(
-      like(shopAccounts.accountNumber, `%${search}%`),
-      like(shopAccounts.username || "", `%${search}%`)
-    ));
-  }
-
-  let query = db.select({
-    id: shopAccounts.id,
-    shopId: shopAccounts.shopId,
-    platform: shopAccounts.platform,
-    accountNumber: shopAccounts.accountNumber,
-    username: shopAccounts.username,
-    balance: shopAccounts.balance,
-    purchaseTotal: shopAccounts.purchaseTotal,
-    redeemTotal: shopAccounts.redeemTotal,
-    state: shopAccounts.state,
-    locked: shopAccounts.locked,
-    closed: shopAccounts.closed,
-    bounceback: shopAccounts.bounceback,
-    createdAt: shopAccounts.createdAt,
-  }).from(shopAccounts);
-
-  if (conditions.length > 0) {
-    query = query.where(and(...conditions)) as any;
-  }
-
-  const result = await (query as any).orderBy(desc(shopAccounts.createdAt)).limit(500);
-
-  const allShops = await db.select({ id: shops.id, login: shops.login }).from(shops);
-  const shopMap = new Map(allShops.map(s => [s.id, s.login]));
-
-  const enriched = result.map((a: any) => ({
-    ...a,
-    shopLogin: shopMap.get(a.shopId) || "Unknown",
-  }));
-
-  return res.json(enriched);
 });
 
 export default router;
