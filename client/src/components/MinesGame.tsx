@@ -6,11 +6,11 @@ interface TileState {
   revealed: boolean;
   isMine: boolean;
   animating: boolean;
+  flipping: boolean;
 }
 
 const GRID_SIZE = 5;
 const TOTAL_TILES = GRID_SIZE * GRID_SIZE;
-
 const MINE_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 18, 20, 22, 24];
 
 function getMultiplier(mineCount: number, safeRevealed: number): number {
@@ -26,17 +26,30 @@ function getMultiplier(mineCount: number, safeRevealed: number): number {
   return Math.max(1, multiplier * 0.97);
 }
 
+interface ParticleBurst {
+  id: number;
+  x: number;
+  y: number;
+  particles: { dx: number; dy: number; color: string; size: number; delay: number }[];
+}
+
+interface ShockwaveState {
+  id: number;
+  x: number;
+  y: number;
+}
+
 export default function MinesGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
   const storeLastWin = useSlots(s => s.lastWin);
-  const { playHit, playSuccess } = useAudio();
+  const { playHit, playSuccess, playWin, playBigWin, playImpact, playWhoosh, playBetChange, playCoinExplosion, playPegTick, isMuted, toggleMute } = useAudio();
 
   const [betAmount, setBetAmount] = useState(10);
   const [mineCount, setMineCount] = useState(3);
   const [gameActive, setGameActive] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [tiles, setTiles] = useState<TileState[]>(() =>
-    Array(TOTAL_TILES).fill(null).map(() => ({ revealed: false, isMine: false, animating: false }))
+    Array(TOTAL_TILES).fill(null).map(() => ({ revealed: false, isMine: false, animating: false, flipping: false }))
   );
   const [safeRevealed, setSafeRevealed] = useState(0);
   const [currentMultiplier, setCurrentMultiplier] = useState(1);
@@ -48,8 +61,72 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   const [showLossOverlay, setShowLossOverlay] = useState(false);
   const [winDisplayAmount, setWinDisplayAmount] = useState(0);
   const [lossDisplayAmount, setLossDisplayAmount] = useState(0);
+  const [multiplierKey, setMultiplierKey] = useState(0);
+  const [showNearMiss, setShowNearMiss] = useState(false);
+  const [goldenRainParticles, setGoldenRainParticles] = useState<{ id: number; left: number; size: number; delay: number; swayAmp: number; duration: number }[]>([]);
+  const [particleBursts, setParticleBursts] = useState<ParticleBurst[]>([]);
+  const [shockwaves, setShockwaves] = useState<ShockwaveState[]>([]);
+  const [tensionRainActive, setTensionRainActive] = useState(false);
+  const [cashoutFlashText, setCashoutFlashText] = useState(false);
+
   const minePositionsRef = useRef<Set<number>>(new Set());
   const betLockedRef = useRef(0);
+  const clickLockRef = useRef(false);
+  const sessionStatsRef = useRef({ wins: 0, losses: 0, streak: 0, totalGems: 0 });
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const intervalsRef = useRef<ReturnType<typeof setInterval>[]>([]);
+  const burstIdRef = useRef(0);
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const addTimeout = useCallback((fn: () => void, ms: number) => {
+    const t = setTimeout(fn, ms);
+    timeoutsRef.current.push(t);
+    return t;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      timeoutsRef.current.forEach(clearTimeout);
+      intervalsRef.current.forEach(clearInterval);
+    };
+  }, []);
+
+  const autoUnmute = useCallback(() => {
+    const m = useAudio.getState().isMuted;
+    if (m) {
+      useAudio.getState().toggleMute();
+    }
+  }, []);
+
+  const safeTilesCount = TOTAL_TILES - mineCount;
+  const safeRatio = safeRevealed / safeTilesCount;
+  const isHighRisk = safeRatio >= 0.6;
+  const isHeartbeat = gameActive && isHighRisk && !gameOver;
+
+  const gridGlowColor = useMemo(() => {
+    if (!gameActive) return "rgba(138,43,226,0.3)";
+    if (safeRevealed < 3) return "rgba(0,100,255,0.4)";
+    if (safeRevealed < 7) return "rgba(255,215,0,0.5)";
+    return "rgba(255,100,0,0.6)";
+  }, [gameActive, safeRevealed]);
+
+  useEffect(() => {
+    setTensionRainActive(gameActive && safeRevealed >= 10 && !gameOver);
+  }, [gameActive, safeRevealed, gameOver]);
+
+  useEffect(() => {
+    if (!gameActive || gameOver || currentMultiplier < 3) {
+      setCashoutFlashText(false);
+      return;
+    }
+    const iv = setInterval(() => {
+      setCashoutFlashText(true);
+      const t = setTimeout(() => setCashoutFlashText(false), 1200);
+      timeoutsRef.current.push(t);
+    }, 3000);
+    intervalsRef.current.push(iv);
+    return () => clearInterval(iv);
+  }, [gameActive, gameOver, currentMultiplier]);
 
   const bgParticles = useMemo(() => Array.from({ length: 25 }).map((_, i) => ({
     left: Math.random() * 100,
@@ -82,33 +159,94 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     glowColor: i % 3 === 0 ? "#FFD700" : "#27ae60",
   })), []);
 
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
+  const tensionRainData = useMemo(() => Array.from({ length: 30 }).map(() => ({
+    left: Math.random() * 100,
+    size: 2 + Math.random() * 4,
+    delay: Math.random() * 2,
+    duration: 1.5 + Math.random() * 1.5,
+    swayAmp: 10 + Math.random() * 20,
+  })), []);
+
+  const [isMobileState, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
   const [isRotatedMobile, setIsRotatedMobile] = useState(() => {
     if (typeof window === 'undefined') return false;
     const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 500;
     return touch && smallScreen;
   });
-  const clickLockRef = useRef(false);
 
   useEffect(() => {
     const update = () => {
-      const mobile = window.innerWidth < 1024;
-      setIsMobile(mobile);
+      setIsMobile(window.innerWidth < 1024);
       const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
       const smallScreen = Math.min(window.innerWidth, window.innerHeight) < 500;
       setIsRotatedMobile(touch && smallScreen);
     };
     window.addEventListener("resize", update);
-    window.addEventListener("orientationchange", () => setTimeout(update, 200));
+    const orientHandler = () => addTimeout(update, 200);
+    window.addEventListener("orientationchange", orientHandler);
     return () => {
       window.removeEventListener("resize", update);
-      window.removeEventListener("orientationchange", update);
+      window.removeEventListener("orientationchange", orientHandler);
     };
-  }, []);
+  }, [addTimeout]);
+
+  const spawnParticleBurst = useCallback((tileIndex: number) => {
+    if (!gridRef.current) return;
+    const gridRect = gridRef.current.getBoundingClientRect();
+    const col = tileIndex % GRID_SIZE;
+    const row = Math.floor(tileIndex / GRID_SIZE);
+    const cellW = gridRect.width / GRID_SIZE;
+    const cellH = gridRect.height / GRID_SIZE;
+    const x = col * cellW + cellW / 2;
+    const y = row * cellH + cellH / 2;
+    const id = ++burstIdRef.current;
+    const particles = Array.from({ length: 10 }).map(() => ({
+      dx: (Math.random() - 0.5) * 120,
+      dy: (Math.random() - 0.5) * 120,
+      color: Math.random() > 0.5 ? "#FFD700" : "#27ae60",
+      size: 3 + Math.random() * 5,
+      delay: Math.random() * 0.1,
+    }));
+    setParticleBursts(prev => [...prev, { id, x, y, particles }]);
+    addTimeout(() => {
+      setParticleBursts(prev => prev.filter(b => b.id !== id));
+    }, 800);
+  }, [addTimeout]);
+
+  const spawnShockwave = useCallback((tileIndex: number) => {
+    if (!gridRef.current) return;
+    const gridRect = gridRef.current.getBoundingClientRect();
+    const col = tileIndex % GRID_SIZE;
+    const row = Math.floor(tileIndex / GRID_SIZE);
+    const cellW = gridRect.width / GRID_SIZE;
+    const cellH = gridRect.height / GRID_SIZE;
+    const x = col * cellW + cellW / 2;
+    const y = row * cellH + cellH / 2;
+    const id = ++burstIdRef.current;
+    setShockwaves(prev => [...prev, { id, x, y }]);
+    addTimeout(() => {
+      setShockwaves(prev => prev.filter(s => s.id !== id));
+    }, 700);
+  }, [addTimeout]);
+
+  const spawnGoldenRain = useCallback(() => {
+    const count = 40 + Math.floor(Math.random() * 20);
+    const particles = Array.from({ length: count }).map((_, i) => ({
+      id: Date.now() + i,
+      left: Math.random() * 100,
+      size: 4 + Math.random() * 6,
+      delay: Math.random() * 0.8,
+      swayAmp: 15 + Math.random() * 30,
+      duration: 2 + Math.random() * 1,
+    }));
+    setGoldenRainParticles(particles);
+    addTimeout(() => setGoldenRainParticles([]), 3500);
+  }, [addTimeout]);
 
   const startGame = useCallback(() => {
     if (betAmount > balance || betAmount <= 0) return;
+    autoUnmute();
     useSlots.setState({ balance: balance - betAmount });
     betLockedRef.current = betAmount;
     const mines = new Set<number>();
@@ -117,7 +255,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     }
     minePositionsRef.current = mines;
     setTiles(Array(TOTAL_TILES).fill(null).map((_, i) => ({
-      revealed: false, isMine: mines.has(i), animating: false,
+      revealed: false, isMine: mines.has(i), animating: false, flipping: false,
     })));
     setSafeRevealed(0);
     setCurrentMultiplier(1);
@@ -126,37 +264,59 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     setGameOver(false);
     setRevealAll(false);
     setLastWin(0);
-    playHit();
-  }, [betAmount, balance, mineCount, playHit]);
+    setMultiplierKey(0);
+    setShowNearMiss(false);
+    setGoldenRainParticles([]);
+    setParticleBursts([]);
+    setShockwaves([]);
+    playWhoosh();
+  }, [betAmount, balance, mineCount, playWhoosh, autoUnmute]);
 
   const handleTileClick = useCallback((index: number) => {
     if (!gameActive || gameOver || tiles[index].revealed || clickLockRef.current) return;
+    autoUnmute();
     clickLockRef.current = true;
-    setTimeout(() => { clickLockRef.current = false; }, 200);
+    addTimeout(() => { clickLockRef.current = false; }, 250);
+
     const newTiles = [...tiles];
-    newTiles[index] = { ...newTiles[index], revealed: true, animating: true };
+    newTiles[index] = { ...newTiles[index], revealed: true, flipping: true, animating: true };
     setTiles(newTiles);
-    setTimeout(() => {
-      setTiles(prev => { const t = [...prev]; t[index] = { ...t[index], animating: false }; return t; });
+    addTimeout(() => {
+      setTiles(prev => { const t = [...prev]; t[index] = { ...t[index], animating: false, flipping: false }; return t; });
     }, 500);
+
     if (newTiles[index].isMine) {
-      playHit();
+      playImpact();
+      addTimeout(() => playHit(), 150);
+      spawnShockwave(index);
       setGameOver(true);
       setGameActive(false);
       setProfit(-betLockedRef.current);
       setLossDisplayAmount(betLockedRef.current);
       setShowLossOverlay(true);
-      setTimeout(() => setShowLossOverlay(false), 2500);
-      setTimeout(() => setRevealAll(true), 600);
+      sessionStatsRef.current.losses++;
+      sessionStatsRef.current.streak = 0;
+      addTimeout(() => setShowLossOverlay(false), 2500);
+      addTimeout(() => setRevealAll(true), 600);
+
+      const nearMissThreshold = safeRevealed / (TOTAL_TILES - mineCount);
+      if (nearMissThreshold >= 0.7) {
+        setShowNearMiss(true);
+        addTimeout(() => setShowNearMiss(false), 2000);
+      }
     } else {
       playSuccess();
       const newSafe = safeRevealed + 1;
+      playPegTick(newSafe, TOTAL_TILES - mineCount);
       setSafeRevealed(newSafe);
       const mult = getMultiplier(mineCount, newSafe);
       setCurrentMultiplier(mult);
+      setMultiplierKey(prev => prev + 1);
       setProfit(betLockedRef.current * mult - betLockedRef.current);
-      const safeTiles = TOTAL_TILES - mineCount;
-      if (newSafe >= safeTiles) {
+      sessionStatsRef.current.totalGems++;
+      spawnParticleBurst(index);
+      const stCount = TOTAL_TILES - mineCount;
+      if (newSafe >= stCount) {
         const winAmount = betLockedRef.current * mult;
         useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
         setLastWin(winAmount);
@@ -165,11 +325,15 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         setShowCashoutFlash(true);
         setWinDisplayAmount(winAmount);
         setShowWinOverlay(true);
-        setTimeout(() => setShowCashoutFlash(false), 1500);
-        setTimeout(() => setShowWinOverlay(false), 3000);
+        sessionStatsRef.current.wins++;
+        sessionStatsRef.current.streak++;
+        if (mult >= 5) { playBigWin(); playCoinExplosion(); } else { playWin(); }
+        spawnGoldenRain();
+        addTimeout(() => setShowCashoutFlash(false), 1500);
+        addTimeout(() => setShowWinOverlay(false), 3000);
       }
     }
-  }, [gameActive, gameOver, tiles, safeRevealed, mineCount, playHit, playSuccess]);
+  }, [gameActive, gameOver, tiles, safeRevealed, mineCount, playHit, playSuccess, playImpact, playPegTick, playWin, playBigWin, playCoinExplosion, autoUnmute, addTimeout, spawnParticleBurst, spawnShockwave, spawnGoldenRain]);
 
   const handleCashout = useCallback(() => {
     if (!gameActive || safeRevealed === 0) return;
@@ -180,13 +344,16 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     setGameOver(true);
     setRevealAll(true);
     setProfit(winAmount - betLockedRef.current);
-    playSuccess();
+    sessionStatsRef.current.wins++;
+    sessionStatsRef.current.streak++;
+    if (currentMultiplier >= 5) { playBigWin(); playCoinExplosion(); } else { playWin(); }
     setShowCashoutFlash(true);
     setWinDisplayAmount(winAmount);
     setShowWinOverlay(true);
-    setTimeout(() => setShowCashoutFlash(false), 1500);
-    setTimeout(() => setShowWinOverlay(false), 3000);
-  }, [gameActive, safeRevealed, currentMultiplier, playSuccess]);
+    spawnGoldenRain();
+    addTimeout(() => setShowCashoutFlash(false), 1500);
+    addTimeout(() => setShowWinOverlay(false), 3000);
+  }, [gameActive, safeRevealed, currentMultiplier, playWin, playBigWin, playCoinExplosion, addTimeout, spawnGoldenRain]);
 
   const handleRandomPick = useCallback(() => {
     if (!gameActive || gameOver) return;
@@ -195,73 +362,146 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     handleTileClick(unrevealed[Math.floor(Math.random() * unrevealed.length)]);
   }, [gameActive, gameOver, tiles, handleTileClick]);
 
+  const handleBetChange = useCallback((newBet: number) => {
+    setBetAmount(newBet);
+    playBetChange();
+  }, [playBetChange]);
+
+  const handleMineCountChange = useCallback((newCount: number) => {
+    setMineCount(newCount);
+    playBetChange();
+  }, [playBetChange]);
+
   const gemsCount = useMemo(() => TOTAL_TILES - mineCount - safeRevealed, [mineCount, safeRevealed]);
+  const streak = sessionStatsRef.current.streak;
+  const totalGems = sessionStatsRef.current.totalGems;
 
   const rm = isRotatedMobile;
-  const mob = isMobile && !isRotatedMobile;
+  const mob = isMobileState && !isRotatedMobile;
   const betDisabled = betAmount > balance || betAmount <= 0;
   const cashoutDisabled = gameOver || safeRevealed === 0;
+
+  const renderSoundToggle = (size: string) => (
+    <button onClick={toggleMute} style={{
+      background: "rgba(15,8,40,0.9)", border: "1px solid rgba(255,215,0,0.3)",
+      borderRadius: "50%", width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center",
+      cursor: "pointer", fontSize: rm ? "12px" : "16px", color: "#FFD700", flexShrink: 0,
+    }}>
+      {isMuted ? "🔇" : "🔊"}
+    </button>
+  );
 
   const renderTile = (tile: TileState, index: number) => {
     const isRevealed = tile.revealed || (revealAll && !tile.revealed);
     const showMine = isRevealed && tile.isMine;
     const showSafe = isRevealed && !tile.isMine && tile.revealed;
     const showUnrevealed = revealAll && !tile.revealed && !tile.isMine;
+    const canClick = gameActive && !tile.revealed && !gameOver;
+    const tensionPulse = gameActive && !gameOver && !tile.revealed && safeRevealed >= 3;
+    const shimmer = gameActive && !gameOver && !tile.revealed;
+
     return (
       <div
         key={index}
         onClick={() => handleTileClick(index)}
+        className={`mines-tile ${canClick ? "mines-tile-hoverable" : ""} ${tensionPulse ? "mines-tension-pulse" : ""} ${shimmer ? "mines-shimmer" : ""}`}
         style={{
           position: "relative",
           borderRadius: rm ? "4px" : mob ? "6px" : "10px",
-          cursor: gameActive && !tile.revealed && !gameOver ? "pointer" : "default",
-          overflow: "hidden",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          transition: "transform 0.15s ease",
-          transform: tile.animating ? "scale(0.9)" : "scale(1)",
-          background: isRevealed
-            ? showMine ? "rgba(231,76,60,0.15)" : "rgba(39,174,96,0.1)"
-            : "rgba(30,20,60,0.8)",
-          border: `1px solid ${showMine ? "rgba(231,76,60,0.4)" : showSafe ? "rgba(255,215,0,0.3)" : "rgba(255,215,0,0.1)"}`,
-          boxShadow: showSafe
-            ? "0 0 12px rgba(255,215,0,0.2), inset 0 0 8px rgba(255,215,0,0.05)"
-            : showMine ? "0 0 12px rgba(231,76,60,0.3)" : "0 2px 6px rgba(0,0,0,0.3)",
+          cursor: canClick ? "pointer" : "default",
+          overflow: "visible",
+          perspective: "600px",
+          minWidth: rm ? "28px" : "44px",
+          minHeight: rm ? "28px" : "44px",
         }}
       >
-        <img
-          src={showMine ? "/images/mines/mine.png" : showSafe ? "/images/mines/safe.png" : showUnrevealed ? "/images/mines/safe.png" : "/images/mines/closed.png"}
-          alt=""
+        <div className={`tile-flip-inner ${tile.flipping || isRevealed ? "tile-flipped" : ""}`}
           style={{
-            position: "absolute",
-            inset: "10%",
-            width: "80%",
-            height: "80%",
-            objectFit: "contain",
-            opacity: showUnrevealed ? 0.3 : 1,
-            transition: "opacity 0.3s ease, transform 0.3s ease",
-            transform: (showSafe || showMine) ? "scale(1.1)" : "scale(1)",
-            filter: showMine ? "drop-shadow(0 0 8px rgba(231,76,60,0.8))" : showSafe ? "drop-shadow(0 0 8px rgba(255,215,0,0.5))" : "drop-shadow(0 0 3px rgba(255,215,0,0.15))",
+            position: "relative",
+            width: "100%", height: "100%",
+            transformStyle: "preserve-3d",
+            transition: tile.flipping ? "transform 0.4s ease-in-out" : "none",
           }}
-          draggable={false}
-        />
-        {showSafe && tile.animating && (
-          <img src="/images/mines/sparkle.png" alt="" style={{ position: "absolute", inset: "-20%", width: "140%", height: "140%", objectFit: "contain", pointerEvents: "none", opacity: 0.7, animation: "sparkleAnim 0.6s ease-out forwards" }} />
-        )}
-        {showMine && tile.animating && (
-          <img src="/images/mines/explosion.png" alt="" style={{ position: "absolute", inset: "-30%", width: "160%", height: "160%", objectFit: "contain", pointerEvents: "none", animation: "explosionAnim 0.8s ease-out forwards" }} />
-        )}
+        >
+          <div className="tile-flip-front" style={{
+            position: "absolute", inset: 0,
+            backfaceVisibility: "hidden",
+            borderRadius: rm ? "4px" : mob ? "6px" : "10px",
+            background: "rgba(30,20,60,0.8)",
+            border: "1px solid rgba(255,215,0,0.1)",
+            boxShadow: "0 2px 6px rgba(0,0,0,0.3)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <img src="/images/mines/closed.png" alt="" style={{
+              position: "absolute", inset: "10%", width: "80%", height: "80%",
+              objectFit: "contain",
+              filter: "drop-shadow(0 0 3px rgba(255,215,0,0.15))",
+            }} draggable={false} />
+          </div>
+
+          <div className="tile-flip-back" style={{
+            position: "absolute", inset: 0,
+            backfaceVisibility: "hidden",
+            transform: "rotateY(180deg)",
+            borderRadius: rm ? "4px" : mob ? "6px" : "10px",
+            background: showMine ? "rgba(231,76,60,0.15)" : "rgba(39,174,96,0.1)",
+            border: `1px solid ${showMine ? "rgba(231,76,60,0.4)" : "rgba(255,215,0,0.3)"}`,
+            boxShadow: showMine ? "0 0 12px rgba(231,76,60,0.3)" : "0 0 12px rgba(255,215,0,0.2), inset 0 0 8px rgba(255,215,0,0.05)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <img
+              src={showMine ? "/images/mines/mine.png" : "/images/mines/safe.png"}
+              alt=""
+              style={{
+                position: "absolute", inset: "10%", width: "80%", height: "80%",
+                objectFit: "contain",
+                opacity: showUnrevealed ? 0.3 : 1,
+                filter: showMine ? "drop-shadow(0 0 8px rgba(231,76,60,0.8))" : "drop-shadow(0 0 8px rgba(255,215,0,0.5))",
+              }}
+              draggable={false}
+            />
+            {showSafe && tile.animating && (
+              <img src="/images/mines/sparkle.png" alt="" style={{ position: "absolute", inset: "-20%", width: "140%", height: "140%", objectFit: "contain", pointerEvents: "none", opacity: 0.7, animation: "sparkleAnim 0.6s ease-out forwards" }} />
+            )}
+            {showMine && tile.animating && (
+              <img src="/images/mines/explosion.png" alt="" style={{ position: "absolute", inset: "-30%", width: "160%", height: "160%", objectFit: "contain", pointerEvents: "none", animation: "explosionAnim 0.8s ease-out forwards" }} />
+            )}
+          </div>
+        </div>
       </div>
     );
   };
+
+  const renderStreakBadge = (fontSize: string) => {
+    const s = sessionStatsRef.current;
+    if (s.streak < 1) return null;
+    const label = s.streak >= 5 ? "ON FIRE!" : s.streak >= 3 ? "HOT STREAK!" : null;
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+        <span className={s.streak >= 3 ? "streak-badge" : ""} style={{
+          fontSize, fontWeight: 800,
+          color: s.streak >= 5 ? "#FF4500" : s.streak >= 3 ? "#FF8C00" : "#FFD700",
+          textShadow: s.streak >= 3 ? `0 0 10px ${s.streak >= 5 ? "#FF4500" : "#FF8C00"}` : "none",
+        }}>
+          🔥 x{s.streak}
+        </span>
+        {label && <span className="streak-badge" style={{ fontSize: rm ? "7px" : "9px", fontWeight: 900, color: "#fff", background: s.streak >= 5 ? "linear-gradient(90deg,#FF4500,#FFD700)" : "linear-gradient(90deg,#FF8C00,#FFD700)", padding: "1px 5px", borderRadius: "8px" }}>{label}</span>}
+      </div>
+    );
+  };
+
+  const renderGemCounter = (fontSize: string) => (
+    <div style={{ display: "flex", alignItems: "center", gap: "3px" }}>
+      <span style={{ fontSize }}>💎</span>
+      <span key={totalGems} className="gem-count-anim" style={{ color: "#00CED1", fontWeight: 800, fontSize }}>{totalGems}</span>
+    </div>
+  );
 
   const renderBgEffects = () => (
     <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none", overflow: "hidden" }}>
       {bgRays.map((ray, i) => (
         <div key={`ray-${i}`} style={{
-          position: "absolute",
-          top: "50%", left: "50%",
+          position: "absolute", top: "50%", left: "50%",
           width: `${ray.width}px`, height: "300%",
           background: `linear-gradient(180deg, transparent 0%, rgba(255,215,0,${ray.opacity}) 40%, rgba(138,43,226,${ray.opacity * 0.6}) 60%, transparent 100%)`,
           transformOrigin: "center top",
@@ -270,45 +510,74 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
           filter: "blur(30px)",
         }} />
       ))}
-
       {bgParticles.map((p, i) => (
         <div key={`bp-${i}`} style={{
-          position: "absolute",
-          left: `${p.left}%`,
-          bottom: `-${p.size}px`,
-          width: `${p.size}px`, height: `${p.size}px`,
-          borderRadius: "50%",
+          position: "absolute", left: `${p.left}%`, bottom: `-${p.size}px`,
+          width: `${p.size}px`, height: `${p.size}px`, borderRadius: "50%",
           background: `radial-gradient(circle, ${p.color} 0%, transparent 70%)`,
           boxShadow: `0 0 ${p.size * 3}px ${p.color}, 0 0 ${p.size * 6}px ${p.color}40`,
           animation: `bgFloat-${i} ${p.duration}s ease-in-out ${p.delay}s infinite`,
           filter: `blur(${p.blur}px)`,
         }} />
       ))}
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 20% 30%, rgba(138,43,226,0.15) 0%, transparent 55%)", animation: "bgPulseA 6s ease-in-out infinite" }} />
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 80% 70%, rgba(255,215,0,0.12) 0%, transparent 55%)", animation: "bgPulseB 8s ease-in-out 2s infinite" }} />
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 100%, rgba(0,206,209,0.1) 0%, transparent 50%)", animation: "bgPulseA 10s ease-in-out 4s infinite" }} />
+      <div style={{ position: "absolute", bottom: 0, left: "10%", right: "10%", height: "40%", background: "linear-gradient(0deg, rgba(255,215,0,0.04) 0%, transparent 100%)", animation: "bgPulseB 5s ease-in-out infinite" }} />
 
-      <div style={{
-        position: "absolute", inset: 0,
-        background: "radial-gradient(ellipse at 20% 30%, rgba(138,43,226,0.15) 0%, transparent 55%)",
-        animation: "bgPulseA 6s ease-in-out infinite",
-      }} />
-      <div style={{
-        position: "absolute", inset: 0,
-        background: "radial-gradient(ellipse at 80% 70%, rgba(255,215,0,0.12) 0%, transparent 55%)",
-        animation: "bgPulseB 8s ease-in-out 2s infinite",
-      }} />
-      <div style={{
-        position: "absolute", inset: 0,
-        background: "radial-gradient(ellipse at 50% 100%, rgba(0,206,209,0.1) 0%, transparent 50%)",
-        animation: "bgPulseA 10s ease-in-out 4s infinite",
-      }} />
-
-      <div style={{
-        position: "absolute",
-        bottom: 0, left: "10%", right: "10%",
-        height: "40%",
-        background: "linear-gradient(0deg, rgba(255,215,0,0.04) 0%, transparent 100%)",
-        animation: "bgPulseB 5s ease-in-out infinite",
-      }} />
+      {gameActive && safeRevealed >= 8 && !gameOver && (
+        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.4) 100%)", pointerEvents: "none", animation: "vignetteIn 1s ease-out forwards" }} />
+      )}
     </div>
+  );
+
+  const renderGridOverlays = () => (
+    <>
+      {particleBursts.map(burst => (
+        <div key={burst.id} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 20 }}>
+          {burst.particles.map((p, i) => (
+            <div key={i} style={{
+              position: "absolute",
+              left: burst.x, top: burst.y,
+              width: p.size, height: p.size,
+              borderRadius: "50%",
+              background: p.color,
+              boxShadow: `0 0 6px ${p.color}`,
+              animation: `particleBurstAnim 0.7s ease-out ${p.delay}s forwards`,
+              "--dx": `${p.dx}px`, "--dy": `${p.dy}px`,
+            } as React.CSSProperties} />
+          ))}
+        </div>
+      ))}
+      {shockwaves.map(sw => (
+        <div key={sw.id} style={{
+          position: "absolute",
+          left: sw.x, top: sw.y,
+          width: 40, height: 40,
+          marginLeft: -20, marginTop: -20,
+          borderRadius: "50%",
+          border: "3px solid rgba(231,76,60,0.8)",
+          boxShadow: "0 0 20px rgba(231,76,60,0.5), inset 0 0 10px rgba(231,76,60,0.3)",
+          animation: "shockwave 0.6s ease-out forwards",
+          pointerEvents: "none",
+          zIndex: 25,
+        }} />
+      ))}
+      {tensionRainActive && tensionRainData.map((p, i) => (
+        <div key={`tr-${i}`} style={{
+          position: "absolute",
+          left: `${p.left}%`, top: -10,
+          width: p.size, height: p.size,
+          borderRadius: "50%",
+          background: "#FFD700",
+          opacity: 0.6,
+          animation: `tensionRain ${p.duration}s linear ${p.delay}s infinite`,
+          "--sway": `${p.swayAmp}px`,
+          pointerEvents: "none",
+          zIndex: 15,
+        } as React.CSSProperties} />
+      ))}
+    </>
   );
 
   const renderOverlays = () => (
@@ -336,7 +605,221 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
           </div>
         </div>
       )}
+      {showNearMiss && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 65, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+          <div className="near-miss-text" style={{ fontSize: rm ? "28px" : mob ? "40px" : "64px", fontWeight: 900, color: "#FF4500", textShadow: "0 0 40px rgba(255,69,0,0.8), 0 0 80px rgba(255,69,0,0.4)", letterSpacing: "4px" }}>SO CLOSE!</div>
+        </div>
+      )}
+      {goldenRainParticles.length > 0 && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 55, pointerEvents: "none", overflow: "hidden" }}>
+          {goldenRainParticles.map(p => (
+            <div key={p.id} style={{
+              position: "absolute",
+              left: `${p.left}%`, top: -10,
+              width: p.size, height: p.size,
+              borderRadius: "50%",
+              background: `radial-gradient(circle, #FFD700, #FF8C00)`,
+              boxShadow: "0 0 6px #FFD700",
+              animation: `goldenRain ${p.duration}s ease-in ${p.delay}s forwards`,
+              "--sway": `${p.swayAmp}px`,
+            } as React.CSSProperties} />
+          ))}
+        </div>
+      )}
     </>
+  );
+
+  const renderMultiplier = (fontSize: string) => (
+    <div key={multiplierKey} className="multiplier-bounce" style={{
+      color: "#FFD700", fontWeight: 700, fontSize,
+      textShadow: currentMultiplier > 2 ? "0 0 15px rgba(255,215,0,0.6)" : "none",
+    }}>
+      {currentMultiplier.toFixed(2)}×
+    </div>
+  );
+
+  const renderCashoutButton = (padding: string, fontSize: string) => {
+    const isUrgent = currentMultiplier >= 3 && !cashoutDisabled;
+    return (
+      <button onClick={handleCashout} disabled={cashoutDisabled}
+        className={isUrgent ? "cashout-urgent" : ""}
+        style={{
+          flex: 2, padding,
+          background: cashoutDisabled ? "rgba(100,100,100,0.2)" : "linear-gradient(180deg, #27ae60 0%, #1e8449 100%)",
+          border: "none", borderRadius: rm ? "6px" : "8px",
+          color: cashoutDisabled ? "rgba(255,255,255,0.3)" : "#fff",
+          fontSize, fontWeight: 800, cursor: cashoutDisabled ? "not-allowed" : "pointer",
+          letterSpacing: "1px", boxShadow: cashoutDisabled ? "none" : "0 4px 15px rgba(39,174,96,0.3)",
+          position: "relative", overflow: "hidden",
+        }}>
+        {cashoutFlashText && isUrgent && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: rm ? "8px" : "10px", fontWeight: 900, color: "#FFD700", animation: "cashoutFlashText 1.2s ease-in-out", letterSpacing: "1px" }}>TAKE THE MONEY!</div>}
+        <span style={{ opacity: cashoutFlashText && isUrgent ? 0 : 1, transition: "opacity 0.2s" }}>
+          CASHOUT {safeRevealed > 0 && !gameOver ? `$${(betLockedRef.current * currentMultiplier).toFixed(2)}` : ""}
+        </span>
+      </button>
+    );
+  };
+
+  const renderControls = (compact: boolean) => {
+    const sz = compact ? { label: "8px", input: "12px", btn: "10px", pad: "4px 6px", gap: "3px" } : { label: mob ? "10px" : "11px", input: "14px", btn: "12px", pad: "6px 8px", gap: "4px" };
+    return (
+      <div style={{
+        background: "linear-gradient(180deg, rgba(20,12,50,0.95) 0%, rgba(10,6,30,0.98) 100%)",
+        border: "1px solid rgba(255,215,0,0.2)", borderRadius: compact ? "8px" : "12px",
+        padding: compact ? "5px 6px" : mob ? "10px 12px" : "16px",
+        display: "flex", flexDirection: "column", gap: compact ? "4px" : mob ? "8px" : "10px",
+        boxShadow: "0 4px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
+        width: compact ? undefined : mob ? "100%" : "280px",
+        maxWidth: compact ? undefined : mob ? "420px" : "280px",
+        flex: compact ? 1 : undefined, minHeight: compact ? 0 : undefined,
+        justifyContent: compact ? "space-between" : undefined, flexShrink: 0, overflow: compact ? "hidden" : undefined,
+      }}>
+        <div style={{ display: "flex", gap: sz.gap, alignItems: "stretch" }}>
+          <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "2px" }}>
+            <label style={{ color: "rgba(255,255,255,0.5)", fontSize: sz.label }}>Bet Amount</label>
+            <div style={{ display: "flex", gap: sz.gap, flex: 1 }}>
+              <input type="number" value={betAmount} onChange={e => handleBetChange(Math.max(0, Number(e.target.value)))} disabled={gameActive}
+                style={{ flex: 1, background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: compact ? "5px" : "6px", padding: sz.pad, color: "#FFD700", fontSize: sz.input, fontWeight: 700, outline: "none", minWidth: 0 }} />
+              <button onClick={() => handleBetChange(Math.max(1, Math.floor(betAmount / 2)))} disabled={gameActive}
+                style={{ background: "rgba(255,215,0,0.1)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: compact ? "5px" : "6px", color: "#FFD700", padding: `3px ${compact ? "6px" : "8px"}`, cursor: gameActive ? "not-allowed" : "pointer", fontSize: sz.btn, fontWeight: 700, opacity: gameActive ? 0.4 : 1, minWidth: "30px" }}>½</button>
+              <button onClick={() => handleBetChange(Math.min(balance, betAmount * 2))} disabled={gameActive}
+                style={{ background: "rgba(255,215,0,0.1)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: compact ? "5px" : "6px", color: "#FFD700", padding: `3px ${compact ? "6px" : "8px"}`, cursor: gameActive ? "not-allowed" : "pointer", fontSize: sz.btn, fontWeight: 700, opacity: gameActive ? 0.4 : 1, minWidth: "30px" }}>2×</button>
+            </div>
+          </div>
+          <div style={{ width: compact ? "55px" : "70px", display: "flex", flexDirection: "column", gap: "2px" }}>
+            <label style={{ color: "rgba(255,255,255,0.5)", fontSize: sz.label }}>Mines</label>
+            <select value={mineCount} onChange={e => handleMineCountChange(Number(e.target.value))} disabled={gameActive}
+              style={{ width: "100%", background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: compact ? "5px" : "6px", padding: sz.pad, color: "#FFD700", fontSize: sz.input, fontWeight: 700, outline: "none", cursor: gameActive ? "not-allowed" : "pointer", flex: 1 }}>
+              {MINE_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {gameActive && (
+          <div style={{ display: "flex", gap: sz.gap, alignItems: "center" }}>
+            <div style={{
+              flex: 1, display: "flex", justifyContent: "space-between", alignItems: "center",
+              padding: sz.pad, background: profit > 0 ? "rgba(39,174,96,0.1)" : profit < 0 ? "rgba(231,76,60,0.1)" : "rgba(255,255,255,0.03)",
+              borderRadius: compact ? "5px" : "6px", border: `1px solid ${profit > 0 ? "rgba(39,174,96,0.3)" : profit < 0 ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.1)"}`,
+            }}>
+              <div>
+                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: compact ? "7px" : "8px" }}>Multiplier</div>
+                {renderMultiplier(compact ? "13px" : mob ? "14px" : "18px")}
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: compact ? "7px" : "8px" }}>Profit</div>
+                <div style={{ color: profit > 0 ? "#27ae60" : profit < 0 ? "#e74c3c" : "#FFD700", fontWeight: 700, fontSize: compact ? "12px" : mob ? "13px" : "16px" }}>
+                  {profit > 0 ? "+" : ""}{profit.toFixed(2)}
+                </div>
+              </div>
+            </div>
+            <div style={{ padding: sz.pad, background: "rgba(255,215,0,0.05)", borderRadius: compact ? "5px" : "6px", border: "1px solid rgba(255,215,0,0.1)", textAlign: "center" }}>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: compact ? "7px" : "8px" }}>Gems</div>
+              <div style={{ color: "#FFD700", fontWeight: 700, fontSize: compact ? "12px" : "13px" }}>{gemsCount}</div>
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: "flex", gap: sz.gap }}>
+          {!gameActive ? (
+            <button onClick={startGame} disabled={betDisabled} style={{
+              flex: 1, padding: compact ? "8px" : "12px",
+              background: betDisabled ? "rgba(100,100,100,0.3)" : "linear-gradient(180deg, #FFD700 0%, #FF8C00 100%)",
+              border: "none", borderRadius: compact ? "6px" : "10px",
+              color: betDisabled ? "rgba(255,255,255,0.3)" : "#000",
+              fontSize: compact ? "13px" : "16px", fontWeight: 800, cursor: betDisabled ? "not-allowed" : "pointer",
+              letterSpacing: "2px", boxShadow: betDisabled ? "none" : "0 4px 15px rgba(255,215,0,0.3)",
+              minHeight: "44px",
+            }}>BET</button>
+          ) : (
+            <>
+              <button onClick={handleRandomPick} disabled={gameOver} style={{
+                flex: 1, padding: compact ? "6px" : "10px",
+                background: gameOver ? "rgba(100,100,100,0.2)" : "rgba(138,43,226,0.3)",
+                border: "1px solid rgba(138,43,226,0.4)", borderRadius: compact ? "6px" : "8px",
+                color: gameOver ? "rgba(255,255,255,0.3)" : "#fff",
+                fontSize: compact ? "10px" : "13px", fontWeight: 700, cursor: gameOver ? "not-allowed" : "pointer",
+                minHeight: "44px",
+              }}>🎲 Random</button>
+              {renderCashoutButton(compact ? "6px" : "10px", compact ? "11px" : "14px")}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderTopBar = (compact: boolean) => {
+    const pad = compact ? "2px 4px" : mob ? "8px 12px" : "10px 16px";
+    const fs = compact ? "10px" : mob ? "13px" : "14px";
+    const bfs = compact ? "11px" : mob ? "14px" : "16px";
+    return (
+      <div style={{
+        display: "flex", justifyContent: "space-between", alignItems: "center",
+        padding: pad,
+        background: compact ? "transparent" : "linear-gradient(180deg, rgba(5,2,15,0.95) 0%, rgba(5,2,15,0.7) 100%)",
+        borderBottom: compact ? "none" : "1px solid rgba(255,215,0,0.15)",
+        flexShrink: 0, position: "relative", zIndex: 50,
+        gap: "4px", flexWrap: "wrap",
+      }}>
+        <button onClick={onBack} style={{
+          background: "rgba(15,8,40,0.9)", border: "1px solid rgba(255,215,0,0.3)",
+          borderRadius: compact ? "14px" : "20px", padding: compact ? "2px 8px" : mob ? "6px 12px" : "6px 14px",
+          color: "#fff", cursor: "pointer", fontSize: fs, display: "flex", alignItems: "center", gap: compact ? "3px" : "4px",
+        }}>
+          <span>←</span>{!compact && <span style={{ fontSize: "11px", fontWeight: 600 }}>Lobby</span>}
+        </button>
+
+        <div style={{ display: "flex", alignItems: "center", gap: compact ? "4px" : "8px" }}>
+          <div style={{
+            background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
+            border: "1px solid rgba(255,215,0,0.4)", borderRadius: compact ? "14px" : "25px",
+            padding: compact ? "2px 8px" : mob ? "5px 14px" : "6px 18px",
+            display: "flex", alignItems: "center", gap: compact ? "4px" : "8px",
+          }}>
+            <span style={{ fontSize: compact ? "10px" : mob ? "14px" : "16px" }}>💰</span>
+            <span style={{ color: "#ffd700", fontSize: bfs, fontWeight: "bold", textShadow: "0 0 10px rgba(255,215,0,0.4)" }}>${balance.toFixed(2)}</span>
+          </div>
+          {renderSoundToggle(compact ? "24px" : "32px")}
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: compact ? "4px" : "8px" }}>
+          {renderGemCounter(compact ? "10px" : "12px")}
+          {renderStreakBadge(compact ? "9px" : "11px")}
+          {(storeLastWin || 0) > 0 && (
+            <div style={{ background: "rgba(39,174,96,0.2)", border: "1px solid rgba(39,174,96,0.4)", borderRadius: compact ? "14px" : "20px", padding: compact ? "2px 6px" : mob ? "4px 10px" : "5px 14px", display: "flex", alignItems: "center", gap: "4px" }}>
+              <span style={{ color: "#27ae60", fontWeight: 700, fontSize: compact ? "10px" : mob ? "13px" : "14px" }}>+{(storeLastWin || 0).toFixed(2)}</span>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderGrid = (compact: boolean) => (
+    <div ref={gridRef} className={`${isHeartbeat ? "heartbeat-border" : ""}`} style={{
+      width: compact ? undefined : mob ? "min(85vw, 85vh)" : "500px",
+      height: compact ? "100%" : undefined,
+      aspectRatio: "1",
+      maxWidth: compact ? "100%" : mob ? "500px" : "500px",
+      maxHeight: compact ? undefined : mob ? "500px" : "500px",
+      display: "grid",
+      gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
+      gridTemplateRows: compact ? `repeat(${GRID_SIZE}, 1fr)` : undefined,
+      gap: compact ? "3px" : mob ? "4px" : "8px",
+      padding: compact ? "3px" : mob ? "4px" : "12px",
+      background: "rgba(10,5,30,0.5)",
+      borderRadius: compact ? "8px" : mob ? "12px" : "16px",
+      border: `2px solid ${gridGlowColor}`,
+      boxShadow: `0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1), 0 0 20px ${gridGlowColor}, 0 0 40px ${gridGlowColor}40`,
+      flexShrink: 0,
+      position: "relative",
+      transition: "border-color 0.5s ease, box-shadow 0.5s ease",
+      animation: safeRevealed >= 7 && gameActive && !gameOver ? "gridGlow 2s ease-in-out infinite" : undefined,
+    }}>
+      {tiles.map((tile, i) => renderTile(tile, i))}
+      {renderGridOverlays()}
+    </div>
   );
 
   const renderStyles = () => (
@@ -347,14 +830,160 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       @keyframes winOverlayIn { 0% { opacity: 0; } 100% { opacity: 1; } }
       @keyframes winTextPop { 0% { transform: scale(0.3); opacity: 0; } 60% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
       @keyframes winAmountCount { 0% { transform: translateY(20px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
-      ${particleData.map((p, i) => `@keyframes winParticle-${i} { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(${p.dirX}px, ${p.dirY}px) scale(0); opacity: 0; } }`).join('\n      ')}
+      ${particleData.map((p, i) => `@keyframes winParticle-${i} { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(${p.dirX}px, ${p.dirY}px) scale(0); opacity: 0; } }`).join('\n')}
       @keyframes lossOverlayIn { 0% { opacity: 0; } 100% { opacity: 1; } }
       @keyframes lossRedFlash { 0% { background: radial-gradient(circle, rgba(231,76,60,0.6) 0%, rgba(0,0,0,0.7) 70%); } 50% { background: radial-gradient(circle, rgba(231,76,60,0.15) 0%, rgba(0,0,0,0.3) 70%); } 100% { background: radial-gradient(circle, rgba(231,76,60,0.3) 0%, rgba(0,0,0,0.5) 70%); } }
       @keyframes lossShake { 0%, 100% { transform: translateX(0); } 10% { transform: translateX(-8px); } 20% { transform: translateX(8px); } 30% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 50% { transform: translateX(-4px); } 60% { transform: translateX(4px); } 70% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
-      ${bgRays.map((r, i) => `@keyframes bgRay-${i} { 0% { transform: translate(-50%, -50%) rotate(${r.angle}deg); opacity: 0.5; } 50% { opacity: 1; } 100% { transform: translate(-50%, -50%) rotate(${r.angle + 360}deg); opacity: 0.5; } }`).join('\n      ')}
+      ${bgRays.map((r, i) => `@keyframes bgRay-${i} { 0% { transform: translate(-50%, -50%) rotate(${r.angle}deg); opacity: 0.5; } 50% { opacity: 1; } 100% { transform: translate(-50%, -50%) rotate(${r.angle + 360}deg); opacity: 0.5; } }`).join('\n')}
       @keyframes bgPulseA { 0%, 100% { opacity: 0.4; transform: scale(1); } 50% { opacity: 1; transform: scale(1.15); } }
       @keyframes bgPulseB { 0%, 100% { opacity: 0.3; transform: scale(1.1); } 50% { opacity: 1; transform: scale(0.95); } }
-      ${bgParticles.map((p, i) => `@keyframes bgFloat-${i} { 0% { transform: translate(0, 0) scale(0); opacity: 0; } 10% { transform: translate(${p.driftX * 0.1}px, -${p.startY * 0.1}px) scale(1); opacity: ${p.opacity}; } 50% { transform: translate(${p.driftX * 0.5}px, -${p.startY * 0.5}px) scale(1.2); opacity: ${p.opacity * 0.8}; } 80% { transform: translate(${p.driftX * 0.8}px, -${p.startY * 0.85}px) scale(0.8); opacity: ${p.opacity * 0.4}; } 100% { transform: translate(${p.driftX}px, -${p.startY}px) scale(0.3); opacity: 0; } }`).join('\n      ')}
+      ${bgParticles.map((p, i) => `@keyframes bgFloat-${i} { 0% { transform: translate(0, 0) scale(0); opacity: 0; } 10% { transform: translate(${p.driftX * 0.1}px, -${p.startY * 0.1}px) scale(1); opacity: ${p.opacity}; } 50% { transform: translate(${p.driftX * 0.5}px, -${p.startY * 0.5}px) scale(1.2); opacity: ${p.opacity * 0.8}; } 80% { transform: translate(${p.driftX * 0.8}px, -${p.startY * 0.85}px) scale(0.8); opacity: ${p.opacity * 0.4}; } 100% { transform: translate(${p.driftX}px, -${p.startY}px) scale(0.3); opacity: 0; } }`).join('\n')}
+
+      .tile-flip-inner { transform: rotateY(0deg); }
+      .tile-flipped .tile-flip-inner, .tile-flipped { transform: rotateY(180deg); }
+
+      .mines-tile-hoverable:hover {
+        transform: scale(1.05) !important;
+        z-index: 5;
+      }
+      .mines-tile-hoverable:hover .tile-flip-front {
+        border-color: rgba(255,215,0,0.5) !important;
+        box-shadow: 0 0 15px rgba(255,215,0,0.3), 0 0 30px rgba(255,215,0,0.15), 0 2px 6px rgba(0,0,0,0.3) !important;
+      }
+      .mines-tile {
+        transition: transform 0.15s ease;
+      }
+
+      @keyframes shimmerTile {
+        0%, 100% { background-position: -200% center; }
+        50% { background-position: 200% center; }
+      }
+      .mines-shimmer .tile-flip-front::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: linear-gradient(90deg, transparent 0%, rgba(255,215,0,0.06) 45%, rgba(255,215,0,0.12) 50%, rgba(255,215,0,0.06) 55%, transparent 100%);
+        background-size: 200% 100%;
+        animation: shimmerTile 3s ease-in-out infinite;
+        pointer-events: none;
+      }
+
+      @keyframes tensionPulse {
+        0%, 100% { box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+        50% { box-shadow: 0 2px 6px rgba(0,0,0,0.3), 0 0 8px rgba(255,215,0,0.2); }
+      }
+      .mines-tension-pulse .tile-flip-front {
+        animation: tensionPulse 1.5s ease-in-out infinite;
+      }
+
+      @keyframes tileRevealPulse {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.08); }
+        100% { transform: scale(1); }
+      }
+
+      @keyframes shockwave {
+        0% { transform: scale(0); opacity: 1; }
+        100% { transform: scale(8); opacity: 0; }
+      }
+
+      @keyframes goldenRain {
+        0% { transform: translateY(0) translateX(0); opacity: 1; }
+        25% { transform: translateY(25vh) translateX(var(--sway)); opacity: 0.9; }
+        50% { transform: translateY(50vh) translateX(calc(var(--sway) * -0.5)); opacity: 0.7; }
+        75% { transform: translateY(75vh) translateX(var(--sway)); opacity: 0.4; }
+        100% { transform: translateY(105vh) translateX(0); opacity: 0; }
+      }
+
+      @keyframes tensionRain {
+        0% { transform: translateY(0) translateX(0); opacity: 0.6; }
+        25% { transform: translateY(25%) translateX(var(--sway)); }
+        50% { transform: translateY(50%) translateX(calc(var(--sway) * -1)); }
+        75% { transform: translateY(75%) translateX(var(--sway)); }
+        100% { transform: translateY(110%) translateX(0); opacity: 0; }
+      }
+
+      @keyframes multiplierBounce {
+        0% { transform: scale(1); }
+        30% { transform: scale(1.3); color: #FFD700; text-shadow: 0 0 20px rgba(255,215,0,0.8); }
+        60% { transform: scale(0.95); }
+        100% { transform: scale(1); }
+      }
+      .multiplier-bounce {
+        animation: multiplierBounce 0.5s ease-out;
+      }
+
+      @keyframes heartbeat {
+        0%, 100% { border-color: rgba(255,100,0,0.4); box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 20px rgba(255,100,0,0.2); }
+        14% { border-color: rgba(255,50,0,0.8); box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 30px rgba(255,50,0,0.5); }
+        28% { border-color: rgba(255,100,0,0.4); }
+        42% { border-color: rgba(255,50,0,0.7); box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 25px rgba(255,50,0,0.4); }
+        56% { border-color: rgba(255,100,0,0.4); }
+      }
+      .heartbeat-border {
+        animation: heartbeat 1.2s ease-in-out infinite !important;
+      }
+
+      @keyframes gemCountUp {
+        0% { transform: translateY(5px); opacity: 0.5; }
+        50% { transform: translateY(-3px); opacity: 1; }
+        100% { transform: translateY(0); opacity: 1; }
+      }
+      .gem-count-anim {
+        animation: gemCountUp 0.3s ease-out;
+      }
+
+      @keyframes cashoutUrgent {
+        0%, 100% { box-shadow: 0 4px 15px rgba(39,174,96,0.3); }
+        50% { box-shadow: 0 4px 25px rgba(39,174,96,0.6), 0 0 30px rgba(39,174,96,0.3); transform: scale(1.02); }
+      }
+      .cashout-urgent {
+        animation: cashoutUrgent 1s ease-in-out infinite;
+      }
+
+      @keyframes cashoutFlashText {
+        0% { opacity: 0; }
+        20% { opacity: 1; }
+        80% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+
+      @keyframes particleBurstAnim {
+        0% { transform: translate(0, 0) scale(1); opacity: 1; }
+        100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+      }
+
+      @keyframes nearMissFlash {
+        0%, 100% { opacity: 0.6; transform: scale(0.95); }
+        50% { opacity: 1; transform: scale(1.05); text-shadow: 0 0 60px rgba(255,69,0,1), 0 0 120px rgba(255,69,0,0.6); }
+      }
+      .near-miss-text {
+        animation: nearMissFlash 0.5s ease-in-out infinite;
+      }
+
+      @keyframes streakPulse {
+        0%, 100% { opacity: 0.8; }
+        50% { opacity: 1; transform: scale(1.05); }
+      }
+      .streak-badge {
+        animation: streakPulse 1.5s ease-in-out infinite;
+      }
+
+      @keyframes gridGlow {
+        0%, 100% { box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 20px rgba(255,100,0,0.4); }
+        50% { box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 40px rgba(255,100,0,0.7), 0 0 60px rgba(255,50,0,0.3); }
+      }
+
+      @keyframes vignetteIn {
+        0% { opacity: 0; }
+        100% { opacity: 1; }
+      }
+
+      @keyframes tileHoverGlow {
+        0%, 100% { box-shadow: 0 0 10px rgba(255,215,0,0.2); }
+        50% { box-shadow: 0 0 20px rgba(255,215,0,0.4); }
+      }
     `}</style>
   );
 
@@ -363,165 +992,17 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", fontFamily: "'Inter', sans-serif" }}>
         <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.5)" }} />
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.3) 50%, rgba(0,0,0,0.2) 100%)" }} />
-
         {renderBgEffects()}
-
         {showCashoutFlash && <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 70%)", zIndex: 40, pointerEvents: "none", animation: "cashoutFlash 1.5s ease-out forwards" }} />}
-
-        <div style={{
-          position: "relative", zIndex: 10,
-          width: "100%", height: "100%",
-          display: "flex", flexDirection: "row",
-          padding: "4px",
-          gap: "4px",
-        }}>
-          <div style={{
-            width: "42%",
-            minWidth: "160px",
-            maxWidth: "46%",
-            height: "100%",
-            display: "flex",
-            flexDirection: "column",
-            gap: "3px",
-            flexShrink: 0,
-            overflow: "hidden",
-          }}>
-            <div style={{
-              display: "flex", justifyContent: "space-between", alignItems: "center",
-              padding: "2px 4px",
-              flexShrink: 0,
-            }}>
-              <button onClick={onBack} style={{
-                background: "rgba(15,8,40,0.9)", border: "1px solid rgba(255,215,0,0.3)",
-                borderRadius: "14px", padding: "2px 8px", color: "#fff", cursor: "pointer",
-                fontSize: "10px", display: "flex", alignItems: "center", gap: "3px",
-              }}>
-                <span>←</span>
-              </button>
-              <div style={{
-                background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
-                border: "1px solid rgba(255,215,0,0.4)", borderRadius: "14px",
-                padding: "2px 8px", display: "flex", alignItems: "center", gap: "4px",
-              }}>
-                <span style={{ fontSize: "10px" }}>💰</span>
-                <span style={{ color: "#ffd700", fontSize: "11px", fontWeight: "bold" }}>${balance.toFixed(2)}</span>
-              </div>
-              {(storeLastWin || 0) > 0 && (
-                <div style={{ background: "rgba(39,174,96,0.2)", border: "1px solid rgba(39,174,96,0.4)", borderRadius: "14px", padding: "2px 6px", display: "flex", alignItems: "center", gap: "3px" }}>
-                  <span style={{ color: "#27ae60", fontWeight: 700, fontSize: "10px" }}>+{(storeLastWin || 0).toFixed(2)}</span>
-                </div>
-              )}
-            </div>
-
-            <div style={{
-              background: "linear-gradient(180deg, rgba(20,12,50,0.95) 0%, rgba(10,6,30,0.98) 100%)",
-              border: "1px solid rgba(255,215,0,0.2)", borderRadius: "8px",
-              padding: "5px 6px", display: "flex", flexDirection: "column", gap: "4px",
-              boxShadow: "0 4px 20px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
-              flex: 1, minHeight: 0, justifyContent: "space-between",
-            }}>
-              <div style={{ display: "flex", gap: "4px", alignItems: "stretch" }}>
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "2px" }}>
-                  <label style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px" }}>Bet Amount</label>
-                  <div style={{ display: "flex", gap: "3px", flex: 1 }}>
-                    <input type="number" value={betAmount} onChange={e => setBetAmount(Math.max(0, Number(e.target.value)))} disabled={gameActive}
-                      style={{ flex: 1, background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: "5px", padding: "4px 5px", color: "#FFD700", fontSize: "12px", fontWeight: 700, outline: "none", minWidth: 0 }} />
-                    <button onClick={() => setBetAmount(b => Math.max(1, Math.floor(b / 2)))} disabled={gameActive}
-                      style={{ background: "rgba(255,215,0,0.1)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: "5px", color: "#FFD700", padding: "3px 6px", cursor: gameActive ? "not-allowed" : "pointer", fontSize: "10px", fontWeight: 700, opacity: gameActive ? 0.4 : 1 }}>½</button>
-                    <button onClick={() => setBetAmount(b => Math.min(balance, b * 2))} disabled={gameActive}
-                      style={{ background: "rgba(255,215,0,0.1)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: "5px", color: "#FFD700", padding: "3px 6px", cursor: gameActive ? "not-allowed" : "pointer", fontSize: "10px", fontWeight: 700, opacity: gameActive ? 0.4 : 1 }}>2×</button>
-                  </div>
-                </div>
-                <div style={{ width: "55px", display: "flex", flexDirection: "column", gap: "2px" }}>
-                  <label style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px" }}>Mines</label>
-                  <select value={mineCount} onChange={e => setMineCount(Number(e.target.value))} disabled={gameActive}
-                    style={{ width: "100%", background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: "5px", padding: "4px 3px", color: "#FFD700", fontSize: "12px", fontWeight: 700, outline: "none", cursor: gameActive ? "not-allowed" : "pointer", flex: 1 }}>
-                    {MINE_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              {gameActive && (
-                <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
-                  <div style={{
-                    flex: 1, display: "flex", justifyContent: "space-between", alignItems: "center",
-                    padding: "4px 6px", background: profit > 0 ? "rgba(39,174,96,0.1)" : profit < 0 ? "rgba(231,76,60,0.1)" : "rgba(255,255,255,0.03)",
-                    borderRadius: "5px", border: `1px solid ${profit > 0 ? "rgba(39,174,96,0.3)" : profit < 0 ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.1)"}`,
-                  }}>
-                    <div>
-                      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "7px" }}>Multiplier</div>
-                      <div style={{ color: "#FFD700", fontWeight: 700, fontSize: "13px" }}>{currentMultiplier.toFixed(2)}×</div>
-                    </div>
-                    <div style={{ textAlign: "right" }}>
-                      <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "7px" }}>Profit</div>
-                      <div style={{ color: profit > 0 ? "#27ae60" : profit < 0 ? "#e74c3c" : "#FFD700", fontWeight: 700, fontSize: "12px" }}>
-                        {profit > 0 ? "+" : ""}{profit.toFixed(2)}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ padding: "4px 6px", background: "rgba(255,215,0,0.05)", borderRadius: "5px", border: "1px solid rgba(255,215,0,0.1)", textAlign: "center" }}>
-                    <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "7px" }}>Gems</div>
-                    <div style={{ color: "#FFD700", fontWeight: 700, fontSize: "12px" }}>{gemsCount}</div>
-                  </div>
-                </div>
-              )}
-
-              <div style={{ display: "flex", gap: "4px" }}>
-                {!gameActive ? (
-                  <button onClick={startGame} disabled={betDisabled} style={{
-                    flex: 1, padding: "8px",
-                    background: betDisabled ? "rgba(100,100,100,0.3)" : "linear-gradient(180deg, #FFD700 0%, #FF8C00 100%)",
-                    border: "none", borderRadius: "6px",
-                    color: betDisabled ? "rgba(255,255,255,0.3)" : "#000",
-                    fontSize: "13px", fontWeight: 800, cursor: betDisabled ? "not-allowed" : "pointer",
-                    letterSpacing: "2px", boxShadow: betDisabled ? "none" : "0 4px 15px rgba(255,215,0,0.3)",
-                  }}>BET</button>
-                ) : (
-                  <>
-                    <button onClick={handleRandomPick} disabled={gameOver} style={{
-                      flex: 1, padding: "6px",
-                      background: gameOver ? "rgba(100,100,100,0.2)" : "rgba(138,43,226,0.3)",
-                      border: "1px solid rgba(138,43,226,0.4)", borderRadius: "6px",
-                      color: gameOver ? "rgba(255,255,255,0.3)" : "#fff",
-                      fontSize: "10px", fontWeight: 700, cursor: gameOver ? "not-allowed" : "pointer",
-                    }}>🎲 Random</button>
-                    <button onClick={handleCashout} disabled={cashoutDisabled} style={{
-                      flex: 2, padding: "6px",
-                      background: cashoutDisabled ? "rgba(100,100,100,0.2)" : "linear-gradient(180deg, #27ae60 0%, #1e8449 100%)",
-                      border: "none", borderRadius: "6px",
-                      color: cashoutDisabled ? "rgba(255,255,255,0.3)" : "#fff",
-                      fontSize: "11px", fontWeight: 800, cursor: cashoutDisabled ? "not-allowed" : "pointer",
-                      boxShadow: cashoutDisabled ? "none" : "0 4px 15px rgba(39,174,96,0.3)",
-                    }}>CASHOUT {safeRevealed > 0 && !gameOver ? `$${(betLockedRef.current * currentMultiplier).toFixed(2)}` : ""}</button>
-                  </>
-                )}
-              </div>
-            </div>
+        <div style={{ position: "relative", zIndex: 10, width: "100%", height: "100%", display: "flex", flexDirection: "row", padding: "4px", gap: "4px" }}>
+          <div style={{ width: "42%", minWidth: "160px", maxWidth: "46%", height: "100%", display: "flex", flexDirection: "column", gap: "3px", flexShrink: 0, overflow: "hidden" }}>
+            {renderTopBar(true)}
+            {renderControls(true)}
           </div>
-
-          <div style={{
-            flex: 1, height: "100%",
-            display: "flex", alignItems: "center", justifyContent: "center",
-          }}>
-            <div style={{
-              height: "100%",
-              aspectRatio: "1",
-              maxWidth: "100%",
-              display: "grid",
-              gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
-              gridTemplateRows: `repeat(${GRID_SIZE}, 1fr)`,
-              gap: "3px",
-              padding: "3px",
-              background: "rgba(10,5,30,0.5)",
-              borderRadius: "8px",
-              border: "1px solid rgba(255,215,0,0.15)",
-              boxShadow: "0 8px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
-            }}>
-              {tiles.map((tile, i) => renderTile(tile, i))}
-            </div>
+          <div style={{ flex: 1, height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            {renderGrid(true)}
           </div>
         </div>
-
         {renderOverlays()}
         {renderStyles()}
       </div>
@@ -532,32 +1013,9 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", fontFamily: "'Inter', sans-serif" }}>
       <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.5)" }} />
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.3) 50%, rgba(0,0,0,0.2) 100%)" }} />
-
       {renderBgEffects()}
-
       {showCashoutFlash && <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 70%)", zIndex: 40, pointerEvents: "none", animation: "cashoutFlash 1.5s ease-out forwards" }} />}
-
-      <div style={{
-        position: "relative", zIndex: 50, display: "flex", justifyContent: "space-between", alignItems: "center",
-        padding: mob ? "8px 12px" : "10px 16px",
-        background: "linear-gradient(180deg, rgba(5,2,15,0.95) 0%, rgba(5,2,15,0.7) 100%)",
-        borderBottom: "1px solid rgba(255,215,0,0.15)", flexShrink: 0,
-      }}>
-        <button onClick={onBack} style={{ background: "rgba(15,8,40,0.9)", border: "1px solid rgba(255,215,0,0.3)", borderRadius: "20px", padding: mob ? "6px 12px" : "6px 14px", color: "#fff", cursor: "pointer", fontSize: "13px", display: "flex", alignItems: "center", gap: "4px", backdropFilter: "blur(10px)" }}>
-          <span>←</span><span style={{ fontSize: "11px", fontWeight: 600 }}>Lobby</span>
-        </button>
-        <div style={{ background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))", border: "1px solid rgba(255,215,0,0.4)", borderRadius: "25px", padding: mob ? "5px 14px" : "6px 18px", display: "flex", alignItems: "center", gap: "8px", backdropFilter: "blur(15px)", boxShadow: "0 4px 20px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)" }}>
-          <span style={{ fontSize: mob ? "14px" : "16px" }}>💰</span>
-          <span style={{ color: "#ffd700", fontSize: mob ? "14px" : "16px", fontWeight: "bold", textShadow: "0 0 10px rgba(255,215,0,0.4)" }}>${balance.toFixed(2)}</span>
-        </div>
-        {(storeLastWin || 0) > 0 && (
-          <div style={{ background: "rgba(39,174,96,0.2)", border: "1px solid rgba(39,174,96,0.4)", borderRadius: "20px", padding: mob ? "4px 10px" : "5px 14px", display: "flex", alignItems: "center", gap: "4px" }}>
-            <span style={{ fontSize: "10px", color: "rgba(255,255,255,0.5)" }}>Win</span>
-            <span style={{ color: "#27ae60", fontWeight: 700, fontSize: mob ? "13px" : "14px" }}>+{(storeLastWin || 0).toFixed(2)}</span>
-          </div>
-        )}
-      </div>
-
+      {renderTopBar(false)}
       <div style={{
         position: "relative", zIndex: 10, flex: 1,
         display: "flex", flexDirection: mob ? "column" : "row",
@@ -565,113 +1023,9 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         gap: mob ? "8px" : "20px", padding: mob ? "6px 10px" : "16px",
         overflow: "hidden", minHeight: 0,
       }}>
-        <div style={{
-          width: mob ? "min(85vw, 85vh)" : "500px",
-          aspectRatio: "1",
-          maxWidth: mob ? "500px" : "500px",
-          maxHeight: mob ? "500px" : "500px",
-          display: "grid",
-          gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
-          gap: mob ? "4px" : "8px",
-          padding: mob ? "4px" : "12px",
-          background: "rgba(10,5,30,0.5)",
-          borderRadius: mob ? "12px" : "16px",
-          border: "1px solid rgba(255,215,0,0.15)",
-          boxShadow: "0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
-          flexShrink: 0,
-        }}>
-          {tiles.map((tile, i) => renderTile(tile, i))}
-        </div>
-
-        <div style={{
-          background: "linear-gradient(180deg, rgba(20,12,50,0.95) 0%, rgba(10,6,30,0.98) 100%)",
-          border: "1px solid rgba(255,215,0,0.2)", borderRadius: "12px",
-          padding: mob ? "10px 12px" : "16px",
-          display: "flex", flexDirection: "column", gap: mob ? "8px" : "10px",
-          boxShadow: "0 4px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
-          width: mob ? "100%" : "280px",
-          maxWidth: mob ? "420px" : "280px",
-          flexShrink: 0,
-        }}>
-          <div style={{ display: "flex", gap: "6px", alignItems: "stretch" }}>
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "2px" }}>
-              <label style={{ color: "rgba(255,255,255,0.5)", fontSize: mob ? "10px" : "11px" }}>Bet</label>
-              <div style={{ display: "flex", gap: "4px", flex: 1 }}>
-                <input type="number" value={betAmount} onChange={e => setBetAmount(Math.max(0, Number(e.target.value)))} disabled={gameActive}
-                  style={{ flex: 1, background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: "6px", padding: "6px 8px", color: "#FFD700", fontSize: "14px", fontWeight: 700, outline: "none", minWidth: 0 }} />
-                <button onClick={() => setBetAmount(b => Math.max(1, Math.floor(b / 2)))} disabled={gameActive}
-                  style={{ background: "rgba(255,215,0,0.1)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: "6px", color: "#FFD700", padding: "4px 8px", cursor: gameActive ? "not-allowed" : "pointer", fontSize: "12px", fontWeight: 700, opacity: gameActive ? 0.4 : 1 }}>½</button>
-                <button onClick={() => setBetAmount(b => Math.min(balance, b * 2))} disabled={gameActive}
-                  style={{ background: "rgba(255,215,0,0.1)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: "6px", color: "#FFD700", padding: "4px 8px", cursor: gameActive ? "not-allowed" : "pointer", fontSize: "12px", fontWeight: 700, opacity: gameActive ? 0.4 : 1 }}>2×</button>
-              </div>
-            </div>
-            <div style={{ width: "70px", display: "flex", flexDirection: "column", gap: "2px" }}>
-              <label style={{ color: "rgba(255,255,255,0.5)", fontSize: mob ? "10px" : "11px" }}>Mines</label>
-              <select value={mineCount} onChange={e => setMineCount(Number(e.target.value))} disabled={gameActive}
-                style={{ width: "100%", background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,215,0,0.2)", borderRadius: "6px", padding: "6px 4px", color: "#FFD700", fontSize: "14px", fontWeight: 700, outline: "none", cursor: gameActive ? "not-allowed" : "pointer", flex: 1 }}>
-                {MINE_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </div>
-          </div>
-
-          {gameActive && (
-            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-              <div style={{
-                flex: 1, display: "flex", justifyContent: "space-between", alignItems: "center",
-                padding: "6px 10px", background: profit > 0 ? "rgba(39,174,96,0.1)" : profit < 0 ? "rgba(231,76,60,0.1)" : "rgba(255,255,255,0.03)",
-                borderRadius: "6px", border: `1px solid ${profit > 0 ? "rgba(39,174,96,0.3)" : profit < 0 ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.1)"}`,
-              }}>
-                <div>
-                  <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px" }}>Multiplier</div>
-                  <div style={{ color: "#FFD700", fontWeight: 700, fontSize: mob ? "14px" : "18px" }}>{currentMultiplier.toFixed(2)}×</div>
-                </div>
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px" }}>Profit</div>
-                  <div style={{ color: profit > 0 ? "#27ae60" : profit < 0 ? "#e74c3c" : "#FFD700", fontWeight: 700, fontSize: mob ? "13px" : "16px" }}>
-                    {profit > 0 ? "+" : ""}{profit.toFixed(2)}
-                  </div>
-                </div>
-              </div>
-              <div style={{ padding: "6px 10px", background: "rgba(255,215,0,0.05)", borderRadius: "6px", border: "1px solid rgba(255,215,0,0.1)", textAlign: "center" }}>
-                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px" }}>Gems</div>
-                <div style={{ color: "#FFD700", fontWeight: 700, fontSize: "13px" }}>{gemsCount}</div>
-              </div>
-            </div>
-          )}
-
-          <div style={{ display: "flex", gap: "8px" }}>
-            {!gameActive ? (
-              <button onClick={startGame} disabled={betDisabled} style={{
-                flex: 1, padding: "12px",
-                background: betDisabled ? "rgba(100,100,100,0.3)" : "linear-gradient(180deg, #FFD700 0%, #FF8C00 100%)",
-                border: "none", borderRadius: "10px",
-                color: betDisabled ? "rgba(255,255,255,0.3)" : "#000",
-                fontSize: "16px", fontWeight: 800, cursor: betDisabled ? "not-allowed" : "pointer",
-                letterSpacing: "2px", boxShadow: betDisabled ? "none" : "0 4px 15px rgba(255,215,0,0.3)",
-              }}>BET</button>
-            ) : (
-              <>
-                <button onClick={handleRandomPick} disabled={gameOver} style={{
-                  flex: 1, padding: "10px",
-                  background: gameOver ? "rgba(100,100,100,0.2)" : "rgba(138,43,226,0.3)",
-                  border: "1px solid rgba(138,43,226,0.4)", borderRadius: "8px",
-                  color: gameOver ? "rgba(255,255,255,0.3)" : "#fff",
-                  fontSize: "13px", fontWeight: 700, cursor: gameOver ? "not-allowed" : "pointer",
-                }}>Random</button>
-                <button onClick={handleCashout} disabled={cashoutDisabled} style={{
-                  flex: 2, padding: "10px",
-                  background: cashoutDisabled ? "rgba(100,100,100,0.2)" : "linear-gradient(180deg, #27ae60 0%, #1e8449 100%)",
-                  border: "none", borderRadius: "8px",
-                  color: cashoutDisabled ? "rgba(255,255,255,0.3)" : "#fff",
-                  fontSize: "14px", fontWeight: 800, cursor: cashoutDisabled ? "not-allowed" : "pointer",
-                  letterSpacing: "1px", boxShadow: cashoutDisabled ? "none" : "0 4px 15px rgba(39,174,96,0.3)",
-                }}>CASHOUT {safeRevealed > 0 && !gameOver ? `$${(betLockedRef.current * currentMultiplier).toFixed(2)}` : ""}</button>
-              </>
-            )}
-          </div>
-        </div>
+        {renderGrid(false)}
+        {renderControls(false)}
       </div>
-
       {renderOverlays()}
       {renderStyles()}
     </div>
