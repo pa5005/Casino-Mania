@@ -202,7 +202,6 @@ const GAME_IMAGES = [
   "/images/slots/frame.png",
   "/images/slots/spin_button.png",
   "/images/neon-dragon-bg.webp",
-  "/images/slots/dragon-frame.webp",
 ];
 
 export default function SlotGame2D({ onBack }: { onBack: () => void }) {
@@ -1007,27 +1006,18 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             position: "relative",
           }}>
             {(() => {
-              const frameExtend = isRotatedMobile ? 16 : isMobile ? 22 : 34;
+              const bw = isRotatedMobile ? 3 : isMobile ? 4 : 6;
               const glowSize = isRotatedMobile ? 8 : isMobile ? 12 : 18;
               return (
-                <>
-                  <img
-                    src="/images/slots/dragon-frame.webp"
-                    alt=""
-                    draggable={false}
-                    style={{
-                      position: "absolute",
-                      top: `-${frameExtend}px`,
-                      left: `-${frameExtend}px`,
-                      width: `calc(100% + ${frameExtend * 2}px)`,
-                      height: `calc(100% + ${frameExtend * 2}px)`,
-                      pointerEvents: "none",
-                      zIndex: 14,
-                      objectFit: "fill",
-                      filter: `drop-shadow(0 0 ${glowSize}px rgba(255,215,0,0.5))`,
-                    }}
-                  />
-                </>
+                <div style={{
+                  position: "absolute",
+                  top: 0, left: 0, width: "100%", height: "100%",
+                  pointerEvents: "none", zIndex: 13,
+                  borderRadius: isMobile ? "4px" : "6px",
+                  border: `${bw}px solid`,
+                  borderImage: "linear-gradient(180deg, #ffd700 0%, #b8860b 25%, #ffd700 50%, #daa520 75%, #ffd700 100%) 1",
+                  boxShadow: `0 0 ${glowSize}px rgba(255,215,0,0.5), inset 0 0 ${glowSize}px rgba(255,215,0,0.2)`,
+                }} />
               );
             })()}
             <div style={{
