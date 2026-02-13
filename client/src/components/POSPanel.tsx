@@ -643,55 +643,7 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
                 }
               };
 
-              const adminLogin = localStorage.getItem("pos_username") || "Admin";
-              const adminExpanded = expandedDistributors.has(-1);
-              const totalBalance = shops.reduce((sum, s) => sum + s.balance, 0);
-              const ri = rowIdx++;
-              rows.push(
-                <tr key="admin-root" style={{
-                  background: "rgba(138,43,226,0.08)",
-                  transition: "background 0.15s",
-                }}>
-                  <td style={{ ...tdStyle, color: "#fff", fontWeight: 700, paddingLeft: "14px" }}>
-                    <span
-                      onClick={() => shops.length > 0 && toggleDistributor(-1)}
-                      style={{ cursor: shops.length > 0 ? "pointer" : "default", display: "inline-flex", alignItems: "center", gap: "6px" }}
-                    >
-                      {shops.length > 0 && (
-                        <span style={toggleBtnStyle}>
-                          {adminExpanded ? "−" : "+"}
-                        </span>
-                      )}
-                      {adminLogin}
-                    </span>
-                  </td>
-                  <td style={tdStyle}>
-                    <span style={{
-                      padding: "4px 10px",
-                      borderRadius: "12px",
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                      background: "rgba(155,89,182,0.2)",
-                      color: "#9b59b6",
-                    }}>
-                      Admin
-                    </span>
-                  </td>
-                  <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>—</td>
-                  <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>—</td>
-                  <td style={{ ...tdStyle, color: totalBalance > 0 ? "#2ecc71" : totalBalance < 0 ? "#e74c3c" : "#ffd700", fontWeight: 700 }}>
-                    ${formatMoney(totalBalance)}
-                  </td>
-                  <td style={tdStyle}></td>
-                  <td style={tdStyle}></td>
-                  <td style={tdStyle}></td>
-                  <td style={tdStyle}></td>
-                </tr>
-              );
-
-              if (adminExpanded) {
-                renderTree(rootItems, 1);
-              }
+              renderTree(rootItems, 0);
               return rows;
             })()}
           </tbody>
