@@ -395,19 +395,19 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
 
   const renderGrid = () => {
     const gridContainerStyle: React.CSSProperties = rm ? {
-      flex: 1,
       height: "100%",
-      minWidth: 0,
-      minHeight: 0,
+      aspectRatio: "1",
+      maxHeight: "100%",
       display: "grid",
       gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
       gridTemplateRows: `repeat(${GRID_SIZE}, 1fr)`,
-      gap: "3px",
-      padding: "3px",
+      gap: "2px",
+      padding: "2px",
       background: "rgba(10,5,30,0.5)",
       borderRadius: "8px",
       border: "1px solid rgba(255,215,0,0.15)",
       boxShadow: "0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
+      flexShrink: 0,
     } : mob ? {
       width: "min(85vw, 85vh)",
       aspectRatio: "1",
@@ -650,9 +650,9 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         flexDirection: rm ? "row" : mob ? "column" : "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: rm ? "6px" : mob ? "8px" : "20px",
-        padding: rm ? "4px 6px" : mob ? "6px 10px" : "16px",
-        overflow: rm ? "hidden" : "auto",
+        gap: rm ? "8px" : mob ? "8px" : "20px",
+        padding: rm ? "4px 8px" : mob ? "6px 10px" : "16px",
+        overflow: "hidden",
         minHeight: 0,
       }}>
         {rm && renderControlPanel()}

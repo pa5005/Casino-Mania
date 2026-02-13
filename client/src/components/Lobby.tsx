@@ -631,19 +631,22 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
 
           <div
             ref={scrollRef}
+            data-allow-scroll
+            className="scrollable-content"
             style={{
               display: "flex",
               gap: "clamp(8px, 1.5vh, 18px)",
               padding: "clamp(4px, 1.5vh, 25px) clamp(40px, 6vw, 50px)",
-              overflowX: "auto",
+              overflowX: "scroll",
               scrollSnapType: "x mandatory",
               scrollbarWidth: "none",
-              msOverflowStyle: "none",
               WebkitOverflowScrolling: "touch",
+              touchAction: "pan-x",
+              cursor: "grab",
             }}
           >
             {filteredGames.map((game, i) => (
-              <div key={game.id} style={{ scrollSnapAlign: "center" }}>
+              <div key={game.id} data-allow-scroll style={{ scrollSnapAlign: "center", touchAction: "pan-x", pointerEvents: "auto" }}>
                 <GameCardItem game={game} onPlay={() => onStartGame(game.id)} index={i} />
               </div>
             ))}
