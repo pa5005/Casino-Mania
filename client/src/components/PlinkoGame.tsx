@@ -48,6 +48,23 @@ interface Ball {
   rows: number;
 }
 
+interface PegHit {
+  row: number;
+  col: number;
+  time: number;
+}
+
+interface SlotFlash {
+  slot: number;
+  time: number;
+}
+
+const ROW_DURATION = 150;
+const SETTLE_DURATION = 250;
+const PEG_GLOW_DURATION = 300;
+const SLOT_FLASH_DURATION = 600;
+const TRAIL_LENGTH = 5;
+
 export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
   const { playHit, playSuccess } = useAudio();
@@ -67,6 +84,10 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const ballsRef = useRef<Ball[]>([]);
   const timeoutsRef = useRef<number[]>([]);
   const mountedRef = useRef(true);
+  const pegHitsRef = useRef<PegHit[]>([]);
+  const slotFlashesRef = useRef<SlotFlash[]>([]);
+  const trailsRef = useRef<Map<number, { x: number; y: number }[]>>(new Map());
+  const wobbleRef = useRef<Map<number, number[]>>(new Map());
 
   const multipliers = useMemo(() => {
     return MULTIPLIER_TABLES[difficulty][rows] || MULTIPLIER_TABLES[difficulty][16];
@@ -86,11 +107,11 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
 
   const getPegPositions = useCallback((w: number, h: number) => {
     const pegs: { x: number; y: number; row: number; col: number }[] = [];
-    const topPadding = h * 0.06;
-    const bottomPadding = h * 0.12;
+    const topPadding = h * 0.05;
+    const bottomPadding = h * 0.13;
     const availH = h - topPadding - bottomPadding;
     const rowSpacing = availH / rows;
-    const pegAreaWidth = w * 0.85;
+    const pegAreaWidth = w * 0.92;
 
     for (let r = 0; r < rows; r++) {
       const numPegs = r + 3;
@@ -135,16 +156,23 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       id: ballIdRef.current++,
       path,
       finalSlot,
-      startTime: Date.now(),
+      startTime: performance.now(),
       rows,
     };
 
+    const wobbles: number[] = [];
+    for (let i = 0; i < rows; i++) {
+      wobbles.push((Math.random() - 0.5) * 0.3);
+    }
+    wobbleRef.current.set(newBall.id, wobbles);
+
     ballsRef.current = [...ballsRef.current, newBall];
+    trailsRef.current.set(newBall.id, []);
 
     const mult = multipliers[finalSlot] || 1;
     const winAmount = betAmount * mult;
 
-    const totalDelay = rows * 80 + 200;
+    const totalDelay = rows * ROW_DURATION + SETTLE_DURATION + 100;
     const tid = window.setTimeout(() => {
       if (!mountedRef.current) return;
       useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
@@ -159,7 +187,12 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       setLastWin(winAmount);
       setLastMult(mult);
       setHistory(prev => [{ mult, won: mult >= 1 }, ...prev].slice(0, 15));
+
+      slotFlashesRef.current.push({ slot: finalSlot, time: performance.now() });
+
       ballsRef.current = ballsRef.current.filter(b => b.id !== newBall.id);
+      trailsRef.current.delete(newBall.id);
+      wobbleRef.current.delete(newBall.id);
     }, totalDelay);
     timeoutsRef.current.push(tid);
   }, [betAmount, rows, multipliers, generatePath, playHit, playSuccess]);
@@ -175,8 +208,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     canvas.height = canvasSize.h * dpr;
     ctx.scale(dpr, dpr);
 
-    const draw = () => {
-      const now = Date.now();
+    const draw = (timestamp: number) => {
       const w = canvasSize.w;
       const h = canvasSize.h;
 
@@ -192,8 +224,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       ctx.beginPath();
       const triTopX = w / 2;
       const triTopY = topPadding - 15;
-      const triBottomY = h - canvasSize.h * 0.1;
-      const triWidth = pegAreaWidth * 0.55;
+      const triBottomY = h - h * 0.02;
       const triBotWidth = pegAreaWidth * 0.52 + (rows + 2) * (pegAreaWidth / (rows + 4));
       ctx.moveTo(triTopX, triTopY);
       ctx.lineTo(triTopX - triBotWidth / 2, triBottomY);
@@ -205,111 +236,295 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      const pegRadius = Math.max(2.5, Math.min(4, w / 150));
+      pegHitsRef.current = pegHitsRef.current.filter(ph => timestamp - ph.time < PEG_GLOW_DURATION);
+      slotFlashesRef.current = slotFlashesRef.current.filter(sf => timestamp - sf.time < SLOT_FLASH_DURATION);
+
+      const pegRadius = Math.max(3, Math.min(5, w / 120));
+      const hitMap = new Map<string, number>();
+      pegHitsRef.current.forEach(ph => {
+        const key = `${ph.row}_${ph.col}`;
+        const existing = hitMap.get(key);
+        if (!existing || ph.time > existing) {
+          hitMap.set(key, ph.time);
+        }
+      });
+
       pegs.forEach(peg => {
+        const key = `${peg.row}_${peg.col}`;
+        const hitTime = hitMap.get(key);
+        const isHit = hitTime !== undefined;
+        const hitFade = isHit ? 1 - (timestamp - hitTime) / PEG_GLOW_DURATION : 0;
+
+        if (isHit && hitFade > 0) {
+          ctx.save();
+          ctx.shadowColor = `rgba(255, 215, 0, ${hitFade * 0.8})`;
+          ctx.shadowBlur = 15 * hitFade;
+          ctx.beginPath();
+          ctx.arc(peg.x, peg.y, pegRadius + 3 * hitFade, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 215, 0, ${hitFade * 0.4})`;
+          ctx.fill();
+          ctx.restore();
+        }
+
         ctx.beginPath();
         ctx.arc(peg.x, peg.y, pegRadius, 0, Math.PI * 2);
         const grd = ctx.createRadialGradient(peg.x, peg.y, 0, peg.x, peg.y, pegRadius);
-        grd.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-        grd.addColorStop(1, "rgba(200, 180, 255, 0.6)");
+        if (isHit && hitFade > 0) {
+          grd.addColorStop(0, `rgba(255, 245, 200, ${0.95 + hitFade * 0.05})`);
+          grd.addColorStop(1, `rgba(255, 215, 0, ${0.6 + hitFade * 0.4})`);
+        } else {
+          grd.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+          grd.addColorStop(1, "rgba(200, 180, 255, 0.6)");
+        }
         ctx.fillStyle = grd;
         ctx.fill();
-        ctx.shadowColor = "rgba(138, 43, 226, 0.4)";
-        ctx.shadowBlur = 6;
-        ctx.fill();
-        ctx.shadowBlur = 0;
       });
 
-      const ballRadius = Math.max(5, Math.min(9, w / 70));
+      const getPegXForRowCol = (row: number, col: number) => {
+        const numPegs = row + 3;
+        const spacing = pegAreaWidth / (numPegs + 1);
+        const startX = (w - pegAreaWidth) / 2 + spacing;
+        return startX + col * spacing;
+      };
+
+      const getPegY = (row: number) => {
+        return topPadding + row * rowSpacing;
+      };
+
+      const ballRadius = Math.max(6, Math.min(11, w / 60));
       const currentBalls = ballsRef.current;
+
       currentBalls.forEach(ball => {
-        const stepDuration = 80;
-        const ballElapsed = now - ball.startTime;
-        const currentStep = Math.floor(ballElapsed / stepDuration);
+        const elapsed = timestamp - ball.startTime;
         const ballRows = ball.rows;
+        const wobbles = wobbleRef.current.get(ball.id) || [];
 
-        if (currentStep < 0) return;
+        let cumCol = 0;
+        const positions: { x: number; y: number }[] = [];
+        const startX = w / 2;
+        const startY = topPadding - 25;
+        positions.push({ x: startX, y: startY });
 
-        let bx = w / 2;
-        let by = topPadding - 20;
-
-        const pegSpacingForRow = (row: number) => {
-          const numPegs = row + 3;
-          return pegAreaWidth / (numPegs + 1);
-        };
-
-        const stepProgress = Math.min((ballElapsed % stepDuration) / stepDuration, 1);
-        const easedProgress = stepProgress < 0.5
-          ? 2 * stepProgress * stepProgress
-          : 1 - Math.pow(-2 * stepProgress + 2, 2) / 2;
-
-        const completedSteps = Math.min(currentStep, ballRows);
-
-        let cumX = w / 2;
-        for (let s = 0; s < completedSteps && s < ball.path.length; s++) {
-          const dir = ball.path[s];
-          const spacing = pegSpacingForRow(s);
-          cumX += (dir === 0 ? -1 : 1) * spacing * 0.5;
+        for (let r = 0; r < ballRows; r++) {
+          cumCol += ball.path[r];
+          const px = getPegXForRowCol(r, cumCol);
+          const py = getPegY(r);
+          positions.push({ x: px, y: py });
         }
 
-        if (completedSteps < ballRows && completedSteps < ball.path.length) {
-          let px = w / 2;
-          for (let s = 0; s < completedSteps; s++) {
-            const dir = ball.path[s];
-            px += (dir === 0 ? -1 : 1) * pegSpacingForRow(s) * 0.5;
+        const lastRowNumPegs = ballRows + 2;
+        const lastRowSpacing = pegAreaWidth / (lastRowNumPegs + 1);
+        const lastRowStartX = (w - pegAreaWidth) / 2 + lastRowSpacing;
+        const slotH = Math.min(28, h * 0.045);
+        const slotY = h - h * 0.13 + slotH * 0.5 + 4;
+        const finalX = lastRowStartX + ball.finalSlot * lastRowSpacing + lastRowSpacing / 2;
+        const finalY = slotY;
+        positions.push({ x: finalX, y: finalY });
+
+        const totalRows = ballRows + 1;
+        const totalAnimTime = ballRows * ROW_DURATION + SETTLE_DURATION;
+        const clampedElapsed = Math.min(elapsed, totalAnimTime);
+
+        let bx = startX;
+        let by = startY;
+
+        let currentRow = 0;
+        let rowElapsed = clampedElapsed;
+
+        for (let r = 0; r < totalRows; r++) {
+          const thisDur = r < ballRows ? ROW_DURATION : SETTLE_DURATION;
+          if (rowElapsed <= thisDur) {
+            const t = rowElapsed / thisDur;
+
+            const fromPos = positions[r];
+            const toPos = positions[r + 1];
+
+            const easeT = t;
+            bx = fromPos.x + (toPos.x - fromPos.x) * easeT;
+
+            const wobble = r < wobbles.length ? wobbles[r] : 0;
+            bx += Math.sin(t * Math.PI * 2) * wobble * 3;
+
+            const linearY = fromPos.y + (toPos.y - fromPos.y) * t;
+            const gravityAccel = 0.6;
+            by = linearY + gravityAccel * (t * t - t) * (toPos.y - fromPos.y) * 0.3;
+
+            if (t > 0.85 && r < ballRows) {
+              const bounceT = (t - 0.85) / 0.15;
+              const bounceAmount = Math.sin(bounceT * Math.PI) * 4;
+              by -= bounceAmount;
+              bx += Math.sin(bounceT * Math.PI * 2) * 1.5 * (ball.path[r] === 0 ? -1 : 1);
+            }
+
+            currentRow = r;
+            break;
           }
-          const nextDir = ball.path[completedSteps];
-          const nextSpacing = pegSpacingForRow(completedSteps);
-          const nextX = px + (nextDir === 0 ? -1 : 1) * nextSpacing * 0.5;
+          rowElapsed -= thisDur;
+          currentRow = r + 1;
+        }
 
-          bx = px + (nextX - px) * easedProgress;
-          const prevY = completedSteps === 0 ? topPadding - 20 : topPadding + (completedSteps - 1) * rowSpacing;
-          const nextY = topPadding + completedSteps * rowSpacing;
-          by = prevY + (nextY - prevY) * easedProgress;
+        if (clampedElapsed >= totalAnimTime) {
+          bx = positions[totalRows].x;
+          by = positions[totalRows].y;
+        }
 
-          const bounceY = Math.sin(easedProgress * Math.PI) * -8;
-          by += bounceY;
-        } else {
-          bx = cumX;
-          by = topPadding + (completedSteps - 1) * rowSpacing;
-
-          if (completedSteps >= ballRows) {
-            const slotY = h - canvasSize.h * 0.08;
-            by = by + (slotY - by) * Math.min((ballElapsed - ballRows * stepDuration) / 200, 1);
+        const completedRow = Math.floor(clampedElapsed / ROW_DURATION);
+        if (completedRow > 0 && completedRow <= ballRows) {
+          const rowTime = completedRow * ROW_DURATION;
+          const timeSinceHit = clampedElapsed - rowTime;
+          if (timeSinceHit < 30) {
+            let hitCol = 0;
+            for (let s = 0; s < completedRow; s++) {
+              hitCol += ball.path[s];
+            }
+            const alreadyExists = pegHitsRef.current.some(
+              ph => ph.row === completedRow - 1 && ph.col === hitCol && timestamp - ph.time < PEG_GLOW_DURATION
+            );
+            if (!alreadyExists) {
+              pegHitsRef.current.push({ row: completedRow - 1, col: hitCol, time: timestamp });
+            }
           }
         }
 
-        const glowGrd = ctx.createRadialGradient(bx, by, 0, bx, by, ballRadius * 3);
-        glowGrd.addColorStop(0, "rgba(255, 215, 0, 0.3)");
+        const trail = trailsRef.current.get(ball.id);
+        if (trail) {
+          trail.push({ x: bx, y: by });
+          if (trail.length > TRAIL_LENGTH) {
+            trail.splice(0, trail.length - TRAIL_LENGTH);
+          }
+
+          for (let t = 0; t < trail.length - 1; t++) {
+            const alpha = ((t + 1) / trail.length) * 0.3;
+            const trailRadius = ballRadius * ((t + 1) / trail.length) * 0.7;
+            ctx.beginPath();
+            ctx.arc(trail[t].x, trail[t].y, trailRadius, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255, 215, 0, ${alpha})`;
+            ctx.fill();
+          }
+        }
+
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.3)";
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetX = 2;
+        ctx.shadowOffsetY = 4;
+        ctx.beginPath();
+        ctx.arc(bx, by + 2, ballRadius * 0.9, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.15)";
+        ctx.fill();
+        ctx.restore();
+
+        const glowGrd = ctx.createRadialGradient(bx, by, 0, bx, by, ballRadius * 4);
+        glowGrd.addColorStop(0, "rgba(255, 215, 0, 0.4)");
+        glowGrd.addColorStop(0.5, "rgba(255, 215, 0, 0.15)");
         glowGrd.addColorStop(1, "rgba(255, 215, 0, 0)");
         ctx.fillStyle = glowGrd;
-        ctx.fillRect(bx - ballRadius * 3, by - ballRadius * 3, ballRadius * 6, ballRadius * 6);
+        ctx.beginPath();
+        ctx.arc(bx, by, ballRadius * 4, 0, Math.PI * 2);
+        ctx.fill();
 
+        ctx.save();
+        ctx.shadowColor = "rgba(255, 215, 0, 0.7)";
+        ctx.shadowBlur = 15;
         ctx.beginPath();
         ctx.arc(bx, by, ballRadius, 0, Math.PI * 2);
-        const ballGrd = ctx.createRadialGradient(bx - 2, by - 2, 0, bx, by, ballRadius);
-        ballGrd.addColorStop(0, "#FFE44D");
+        const ballGrd = ctx.createRadialGradient(bx - ballRadius * 0.3, by - ballRadius * 0.3, 0, bx, by, ballRadius);
+        ballGrd.addColorStop(0, "#FFF8DC");
+        ballGrd.addColorStop(0.3, "#FFE44D");
         ballGrd.addColorStop(0.7, "#FFD700");
         ballGrd.addColorStop(1, "#B8860B");
         ctx.fillStyle = ballGrd;
-        ctx.shadowColor = "rgba(255, 215, 0, 0.6)";
-        ctx.shadowBlur = 12;
         ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+        ctx.lineWidth = 1.2;
         ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(bx - ballRadius * 0.25, by - ballRadius * 0.25, ballRadius * 0.35, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+        ctx.fill();
       });
+
+      const mults = MULTIPLIER_TABLES[difficulty][rows] || MULTIPLIER_TABLES[difficulty][16];
+      const numSlots = mults.length;
+      const lastRowNumPegs = rows + 2;
+      const lastRowSpacing = pegAreaWidth / (lastRowNumPegs + 1);
+      const lastRowStartX = (w - pegAreaWidth) / 2 + lastRowSpacing;
+      const slotH = Math.min(28, h * 0.045);
+      const slotY = h - h * 0.13 + slotH * 0.5 + 4;
+
+      const flashMap = new Map<number, number>();
+      slotFlashesRef.current.forEach(sf => {
+        const existing = flashMap.get(sf.slot);
+        if (!existing || sf.time > existing) {
+          flashMap.set(sf.slot, sf.time);
+        }
+      });
+
+      for (let i = 0; i < numSlots; i++) {
+        const centerX = lastRowStartX + i * lastRowSpacing + lastRowSpacing / 2;
+        const slotW = lastRowSpacing * 0.9;
+        const sx = centerX - slotW / 2;
+        const color = getMultiplierColor(mults[i]);
+
+        const flashTime = flashMap.get(i);
+        const isFlashing = flashTime !== undefined;
+        const flashFade = isFlashing ? 1 - (timestamp - flashTime) / SLOT_FLASH_DURATION : 0;
+
+        ctx.save();
+        if (isFlashing && flashFade > 0) {
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 12 * flashFade;
+        }
+
+        const radius = 3;
+        const x = sx + 1;
+        const y2 = slotY;
+        const sw = slotW - 2;
+
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y2);
+        ctx.lineTo(x + sw - radius, y2);
+        ctx.quadraticCurveTo(x + sw, y2, x + sw, y2 + radius);
+        ctx.lineTo(x + sw, y2 + slotH - radius);
+        ctx.quadraticCurveTo(x + sw, y2 + slotH, x + sw - radius, y2 + slotH);
+        ctx.lineTo(x + radius, y2 + slotH);
+        ctx.quadraticCurveTo(x, y2 + slotH, x, y2 + slotH - radius);
+        ctx.lineTo(x, y2 + radius);
+        ctx.quadraticCurveTo(x, y2, x + radius, y2);
+        ctx.closePath();
+
+        let fillColor = color;
+        if (isFlashing && flashFade > 0) {
+          const r2 = parseInt(color.slice(1, 3), 16);
+          const g = parseInt(color.slice(3, 5), 16);
+          const b = parseInt(color.slice(5, 7), 16);
+          const brighten = Math.floor(flashFade * 80);
+          fillColor = `rgb(${Math.min(255, r2 + brighten)}, ${Math.min(255, g + brighten)}, ${Math.min(255, b + brighten)})`;
+        }
+        ctx.fillStyle = fillColor;
+        ctx.fill();
+        ctx.restore();
+
+        const multText = mults[i] >= 100 ? `${mults[i]}` : `${mults[i]}×`;
+        const fontSize = Math.max(7, Math.min(11, sw * 0.45));
+        ctx.font = `900 ${fontSize}px 'Inter', sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = mults[i] >= 5 ? "#000" : "#fff";
+        ctx.fillText(multText, x + sw / 2, y2 + slotH / 2);
+      }
 
       animFrameRef.current = requestAnimationFrame(draw);
     };
 
-    draw();
+    animFrameRef.current = requestAnimationFrame(draw);
 
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [canvasSize, rows, getPegPositions]);
+  }, [canvasSize, rows, difficulty, getPegPositions]);
 
   const [vw, setVw] = useState(() => typeof window !== "undefined" ? window.innerWidth : 800);
   const [vh, setVh] = useState(() => typeof window !== "undefined" ? window.innerHeight : 600);
@@ -331,11 +546,6 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     driftX: -20 + Math.random() * 40,
     color: ["#ffd700", "#ff69b4", "#8a2be2", "#4a9eff"][Math.floor(Math.random() * 4)],
   })), []);
-
-  const slotWidth = useMemo(() => {
-    const count = multipliers.length;
-    return Math.max(20, Math.min(50, (canvasSize.w * 0.85) / count - 2));
-  }, [multipliers.length, canvasSize.w]);
 
   return (
     <div style={{
@@ -566,9 +776,10 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
               padding: isRotatedMobile ? "12px" : "14px",
               borderRadius: "10px",
               border: "none",
-              background: betAmount > balance
-                ? "rgba(100,100,100,0.3)"
+              backgroundImage: betAmount > balance
+                ? "none"
                 : "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)",
+              backgroundColor: betAmount > balance ? "rgba(100,100,100,0.3)" : undefined,
               backgroundSize: "200% 100%",
               animation: betAmount <= balance ? "plinkoBtnShimmer 3s linear infinite" : "none",
               color: betAmount > balance ? "rgba(255,255,255,0.4)" : "#1a0533",
@@ -668,33 +879,6 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                 display: "block",
               }}
             />
-          </div>
-
-          <div data-allow-scroll style={{
-            display: "flex",
-            justifyContent: "center",
-            gap: "2px",
-            padding: isRotatedMobile ? "4px 2px" : "8px 4px",
-            flexShrink: 0,
-            overflowX: "auto",
-          }}>
-            {multipliers.map((mult, i) => (
-              <div key={i} style={{
-                minWidth: `${Math.max(18, slotWidth - 4)}px`,
-                padding: isRotatedMobile ? "4px 2px" : "6px 3px",
-                borderRadius: "4px",
-                background: `${getMultiplierColor(mult)}`,
-                color: mult >= 5 ? "#000" : "#fff",
-                fontSize: isRotatedMobile ? "8px" : isMobile ? "9px" : "11px",
-                fontWeight: 900,
-                textAlign: "center",
-                boxShadow: `0 2px 8px ${getMultiplierColor(mult)}40`,
-                transition: "all 0.2s ease",
-                textShadow: mult >= 5 ? "none" : "0 1px 2px rgba(0,0,0,0.5)",
-              }}>
-                {mult}×
-              </div>
-            ))}
           </div>
         </div>
       </div>
