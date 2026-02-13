@@ -370,13 +370,26 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
       height: "100%",
       position: "relative",
       overflow: "hidden",
-      background: "linear-gradient(135deg, #1a0533 0%, #2d1150 30%, #1e0a3a 60%, #0d0520 100%)",
+      background: "#0d0520",
       fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
       animation: bigShake ? "diceShake 0.4s ease-in-out" : "none",
       transform: bigShake ? undefined : "translateZ(0)",
     }}>
+      <div style={{
+        position: "absolute", inset: 0,
+        backgroundImage: "url(/images/dice-bg.webp)",
+        backgroundSize: "cover",
+        backgroundPosition: "center 45%",
+        filter: "brightness(0.4) saturate(1.3)",
+      }} />
+      <div style={{
+        position: "absolute", inset: 0,
+        background: "radial-gradient(ellipse at 50% 40%, rgba(10,5,30,0.2) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.7) 100%)",
+        pointerEvents: "none",
+      }} />
+
       {bgParticles.map((p, i) => (
         <div key={i} style={{
           position: "absolute",
