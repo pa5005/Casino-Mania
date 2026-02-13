@@ -64,6 +64,14 @@ const GAMES: GameCard[] = [
     tagColor: "#ff69b4",
   },
   {
+    id: "plinko",
+    title: "Plinko",
+    subtitle: "Drop & Win",
+    image: "/images/game-plinko.png",
+    tag: "NEW",
+    tagColor: "#e91e63",
+  },
+  {
     id: "spin-fortune",
     title: "Spin",
     subtitle: "Fortune",
