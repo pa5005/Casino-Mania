@@ -82,6 +82,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const [trailPositions, setTrailPositions] = useState<number[]>([]);
   const [indicatorInSafe, setIndicatorInSafe] = useState(false);
   const [multBounce, setMultBounce] = useState(false);
+  const [shakeOffset, setShakeOffset] = useState({ x: 0, y: 0 });
 
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef(0);
@@ -168,10 +169,17 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   }, []);
 
   const startRound = useCallback(() => {
-    if (bet > balance || bet <= 0) return;
+    if (gameStateRef.current !== "idle" && gameStateRef.current !== "cashed_out" && gameStateRef.current !== "failure") return;
+    const { balance: currentBal, bet: currentBet } = useSlots.getState();
+    if (currentBet > currentBal || currentBet <= 0) return;
+    gameStateRef.current = "spinning";
     autoUnmute();
-    useSlots.setState(s => ({ balance: s.balance - bet }));
-    betLockedRef.current = bet;
+    if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+    useSlots.setState(s => ({ balance: Math.round((s.balance - currentBet) * 100) / 100 }));
+    betLockedRef.current = currentBet;
+    streakRef.current = 0;
+    setStreak(0);
+    hitProcessingRef.current = false;
 
     const szStart = Math.random() * 360;
     safeZoneStartRef.current = szStart;
@@ -236,11 +244,15 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     };
 
     rafRef.current = requestAnimationFrame(animate);
-  }, [bet, balance, autoUnmute, playReelSpin, playWhoosh]);
+  }, [autoUnmute, playReelSpin, playWhoosh]);
+
+  const hitProcessingRef = useRef(false);
 
   const handleHit = useCallback(() => {
     const gs = gameStateRef.current;
     if (gs !== "spinning") return;
+    if (hitProcessingRef.current) return;
+    hitProcessingRef.current = true;
 
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
@@ -266,7 +278,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
 
     if (!inside && angleDiff(angle, effectiveSzStart + effectiveSzAngle / 2) < NEAR_MISS_DEG * 1.5) {
       setNearMiss(true);
-      setTimeout(() => setNearMiss(false), 600);
+      addTimeout(() => setNearMiss(false), 600);
     }
 
     if (inside) {
@@ -304,6 +316,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       addTimeout(() => {
         if (!mountedRef.current) return;
         if (gameStateRef.current !== "success") return;
+        hitProcessingRef.current = false;
         setGameState("spinning");
         lastTimeRef.current = 0;
         whooshPlayedRef.current = false;
@@ -322,7 +335,9 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
           const dt = Math.min((timestamp - lastTimeRef.current) / 1000, 0.05);
           lastTimeRef.current = timestamp;
 
-          const sv = roundRef.current > 0 ? 1 + (Math.random() - 0.5) * 0.1 : 1;
+          const rr = roundRef.current;
+          const jj = rr > 2 ? 0.18 : rr > 0 ? 0.1 : 0;
+          const sv = 1 + (Math.random() - 0.5) * jj;
           const na = (indicatorRef.current + speedRef.current * sv * dt) % 360;
           indicatorRef.current = na;
           trailRef.current = [na, ...trailRef.current.slice(0, 4)];
@@ -343,6 +358,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       setGameState("failure");
       setShowFailFlash(true);
       setShaking(true);
+      setShakeOffset({ x: (Math.random() - 0.5) * 8, y: (Math.random() - 0.5) * 8 });
 
       const wouldHaveWon = betLockedRef.current * multiplierRef.current;
       if (multiplierRef.current > 1) {
@@ -370,8 +386,13 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
         if (autoPlayRef.current) {
           addTimeout(() => {
             if (!mountedRef.current) return;
-            const bal = useSlots.getState().balance;
-            if (bal >= betLockedRef.current && betLockedRef.current > 0) startRound();
+            const { balance: bal, bet: currentBet } = useSlots.getState();
+            if (bal >= currentBet && currentBet > 0) {
+              startRound();
+            } else {
+              setAutoPlay(false);
+              autoPlayRef.current = false;
+            }
           }, 1000);
         }
       }, 1500);
@@ -382,11 +403,12 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     const gs = gameStateRef.current;
     if (gs !== "spinning" && gs !== "success") return;
     if (multiplierRef.current < 1.0) return;
+    gameStateRef.current = "cashed_out";
 
     if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
 
-    const winAmount = betLockedRef.current * multiplierRef.current;
-    useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
+    const winAmount = Math.round(betLockedRef.current * multiplierRef.current * 100) / 100;
+    useSlots.setState(s => ({ balance: Math.round((s.balance + winAmount) * 100) / 100, lastWin: winAmount }));
     setLastWinAmount(winAmount);
     setMultiplierHistory(prev => [multiplierRef.current, ...prev].slice(0, 10));
 
@@ -402,8 +424,13 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       if (autoPlayRef.current) {
         addTimeout(() => {
           if (!mountedRef.current) return;
-          const bal = useSlots.getState().balance;
-          if (bal >= betLockedRef.current && betLockedRef.current > 0) startRound();
+          const { balance: bal, bet: currentBet } = useSlots.getState();
+          if (bal >= currentBet && currentBet > 0) {
+            startRound();
+          } else {
+            setAutoPlay(false);
+            autoPlayRef.current = false;
+          }
         }, 1500);
       }
     }, 2500);
@@ -441,7 +468,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       background: "linear-gradient(135deg, #050520 0%, #0a0a35 40%, #15082e 70%, #080825 100%)",
       fontFamily: "'Inter', sans-serif",
       display: "flex", flexDirection: "column",
-      transform: shaking ? `translate(${(Math.random()-0.5)*8}px, ${(Math.random()-0.5)*8}px) translateZ(0)` : "translateZ(0)",
+      transform: shaking ? `translate(${shakeOffset.x}px, ${shakeOffset.y}px) translateZ(0)` : "translateZ(0)",
       willChange: shaking ? "transform" : "auto",
       contain: "layout style paint",
     }}>
