@@ -1,0 +1,220 @@
+🐔💥 Development Brief — Chicken Crash Game
+Objective
+
+Build a Crash-style gambling game where a cartoon chicken flies upward as the multiplier increases, and explodes at a randomly determined crash point.
+
+Use the following SVG assets:
+
+Idle:
+https://images.crypto-games.mobi/slots/idlecheckn.svg
+
+Flying:
+https://images.crypto-games.mobi/slots/fly%20checkin.svg
+
+Panic (before crash):
+https://images.crypto-games.mobi/slots/panic.svg
+
+Explosion:
+https://images.crypto-games.mobi/slots/explosion%20(1).svg
+
+Cloud:
+https://images.crypto-games.mobi/slots/cloud.svg
+
+Boom text:
+https://images.crypto-games.mobi/slots/boom.svg
+
+1️⃣ Game Flow
+Initial State
+
+Show idlecheckn.svg centered near bottom.
+
+Multiplier displays: 1.00x
+
+Bet button enabled.
+
+On Bet Start
+
+Replace idle with fly checkin.svg
+
+Start multiplier increasing smoothly from 1.00x
+
+Animate chicken moving upward along a curved path
+
+Background slightly scrolls downward (optional)
+
+Multiplier Logic
+
+Multiplier grows exponentially:
+
+multiplier = e^(growthRate * time)
+
+
+Or simplified:
+
+multiplier += deltaTime * speedFactor
+
+
+Update UI every frame.
+
+Crash Point
+
+Crash point must be generated server-side.
+
+Example:
+
+crashPoint = randomCrashValue()
+
+
+When:
+
+multiplier >= crashPoint
+
+
+Trigger crash sequence.
+
+2️⃣ Crash Sequence
+
+When crash triggers:
+
+Replace flying chicken with panic.svg
+
+Small 150ms delay
+
+Hide chicken
+
+Show:
+
+explosion (1).svg
+
+cloud.svg
+
+boom.svg
+
+Stop multiplier
+
+Disable cashout
+
+Explosion lasts ~800ms then fades out.
+
+3️⃣ Cashout Logic
+
+If player clicks Cashout before crash:
+
+Stop multiplier
+
+Calculate payout:
+
+payout = bet × multiplier
+
+
+Animate chicken flying off screen
+
+Do NOT trigger explosion
+
+Reset game after short delay
+
+4️⃣ Animations Required
+Chicken Flight
+
+Use CSS transform:
+
+transform: translateY() translateX() scale()
+
+
+Add slight rotation oscillation
+
+Add small bounce effect
+
+Panic Effect
+
+Slight shake animation
+
+Quick scale up
+
+Explosion
+
+Scale from 0.6 → 1.2
+
+Fade out
+
+Cloud expands slowly
+
+5️⃣ Layout Structure (HTML)
+<div class="game-container">
+    <div class="multiplier-display"></div>
+    <div class="flight-area">
+        <img id="chicken" />
+        <img id="explosion" />
+        <img id="cloud" />
+        <img id="boom" />
+    </div>
+    <div class="controls">
+        <input type="number" />
+        <button>Bet</button>
+        <button>Cashout</button>
+    </div>
+</div>
+
+6️⃣ Technical Requirements
+
+Pure JavaScript (no heavy frameworks required)
+
+Use requestAnimationFrame for multiplier updates
+
+Server authoritative crash point
+
+Smooth 60fps animation
+
+Responsive layout
+
+Disable multiple bets during round
+
+7️⃣ Optional Enhancements
+
+Add fire trail behind chicken (CSS gradient)
+
+Add screen shake on crash
+
+Add sound effects:
+
+flying loop
+
+tension increase
+
+explosion boom
+
+Add past crash history bar (like Stake)
+
+8️⃣ State Management
+
+Game states:
+
+IDLE
+RUNNING
+CASHED_OUT
+CRASHED
+
+
+Transitions must be clean.
+
+9️⃣ Security
+
+Crash point must be generated server-side
+
+Do not calculate crash client-side
+
+Multiplier display is visual only
+
+Final result must be validated server-side
+
+10️⃣ Visual Style
+
+Cartoon
+
+Smooth motion
+
+Clean sky background
+
+Bright explosion
+
+Big multiplier font centered
