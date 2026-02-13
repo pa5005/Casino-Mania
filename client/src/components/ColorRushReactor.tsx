@@ -465,7 +465,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   return (
     <div style={{
       width: "100%", height: "100%", position: "relative", overflow: "hidden",
-      background: "url('/images/color-rush-bg.png') center 35%/cover no-repeat, linear-gradient(135deg, #050520 0%, #0a0a35 40%, #15082e 70%, #080825 100%)",
+      background: "url('/images/color-rush-bg.webp') center 25%/cover no-repeat, linear-gradient(135deg, #050520 0%, #0a0a35 40%, #15082e 70%, #080825 100%)",
       fontFamily: "'Inter', sans-serif",
       display: "flex", flexDirection: "column",
       transform: shaking ? `translate(${shakeOffset.x}px, ${shakeOffset.y}px) translateZ(0)` : "translateZ(0)",
