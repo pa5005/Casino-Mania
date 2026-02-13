@@ -245,10 +245,11 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     addTimeout(() => setGoldenRainParticles([]), 3500);
   }, [addTimeout]);
 
-  const startGame = useCallback(() => {
+  const startGame = useCallback(async () => {
     if (bet > balance || bet <= 0) return;
     autoUnmute();
-    useSlots.setState({ balance: balance - bet });
+    const success = await useSlots.getState().syncBalance(bet, "Mines", "bet");
+    if (!success) return;
     betLockedRef.current = bet;
     const mines = new Set<number>();
     while (mines.size < mineCount) {
@@ -319,7 +320,8 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       const stCount = TOTAL_TILES - mineCount;
       if (newSafe >= stCount) {
         const winAmount = betLockedRef.current * mult;
-        useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
+        useSlots.getState().syncBalance(winAmount, "Mines", "win");
+        useSlots.setState({ lastWin: winAmount });
         setLastWin(winAmount);
         setGameActive(false);
         setGameOver(true);
@@ -336,10 +338,11 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     }
   }, [gameActive, gameOver, tiles, safeRevealed, mineCount, playHit, playSuccess, playImpact, playPegTick, playWin, playBigWin, playCoinExplosion, autoUnmute, addTimeout, spawnParticleBurst, spawnShockwave, spawnGoldenRain]);
 
-  const handleCashout = useCallback(() => {
+  const handleCashout = useCallback(async () => {
     if (!gameActive || safeRevealed === 0) return;
     const winAmount = betLockedRef.current * currentMultiplier;
-    useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
+    useSlots.getState().syncBalance(winAmount, "Mines", "win");
+    useSlots.setState({ lastWin: winAmount });
     setLastWin(winAmount);
     setGameActive(false);
     setGameOver(true);

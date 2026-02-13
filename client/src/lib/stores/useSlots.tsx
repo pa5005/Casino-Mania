@@ -97,6 +97,8 @@ export const useSlots = create<SlotsState>((set, get) => ({
       lastWin: 0,
       spinCount: state.spinCount + 1,
     });
+
+    get().syncBalance(state.bet, "Mega Slots 3D", "bet");
   },
 
   finishSpin: () => {
@@ -121,6 +123,10 @@ export const useSlots = create<SlotsState>((set, get) => ({
       lastWin: winAmount,
       balance: state.balance + winAmount,
     });
+
+    if (winAmount > 0) {
+      get().syncBalance(winAmount, "Mega Slots 3D", "win");
+    }
   },
 
   setBet: (bet: number) => {

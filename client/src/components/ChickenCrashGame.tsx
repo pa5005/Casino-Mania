@@ -174,7 +174,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     bettingLockRef.current = false;
   }, [playCrashPanic, playCrashBoom, addTimeout]);
 
-  const startGame = useCallback(() => {
+  const startGame = useCallback(async () => {
     if (bettingLockRef.current) return;
     const currentBalance = useSlots.getState().balance;
     const currentBet = useSlots.getState().bet;
@@ -185,7 +185,8 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     }
 
     bettingLockRef.current = true;
-    useSlots.setState(s => ({ balance: s.balance - currentBet }));
+    const betSuccess = await useSlots.getState().syncBalance(currentBet, "Chicken Crash", "bet");
+    if (!betSuccess) { bettingLockRef.current = false; return; }
 
     const cp = generateCrashPoint();
     crashPointRef.current = cp;
@@ -256,7 +257,8 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     const currentMult = multiplierRef.current;
     const payout = Math.round(currentBet * currentMult * 100) / 100;
 
-    useSlots.setState(s => ({ balance: s.balance + payout, lastWin: payout }));
+    useSlots.getState().syncBalance(payout, "Chicken Crash", "win");
+    useSlots.setState({ lastWin: payout });
     setCashedOutAmount(payout);
     setChickenFlyOff(true);
 

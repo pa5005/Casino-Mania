@@ -200,7 +200,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
     setShowResultOverlay(false);
   }, [drawing]);
 
-  const doGame = useCallback(() => {
+  const doGame = useCallback(async () => {
     if (drawingRef.current) return;
     const currentBalance = useSlots.getState().balance;
     const currentBet = useSlots.getState().bet;
@@ -220,7 +220,8 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
       useAudio.getState().toggleMute();
     }
 
-    useSlots.setState(s => ({ balance: s.balance - currentBet }));
+    const betSuccess = await useSlots.getState().syncBalance(currentBet, "Keno", "bet");
+    if (!betSuccess) return;
     setDrawing(true);
     drawingRef.current = true;
     setDrawnNumbers(new Set());
@@ -273,7 +274,8 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
             setShowResultOverlay(true);
 
             if (isWin) {
-              useSlots.setState(s => ({ balance: s.balance + payout, lastWin: payout }));
+              useSlots.getState().syncBalance(payout, "Keno", "win");
+              useSlots.setState({ lastWin: payout });
               setShowWinFlash(true);
               setTimeout(() => setShowWinFlash(false), 1200);
               setBalancePulse(true);

@@ -149,7 +149,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
     playBetChange();
   }, [playBetChange]);
 
-  const doRoll = useCallback(() => {
+  const doRoll = useCallback(async () => {
     if (rollingRef.current) return;
     const currentBalance = useSlots.getState().balance;
     if (bet > currentBalance || bet <= 0) return;
@@ -159,7 +159,8 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
       useAudio.getState().toggleMute();
     }
 
-    useSlots.setState(s => ({ balance: s.balance - bet }));
+    const success = await useSlots.getState().syncBalance(bet, "Dice", "bet");
+    if (!success) return;
     setRolling(true);
     rollingRef.current = true;
     setResult(null);
@@ -225,7 +226,8 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
         const isNearMiss = !isWin && Math.abs(finalResult - localRollOver) <= 2;
 
         if (isWin) {
-          useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
+          useSlots.getState().syncBalance(winAmount, "Dice", "win");
+          useSlots.setState({ lastWin: winAmount });
           setProfit(winAmount - localBet);
           setShowWinFlash(true);
           setTimeout(() => setShowWinFlash(false), 1200);

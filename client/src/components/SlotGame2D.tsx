@@ -329,6 +329,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
         w.forEach(win => win.positions.forEach(([rx, ry]) => wp.add(`${rx}-${ry}`)));
         setWinPositions(wp);
         useSlots.setState(s => ({ balance: s.balance + tw, lastWin: tw }));
+        useSlots.getState().syncBalance(tw, "Neon Dragon", "win");
         if (isFreeSpinMode) {
           setFreeSpinWinnings(prev => prev + tw);
         }
@@ -411,6 +412,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
     if (!isFreeSpinMode) {
       useSlots.setState(s => ({ balance: s.balance - bet, lastWin: 0 }));
+      useSlots.getState().syncBalance(bet, "Neon Dragon", "bet");
     }
 
     setShowWin(false);

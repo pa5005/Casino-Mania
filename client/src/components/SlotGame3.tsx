@@ -295,6 +295,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
             balance: s.balance + tw2,
             lastWin: tw2,
           }));
+          useSlots.getState().syncBalance(tw2, "Classic Gems", "win");
 
           const winMultiple = tw2 / bet;
           if (winMultiple >= 15) {
@@ -324,6 +325,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
         balance: s.balance + tw,
         lastWin: tw,
       }));
+      useSlots.getState().syncBalance(tw, "Classic Gems", "win");
 
       const winMultiple = tw / bet;
       if (winMultiple >= 15) {
@@ -531,6 +533,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
     if (balance < bet) return;
 
     useSlots.setState(s => ({ balance: s.balance - bet, lastWin: 0 }));
+    useSlots.getState().syncBalance(bet, "Classic Gems", "bet");
 
     setShowWin(false);
     setWins([]);

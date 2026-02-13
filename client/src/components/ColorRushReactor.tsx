@@ -168,14 +168,17 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     return Math.random() * 360;
   }, []);
 
-  const startRound = useCallback(() => {
+  const startRound = useCallback(async () => {
     if (gameStateRef.current !== "idle" && gameStateRef.current !== "cashed_out" && gameStateRef.current !== "failure") return;
     const { balance: currentBal, bet: currentBet } = useSlots.getState();
     if (currentBet > currentBal || currentBet <= 0) return;
-    gameStateRef.current = "spinning";
     autoUnmute();
+
+    const betSuccess = await useSlots.getState().syncBalance(currentBet, "Color Rush Reactor", "bet");
+    if (!betSuccess) return;
+
+    gameStateRef.current = "spinning";
     if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
-    useSlots.setState(s => ({ balance: Math.round((s.balance - currentBet) * 100) / 100 }));
     betLockedRef.current = currentBet;
     streakRef.current = 0;
     setStreak(0);
@@ -408,7 +411,8 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
 
     const winAmount = Math.round(betLockedRef.current * multiplierRef.current * 100) / 100;
-    useSlots.setState(s => ({ balance: Math.round((s.balance + winAmount) * 100) / 100, lastWin: winAmount }));
+    useSlots.getState().syncBalance(winAmount, "Color Rush Reactor", "win");
+    useSlots.setState({ lastWin: winAmount });
     setLastWinAmount(winAmount);
     setMultiplierHistory(prev => [multiplierRef.current, ...prev].slice(0, 10));
 

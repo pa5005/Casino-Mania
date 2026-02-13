@@ -198,7 +198,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     return false;
   }, []);
 
-  const dropBall = useCallback(() => {
+  const dropBall = useCallback(async () => {
     const currentBalance = useSlots.getState().balance;
     if (bet > currentBalance || bet <= 0) return;
 
@@ -207,7 +207,8 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       hasUnmutedRef.current = true;
     }
 
-    useSlots.setState(s => ({ balance: s.balance - bet }));
+    const success = await useSlots.getState().syncBalance(bet, "Plinko", "bet");
+    if (!success) return;
     playWhooshVariant();
 
     const { path, finalSlot } = generatePath();
@@ -246,7 +247,8 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     const totalDelay = rows * ROW_DURATION + SETTLE_DURATION + 100;
     const tid = window.setTimeout(() => {
       if (!mountedRef.current) return;
-      useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
+      useSlots.getState().syncBalance(winAmount, "Plinko", "win");
+      useSlots.setState({ lastWin: winAmount });
       playImpact();
 
       if (mult >= 1) {
