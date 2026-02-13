@@ -75,15 +75,11 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
   const [pressedKey, setPressedKey] = useState<string | null>(null);
   const [checkingStored, setCheckingStored] = useState(true);
   const pressTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
-
-  useEffect(() => {
-    const stored = localStorage.getItem("casino_account_number");
-    if (stored) {
-      doLogin(stored, true);
-    } else {
-      setCheckingStored(false);
-    }
-  }, []);
+  const onLoginRef = useRef(onLogin);
+  onLoginRef.current = onLogin;
+  const rememberRef = useRef(remember);
+  rememberRef.current = remember;
+  const autoLoginDoneRef = useRef(false);
 
   const doLogin = useCallback(async (accountNumber: string, isAuto = false) => {
     setLoading(true);
@@ -106,10 +102,10 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
         setLoading(false);
         return;
       }
-      if (remember || isAuto) {
+      if (rememberRef.current || isAuto) {
         localStorage.setItem("casino_account_number", accountNumber);
       }
-      onLogin(data);
+      onLoginRef.current(data);
     } catch {
       if (isAuto) {
         localStorage.removeItem("casino_account_number");
@@ -119,7 +115,18 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
       }
       setLoading(false);
     }
-  }, [remember, onLogin]);
+  }, []);
+
+  useEffect(() => {
+    if (autoLoginDoneRef.current) return;
+    autoLoginDoneRef.current = true;
+    const stored = localStorage.getItem("casino_account_number");
+    if (stored) {
+      doLogin(stored, true);
+    } else {
+      setCheckingStored(false);
+    }
+  }, [doLogin]);
 
   const handleKey = useCallback((key: string) => {
     setPressedKey(key);
