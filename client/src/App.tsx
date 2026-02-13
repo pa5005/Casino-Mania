@@ -13,6 +13,7 @@ const DiceGame = lazy(() => import("./components/DiceGame"));
 const PlinkoGame = lazy(() => import("./components/PlinkoGame"));
 const ColorRushReactor = lazy(() => import("./components/ColorRushReactor"));
 const ChickenCrashGame = lazy(() => import("./components/ChickenCrashGame"));
+const KenoGame = lazy(() => import("./components/KenoGame"));
 
 const LOBBY_IMAGES = [
   "/images/game-fishing-treasure.jpg",
@@ -28,6 +29,7 @@ const LOBBY_IMAGES = [
   "/images/game-plinko.png",
   "/images/game-color-rush.png",
   "/images/game-chicken-crash.png",
+  "/images/game-keno.png",
 ];
 
 const TOTAL_ASSETS = LOBBY_IMAGES.length;
@@ -206,6 +208,11 @@ const PLINKO_GAME_ASSETS = [
 
 const COLORRUSH_GAME_ASSETS = [
   "/images/game-color-rush.png",
+];
+
+const KENO_GAME_ASSETS = [
+  "/images/keno-bg.png",
+  "/images/game-keno.png",
 ];
 
 const CHICKEN_CRASH_ASSETS = [
@@ -464,7 +471,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
   );
 }
 
-type Screen = "lobby" | "game3d" | "game2d" | "game3_classic" | "mines" | "dice" | "plinko" | "colorrush" | "chickencrash";
+type Screen = "lobby" | "game3d" | "game2d" | "game3_classic" | "mines" | "dice" | "plinko" | "colorrush" | "chickencrash" | "keno";
 
 function preloadGameAssets(
   assets: string[],
@@ -576,8 +583,8 @@ function App() {
       return;
     }
 
-    const assets = target === "game2d" ? GAME_2D_ASSETS : target === "game3_classic" ? GAME_3_CLASSIC_ASSETS : target === "mines" ? MINES_GAME_ASSETS : target === "dice" ? DICE_GAME_ASSETS : target === "plinko" ? PLINKO_GAME_ASSETS : target === "colorrush" ? COLORRUSH_GAME_ASSETS : target === "chickencrash" ? CHICKEN_CRASH_ASSETS : GAME_3D_ASSETS;
-    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : target === "game3_classic" ? "Classic Gems" : target === "mines" ? "Mines" : target === "dice" ? "Dice" : target === "plinko" ? "Plinko" : target === "colorrush" ? "Color Rush Reactor" : target === "chickencrash" ? "Chicken Crash" : "Mega Slots 3D";
+    const assets = target === "game2d" ? GAME_2D_ASSETS : target === "game3_classic" ? GAME_3_CLASSIC_ASSETS : target === "mines" ? MINES_GAME_ASSETS : target === "dice" ? DICE_GAME_ASSETS : target === "plinko" ? PLINKO_GAME_ASSETS : target === "colorrush" ? COLORRUSH_GAME_ASSETS : target === "chickencrash" ? CHICKEN_CRASH_ASSETS : target === "keno" ? KENO_GAME_ASSETS : GAME_3D_ASSETS;
+    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : target === "game3_classic" ? "Classic Gems" : target === "mines" ? "Mines" : target === "dice" ? "Dice" : target === "plinko" ? "Plinko" : target === "colorrush" ? "Color Rush Reactor" : target === "chickencrash" ? "Chicken Crash" : target === "keno" ? "Keno" : "Mega Slots 3D";
 
     setFadeOut(true);
     setTimeout(() => {
@@ -669,6 +676,8 @@ function App() {
               handleNavigate("colorrush", gameId);
             } else if (gameId === "chicken-crash") {
               handleNavigate("chickencrash", gameId);
+            } else if (gameId === "keno") {
+              handleNavigate("keno", gameId);
             } else {
               handleNavigate("game3d", gameId);
             }
@@ -721,6 +730,12 @@ function App() {
       {screen === "chickencrash" && (
         <Suspense fallback={null}>
           <ChickenCrashGame onBack={() => handleNavigate("lobby")} />
+        </Suspense>
+      )}
+
+      {screen === "keno" && (
+        <Suspense fallback={null}>
+          <KenoGame onBack={() => handleNavigate("lobby")} />
         </Suspense>
       )}
 

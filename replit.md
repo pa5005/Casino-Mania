@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is a professional casino slots platform built as a full-stack web application. Features 8 games: 3D Mega Slots (Three.js), Neon Dragon 2D slots (25 paylines), Classic Gems 5×3 slots, Mines (5×5 grid), Dice (Roll Over), Plinko (pyramid peg board), Color Rush Reactor (timing-based risk game with rotating indicator and safe zone), and Chicken Crash (crash-style game with cartoon chicken flying upward, SVG animations, 96% RTP). The frontend runs entirely client-side for gameplay logic while the backend provides an Express server with PostgreSQL database support via Drizzle ORM. The app is called "MEGA SLOTS" and includes features like adjustable bets, auto-spin, a pay table, 4 persistent jackpots, glassmorphism design, and background music/sound effects.
+This is a professional casino slots platform built as a full-stack web application. Features 9 games: 3D Mega Slots (Three.js), Neon Dragon 2D slots (25 paylines), Classic Gems 5×3 slots, Mines (5×5 grid), Dice (Roll Over), Plinko (pyramid peg board), Color Rush Reactor (timing-based risk game with rotating indicator and safe zone), Chicken Crash (crash-style game with cartoon chicken flying upward, SVG animations, 96% RTP), and Keno (8×5 grid with 40 numbers, pick 1-10, draw 10, 3 difficulty modes, payout multipliers with 4% house edge). The frontend runs entirely client-side for gameplay logic while the backend provides an Express server with PostgreSQL database support via Drizzle ORM. The app is called "MEGA SLOTS" and includes features like adjustable bets, auto-spin, a pay table, 4 persistent jackpots, glassmorphism design, and background music/sound effects.
 
 ## User Preferences
 

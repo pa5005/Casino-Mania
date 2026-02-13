@@ -88,6 +88,14 @@ const GAMES: GameCard[] = [
     tagColor: "#ff6347",
   },
   {
+    id: "keno",
+    title: "Keno",
+    subtitle: "Lucky Numbers",
+    image: "/images/game-keno.png",
+    tag: "NEW",
+    tagColor: "#00bcd4",
+  },
+  {
     id: "spin-fortune",
     title: "Spin",
     subtitle: "Fortune",
