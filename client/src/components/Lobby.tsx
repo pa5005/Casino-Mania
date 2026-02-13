@@ -186,8 +186,8 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
     <div
       style={{
         position: "relative",
-        width: "clamp(120px, 22vh, 180px)",
-        minWidth: "clamp(120px, 22vh, 180px)",
+        width: "clamp(150px, 30vh, 240px)",
+        minWidth: "clamp(150px, 30vh, 240px)",
         borderRadius: "12px",
         overflow: "visible",
         cursor: "pointer",
@@ -224,7 +224,7 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
       }}>
         <div style={{
           width: "100%",
-          height: "clamp(100px, 28vh, 220px)",
+          height: "clamp(140px, 36vh, 300px)",
           backgroundImage: `url(${game.image})`,
           backgroundSize: "cover",
           backgroundPosition: "center",
@@ -268,7 +268,7 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
           }}>
             <div style={{
               color: "#ffd700",
-              fontSize: "clamp(11px, 2vh, 17px)",
+              fontSize: "clamp(13px, 2.5vh, 20px)",
               fontWeight: "bold",
               textShadow: "0 0 15px rgba(255,215,0,0.5), 0 2px 8px rgba(0,0,0,0.8)",
               lineHeight: "1.1",
@@ -277,7 +277,7 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
             </div>
             <div style={{
               color: "#fff",
-              fontSize: "clamp(10px, 1.8vh, 15px)",
+              fontSize: "clamp(11px, 2vh, 17px)",
               fontWeight: "bold",
               textShadow: "0 2px 8px rgba(0,0,0,0.8)",
             }}>
@@ -295,7 +295,7 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
             className={hover ? "play-btn-hover" : "play-btn-idle"}
             style={{
               width: "100%",
-              padding: "clamp(4px, 0.8vh, 9px) clamp(10px, 3vw, 16px)",
+              padding: "clamp(5px, 1vh, 11px) clamp(10px, 3vw, 16px)",
               background: hover
                 ? "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)"
                 : "linear-gradient(135deg, rgba(138,43,226,0.5), rgba(100,30,180,0.5))",
@@ -304,7 +304,7 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
               borderColor: hover ? "rgba(255,215,0,0.9)" : "rgba(138,43,226,0.5)",
               borderRadius: "20px",
               color: hover ? "#000" : "#fff",
-              fontSize: "clamp(9px, 1.5vh, 13px)",
+              fontSize: "clamp(10px, 1.7vh, 14px)",
               fontWeight: "bold",
               letterSpacing: "clamp(1px, 0.5vw, 3px)",
               cursor: "pointer",
@@ -461,7 +461,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
           <div style={{
             display: "flex",
             alignItems: "center",
-            gap: "10px",
+            gap: "8px",
           }}>
             <button className="icon-btn" style={{
               background: "rgba(255,255,255,0.06)",
@@ -499,6 +499,27 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             }}>
               ⚙️
             </button>
+            <div className="avatar-ring" style={{
+              width: "clamp(34px, 5.5vh, 48px)",
+              height: "clamp(34px, 5.5vh, 48px)",
+              borderRadius: "50%",
+              overflow: "hidden",
+              border: "2px solid rgba(255,215,0,0.6)",
+              boxShadow: "0 0 12px rgba(255,215,0,0.3), 0 4px 12px rgba(0,0,0,0.4)",
+              cursor: "pointer",
+              transition: "all 0.3s ease",
+              flexShrink: 0,
+            }}>
+              <img
+                src="/images/avatar.png"
+                alt="Profile"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                }}
+              />
+            </div>
           </div>
         </div>
 
@@ -635,7 +656,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             className="scrollable-content"
             style={{
               display: "flex",
-              gap: "clamp(8px, 1.5vh, 18px)",
+              gap: "clamp(12px, 2vh, 24px)",
               padding: "clamp(4px, 1.5vh, 25px) clamp(40px, 6vw, 50px)",
               overflowX: "scroll",
               scrollSnapType: "x mandatory",
@@ -780,6 +801,11 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
           border-color: rgba(138,43,226,0.6) !important;
           transform: scale(1.1);
           box-shadow: 0 0 15px rgba(138,43,226,0.3);
+        }
+        .avatar-ring:hover {
+          border-color: rgba(255,215,0,1) !important;
+          box-shadow: 0 0 20px rgba(255,215,0,0.5), 0 4px 15px rgba(0,0,0,0.5) !important;
+          transform: scale(1.1);
         }
         div::-webkit-scrollbar { display: none; }
       `}</style>
