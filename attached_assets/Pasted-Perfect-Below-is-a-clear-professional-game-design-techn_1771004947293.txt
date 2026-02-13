@@ -1,0 +1,254 @@
+Perfect 👌
+Below is a clear, professional game design + technical breakdown you can send directly to your developer.
+
+🎮 Game Design Document
+Color Rush Reactor
+1. Game Overview
+
+Color Rush Reactor is a fast-paced, timing-based risk game.
+
+The player places a bet and must press at the exact moment a rotating indicator aligns with a small “safe zone” on a circular ring.
+
+Each successful hit:
+
+Increases the multiplier
+
+Increases the speed
+
+Reduces the safe zone size
+
+Raises tension
+
+The player can cash out at any time before failing.
+
+The game must be:
+
+Fully built with HTML + CSS + JavaScript
+
+No PNG images
+
+SVG allowed
+
+Smooth animations
+
+Highly responsive
+
+2. Core Gameplay Loop
+Step 1: Player places a bet
+
+Input field (number)
+
+Minimum and maximum bet limits
+
+Step 2: Player presses “Start”
+
+Circular ring begins rotating
+
+Safe zone (small arc segment) is visible
+
+Rotation speed starts moderate
+
+Step 3: Player clicks / taps screen
+
+If indicator is inside safe zone:
+
+Success
+
+Multiplier increases
+
+Safe zone becomes smaller
+
+Rotation speed increases
+
+Visual celebration animation
+
+If indicator is outside safe zone:
+
+Failure
+
+Round ends
+
+Bet is lost
+
+Failure animation
+
+Step 4: Player may Cash Out anytime
+
+Receives bet × multiplier
+
+Round ends
+
+3. Mathematical Structure
+Base Settings
+
+Initial multiplier: 1.00x
+
+Safe zone angle: 60 degrees
+
+Base rotation speed: 2 seconds per full circle
+
+After each success:
+
+Multiplier increases by configurable formula:
+
+multiplier *= 1.35
+
+
+Safe zone shrinks:
+
+safeZoneAngle *= 0.85
+
+
+Rotation speed increases:
+
+rotationSpeed *= 0.9
+
+
+All values must be adjustable from config.
+
+4. UI Layout
+Top Section
+
+Game Title
+
+Balance
+
+Sound toggle
+
+Center Section (Main Visual Element)
+
+A circular reactor composed of:
+
+Outer rotating ring (conic-gradient or SVG arc)
+
+Highlighted safe zone segment
+
+Rotating indicator line
+
+Inner glowing core
+
+All built using:
+
+CSS conic-gradient
+
+SVG arcs
+
+CSS animation
+
+transform: rotate()
+
+Bottom Section
+
+Bet input
+
+Multiplier display (large animated number)
+
+Cash Out button
+
+Streak indicator
+
+Risk progress bar
+
+5. Visual Style Requirements
+Style: Cartoon Neon
+
+Rounded UI
+
+Strong gradients
+
+Bold borders
+
+Drop shadows
+
+Soft glowing effects
+
+Floating particles (CSS animation)
+
+6. Animation Requirements
+Reactor Ring
+
+Continuous rotation
+
+Speed increases dynamically
+
+Core
+
+Pulsing scale animation
+
+Success Effect
+
+Glow burst
+
+Screen shake (subtle)
+
+Multiplier number scaling pop effect
+
+Failure Effect
+
+Red flash
+
+Ring stops abruptly
+
+Brief vibration effect
+
+7. Technical Implementation Requirements
+
+Pure CSS + JS
+
+No raster images
+
+Use:
+
+conic-gradient
+
+radial-gradient
+
+transform
+
+keyframes
+
+requestAnimationFrame
+
+Game state managed in JS
+
+Configurable RTP settings
+
+8. Fairness & RTP
+
+The system must allow:
+
+Fixed house edge
+
+Configurable RTP
+
+Controlled difficulty scaling
+
+Possible approach:
+
+Precalculate safe zone probabilities
+
+Adjust multiplier curve accordingly
+
+9. Mobile Optimization
+
+Tap friendly
+
+60 FPS animations
+
+GPU accelerated transforms
+
+Avoid layout thrashing
+
+10. Optional Advanced Features
+
+Combo meter
+
+Risk slider
+
+Hardcore mode
+
+Daily challenge mode
+
+Leaderboard
+
+Sound effects (Web Audio API)

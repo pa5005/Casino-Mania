@@ -10,6 +10,7 @@ const SlotGame3 = lazy(() => import("./components/SlotGame3"));
 const MinesGame = lazy(() => import("./components/MinesGame"));
 const DiceGame = lazy(() => import("./components/DiceGame"));
 const PlinkoGame = lazy(() => import("./components/PlinkoGame"));
+const ColorRushReactor = lazy(() => import("./components/ColorRushReactor"));
 
 const LOBBY_IMAGES = [
   "/images/game-fishing-treasure.jpg",
@@ -23,6 +24,7 @@ const LOBBY_IMAGES = [
   "/images/game-mines.png",
   "/images/game-dice.png",
   "/images/game-plinko.png",
+  "/images/game-color-rush.png",
 ];
 
 const TOTAL_ASSETS = LOBBY_IMAGES.length;
@@ -197,6 +199,10 @@ const DICE_GAME_ASSETS = [
 
 const PLINKO_GAME_ASSETS = [
   "/images/game-plinko.png",
+];
+
+const COLORRUSH_GAME_ASSETS = [
+  "/images/game-color-rush.png",
 ];
 
 function GameLoadingScreen({ progress, gameName }: { progress: number; gameName: string }) {
@@ -445,7 +451,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
   );
 }
 
-type Screen = "lobby" | "game3d" | "game2d" | "game3_classic" | "mines" | "dice" | "plinko";
+type Screen = "lobby" | "game3d" | "game2d" | "game3_classic" | "mines" | "dice" | "plinko" | "colorrush";
 
 function preloadGameAssets(
   assets: string[],
@@ -542,8 +548,8 @@ function App() {
       return;
     }
 
-    const assets = target === "game2d" ? GAME_2D_ASSETS : target === "game3_classic" ? GAME_3_CLASSIC_ASSETS : target === "mines" ? MINES_GAME_ASSETS : target === "dice" ? DICE_GAME_ASSETS : target === "plinko" ? PLINKO_GAME_ASSETS : GAME_3D_ASSETS;
-    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : target === "game3_classic" ? "Classic Gems" : target === "mines" ? "Mines" : target === "dice" ? "Dice" : target === "plinko" ? "Plinko" : "Mega Slots 3D";
+    const assets = target === "game2d" ? GAME_2D_ASSETS : target === "game3_classic" ? GAME_3_CLASSIC_ASSETS : target === "mines" ? MINES_GAME_ASSETS : target === "dice" ? DICE_GAME_ASSETS : target === "plinko" ? PLINKO_GAME_ASSETS : target === "colorrush" ? COLORRUSH_GAME_ASSETS : GAME_3D_ASSETS;
+    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : target === "game3_classic" ? "Classic Gems" : target === "mines" ? "Mines" : target === "dice" ? "Dice" : target === "plinko" ? "Plinko" : target === "colorrush" ? "Color Rush Reactor" : "Mega Slots 3D";
 
     setFadeOut(true);
     setTimeout(() => {
@@ -631,6 +637,8 @@ function App() {
               handleNavigate("dice", gameId);
             } else if (gameId === "plinko") {
               handleNavigate("plinko", gameId);
+            } else if (gameId === "color-rush") {
+              handleNavigate("colorrush", gameId);
             } else {
               handleNavigate("game3d", gameId);
             }
@@ -671,6 +679,12 @@ function App() {
       {screen === "plinko" && (
         <Suspense fallback={null}>
           <PlinkoGame onBack={() => handleNavigate("lobby")} />
+        </Suspense>
+      )}
+
+      {screen === "colorrush" && (
+        <Suspense fallback={null}>
+          <ColorRushReactor onBack={() => handleNavigate("lobby")} />
         </Suspense>
       )}
 

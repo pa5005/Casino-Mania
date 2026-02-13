@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is a 3D slot machine game built as a full-stack web application. The frontend features a Three.js-powered 3D slot machine with spinning reels, sound effects, and a casino-style UI. The game runs entirely client-side for gameplay logic (spinning, payouts, balance tracking) while the backend provides an Express server with PostgreSQL database support via Drizzle ORM. The app is called "MEGA SLOTS" and includes features like adjustable bets, auto-spin, a pay table, and background music/sound effects.
+This is a professional casino slots platform built as a full-stack web application. Features 7 games: 3D Mega Slots (Three.js), Neon Dragon 2D slots (25 paylines), Classic Gems 5×3 slots, Mines (5×5 grid), Dice (Roll Over), Plinko (pyramid peg board), and Color Rush Reactor (timing-based risk game with rotating indicator and safe zone). The frontend runs entirely client-side for gameplay logic while the backend provides an Express server with PostgreSQL database support via Drizzle ORM. The app is called "MEGA SLOTS" and includes features like adjustable bets, auto-spin, a pay table, 4 persistent jackpots, glassmorphism design, and background music/sound effects.
 
 ## User Preferences
 

@@ -72,6 +72,14 @@ const GAMES: GameCard[] = [
     tagColor: "#e91e63",
   },
   {
+    id: "color-rush",
+    title: "Color Rush",
+    subtitle: "Reactor",
+    image: "/images/game-color-rush.png",
+    tag: "NEW",
+    tagColor: "#ff6b35",
+  },
+  {
     id: "spin-fortune",
     title: "Spin",
     subtitle: "Fortune",
