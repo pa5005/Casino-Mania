@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 
 interface CasinoAccount {
   id: number;
@@ -12,12 +12,59 @@ interface PinLoginProps {
 }
 
 function formatPin(raw: string): string {
-  const padded = raw.toUpperCase().padEnd(12, "_");
+  const padded = raw.toUpperCase().padEnd(12, "\u2022");
   const pairs: string[] = [];
   for (let i = 0; i < 12; i += 2) {
     pairs.push(padded.substring(i, i + 2));
   }
-  return pairs.join("-");
+  return pairs.join(" - ");
+}
+
+interface Sparkle {
+  id: number;
+  x: number;
+  y: number;
+  size: number;
+  duration: number;
+  delay: number;
+  color: string;
+}
+
+function FloatingSparkles() {
+  const sparkles = useMemo<Sparkle[]>(() => {
+    const colors = ["#ffd700", "#ff8c00", "#8a2be2", "#ffd700", "#d4af37", "#ff8c00"];
+    return Array.from({ length: 18 }, (_, i) => ({
+      id: i,
+      x: Math.random() * 100,
+      y: Math.random() * 100,
+      size: 2 + Math.random() * 3,
+      duration: 6 + Math.random() * 10,
+      delay: Math.random() * -15,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    }));
+  }, []);
+
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: 2 }}>
+      {sparkles.map(s => (
+        <div
+          key={s.id}
+          style={{
+            position: "absolute",
+            left: `${s.x}%`,
+            bottom: "-5%",
+            width: `${s.size}px`,
+            height: `${s.size}px`,
+            borderRadius: "50%",
+            background: s.color,
+            boxShadow: `0 0 ${s.size * 2}px ${s.color}, 0 0 ${s.size * 4}px ${s.color}40`,
+            animation: `pinSparkleFloat ${s.duration}s ${s.delay}s linear infinite`,
+            opacity: 0,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 export default function PinLogin({ onLogin }: PinLoginProps) {
@@ -89,7 +136,8 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
         setError("Enter all 12 characters");
         return;
       }
-      const formatted = formatPin(pin).replace(/_/g, "");
+      const raw = pin.toUpperCase();
+      const formatted = raw.match(/.{1,2}/g)!.join("-");
       doLogin(formatted);
       return;
     }
@@ -123,15 +171,24 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
       <div style={{
         position: "fixed",
         inset: 0,
-        background: "linear-gradient(180deg, #050520 0%, #0a0a3a 100%)",
+        background: "linear-gradient(135deg, #050510 0%, #0a0a2e 30%, #120828 60%, #050510 100%)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         fontFamily: "'Inter', sans-serif",
-        color: "rgba(255,255,255,0.5)",
-        fontSize: "1rem",
       }}>
-        Loading...
+        <div style={{
+          fontSize: "clamp(28px, 5vw, 42px)",
+          fontWeight: 900,
+          background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
+          WebkitBackgroundClip: "text",
+          WebkitTextFillColor: "transparent",
+          letterSpacing: "4px",
+          filter: "drop-shadow(0 0 20px rgba(255,215,0,0.3))",
+          animation: "pinPulseGlow 1.5s ease-in-out infinite",
+        }}>
+          MEGA SLOTS
+        </div>
       </div>
     );
   }
@@ -140,16 +197,15 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
     ["1", "2", "3"],
     ["4", "5", "6"],
     ["7", "8", "9"],
-    ["A", "B", "C"],
-    ["D", "E", "F"],
-    ["CLR", "0", "OK"],
+    ["A", "0", "B"],
+    ["C", "D", "E"],
+    ["CLR", "F", "OK"],
   ];
 
   return (
     <div style={{
       position: "fixed",
       inset: 0,
-      background: "linear-gradient(180deg, #050520 0%, #080835 40%, #0a0a3a 100%)",
       display: "flex",
       flexDirection: "column",
       alignItems: "center",
@@ -161,147 +217,28 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
       <div style={{
         position: "absolute",
         inset: 0,
-        background: "radial-gradient(ellipse at 50% 20%, rgba(100,60,255,0.12) 0%, transparent 60%)",
-        pointerEvents: "none",
+        backgroundImage: "url(/images/pin-login-bg.png)",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        zIndex: 0,
       }} />
 
       <div style={{
         position: "absolute",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: "35%",
-        background: "linear-gradient(180deg, transparent 0%, rgba(10,5,30,0.8) 100%)",
-        pointerEvents: "none",
+        inset: 0,
+        background: "linear-gradient(135deg, rgba(5,5,16,0.75) 0%, rgba(10,10,46,0.6) 30%, rgba(18,8,40,0.65) 60%, rgba(5,5,16,0.8) 100%)",
+        zIndex: 1,
       }} />
 
       <div style={{
         position: "absolute",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: "30%",
-        overflow: "hidden",
+        inset: 0,
+        background: "radial-gradient(ellipse at 50% 30%, rgba(138,43,226,0.12) 0%, transparent 60%)",
+        zIndex: 1,
         pointerEvents: "none",
-      }}>
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          left: "5%",
-          width: "40px",
-          height: "120px",
-          background: "linear-gradient(180deg, #0d0d30 0%, #060620 100%)",
-          borderRadius: "2px 2px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          left: "10%",
-          width: "60px",
-          height: "180px",
-          background: "linear-gradient(180deg, #0e0e35 0%, #070725 100%)",
-          borderRadius: "3px 3px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          left: "18%",
-          width: "35px",
-          height: "100px",
-          background: "linear-gradient(180deg, #0c0c2e 0%, #050520 100%)",
-          borderRadius: "2px 2px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          left: "25%",
-          width: "70px",
-          height: "200px",
-          background: "linear-gradient(180deg, #0f0f38 0%, #080828 100%)",
-          borderRadius: "3px 3px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          left: "35%",
-          width: "45px",
-          height: "140px",
-          background: "linear-gradient(180deg, #0d0d32 0%, #060622 100%)",
-          borderRadius: "2px 2px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          left: "42%",
-          width: "55px",
-          height: "160px",
-          background: "linear-gradient(180deg, #0e0e34 0%, #070724 100%)",
-          borderRadius: "3px 3px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          right: "35%",
-          width: "50px",
-          height: "150px",
-          background: "linear-gradient(180deg, #0d0d30 0%, #060620 100%)",
-          borderRadius: "2px 2px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          right: "25%",
-          width: "65px",
-          height: "190px",
-          background: "linear-gradient(180deg, #0f0f36 0%, #080826 100%)",
-          borderRadius: "3px 3px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          right: "15%",
-          width: "40px",
-          height: "110px",
-          background: "linear-gradient(180deg, #0c0c2e 0%, #050520 100%)",
-          borderRadius: "2px 2px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          right: "8%",
-          width: "55px",
-          height: "170px",
-          background: "linear-gradient(180deg, #0e0e34 0%, #070724 100%)",
-          borderRadius: "3px 3px 0 0",
-        }} />
-        <div style={{
-          position: "absolute",
-          bottom: 0,
-          right: "2%",
-          width: "45px",
-          height: "130px",
-          background: "linear-gradient(180deg, #0d0d31 0%, #060621 100%)",
-          borderRadius: "2px 2px 0 0",
-        }} />
-      </div>
-
-      <div style={{
-        position: "absolute",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: "15%",
-        background: "linear-gradient(180deg, transparent, rgba(100,60,255,0.03))",
-        backgroundImage: `
-          linear-gradient(90deg, rgba(100,60,255,0.06) 1px, transparent 1px),
-          linear-gradient(0deg, rgba(100,60,255,0.06) 1px, transparent 1px)
-        `,
-        backgroundSize: "40px 20px",
-        transform: "perspective(200px) rotateX(40deg)",
-        transformOrigin: "bottom",
-        pointerEvents: "none",
-        opacity: 0.5,
       }} />
+
+      <FloatingSparkles />
 
       <div style={{
         position: "relative",
@@ -309,50 +246,81 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        gap: "clamp(8px, 2vh, 16px)",
+        gap: "clamp(6px, 1.5vh, 14px)",
         width: "100%",
-        maxWidth: "340px",
+        maxWidth: "380px",
         padding: "0 20px",
         boxSizing: "border-box",
       }}>
         <div style={{
-          fontSize: "clamp(20px, 5vw, 28px)",
-          fontWeight: 800,
-          color: "#fff",
-          textShadow: "0 0 20px rgba(120,140,255,0.6), 0 0 40px rgba(100,120,255,0.3)",
-          letterSpacing: "3px",
+          fontSize: "clamp(28px, 5vw, 42px)",
+          fontWeight: 900,
+          background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
+          WebkitBackgroundClip: "text",
+          WebkitTextFillColor: "transparent",
+          letterSpacing: "4px",
+          filter: "drop-shadow(0 0 20px rgba(255,215,0,0.3))",
+          marginBottom: "clamp(0px, 0.5vh, 4px)",
+        }}>
+          MEGA SLOTS
+        </div>
+
+        <div style={{
+          fontSize: "clamp(10px, 2vw, 13px)",
+          color: "rgba(255,215,0,0.5)",
+          letterSpacing: "6px",
           textTransform: "uppercase",
-          marginBottom: "clamp(4px, 1vh, 8px)",
+          marginBottom: "clamp(4px, 1vh, 10px)",
+        }}>
+          CASINO
+        </div>
+
+        <div style={{
+          fontSize: "clamp(16px, 3.5vw, 22px)",
+          fontWeight: 700,
+          color: "#fff",
+          textShadow: "0 0 15px rgba(255,255,255,0.3)",
+          letterSpacing: "2px",
+          textTransform: "uppercase",
+          marginBottom: "clamp(2px, 0.5vh, 6px)",
         }}>
           Enter your PIN
         </div>
 
         <div style={{
           width: "100%",
-          background: "rgba(10,8,40,0.8)",
-          border: "2px solid rgba(100,80,255,0.3)",
-          borderRadius: "12px",
+          background: "rgba(10,5,30,0.6)",
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+          border: "1.5px solid rgba(138,43,226,0.35)",
+          borderRadius: "14px",
           padding: "clamp(12px, 2vh, 18px) 16px",
           textAlign: "center",
-          fontSize: "clamp(18px, 4.5vw, 26px)",
+          fontSize: "clamp(16px, 3.5vw, 22px)",
           fontWeight: 700,
           fontFamily: "'Courier New', monospace",
-          color: "#c0d0ff",
-          letterSpacing: "3px",
-          boxShadow: "0 0 15px rgba(100,80,255,0.15), inset 0 0 20px rgba(100,80,255,0.05)",
-          textShadow: "0 0 10px rgba(150,170,255,0.5)",
-          minHeight: "28px",
+          color: "#FFD700",
+          letterSpacing: "2px",
+          boxShadow: "0 0 20px rgba(138,43,226,0.15), inset 0 0 25px rgba(138,43,226,0.05), 0 4px 20px rgba(0,0,0,0.4)",
+          textShadow: "0 0 12px rgba(255,215,0,0.5)",
+          animation: "pinDisplayGlow 3s ease-in-out infinite",
         }}>
           {formatPin(pin)}
         </div>
 
         {error && (
           <div style={{
-            color: "#ff4466",
-            fontSize: "clamp(12px, 2.5vw, 14px)",
+            background: "rgba(231,76,60,0.15)",
+            border: "1px solid rgba(231,76,60,0.35)",
+            borderRadius: "10px",
+            padding: "8px 16px",
+            color: "#ff6b6b",
+            fontSize: "clamp(11px, 2.2vw, 13px)",
             fontWeight: 600,
-            textShadow: "0 0 10px rgba(255,68,102,0.4)",
+            textShadow: "0 0 8px rgba(255,68,68,0.3)",
             textAlign: "center",
+            width: "100%",
+            boxSizing: "border-box",
           }}>
             {error}
           </div>
@@ -361,31 +329,38 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
         <div style={{
           display: "grid",
           gridTemplateColumns: "repeat(3, 1fr)",
-          gap: "clamp(6px, 1.2vh, 10px)",
+          gap: "clamp(5px, 1vh, 8px)",
           width: "100%",
-          maxWidth: "280px",
+          maxWidth: "300px",
         }}>
-          {buttons.map((row, ri) =>
+          {buttons.map((row) =>
             row.map((key) => {
               const isClr = key === "CLR";
               const isOk = key === "OK";
+              const isLetter = /^[A-F]$/.test(key);
               const isPressed = pressedKey === key;
 
-              let bg = "linear-gradient(135deg, rgba(60,40,150,0.7) 0%, rgba(40,25,120,0.8) 100%)";
-              let color = "#d0d8ff";
-              let border = "1px solid rgba(120,100,255,0.3)";
-              let shadow = "0 2px 8px rgba(60,40,150,0.3)";
+              let bg = "linear-gradient(180deg, rgba(138,43,226,0.35) 0%, rgba(90,20,160,0.45) 100%)";
+              let color = "#e0d0ff";
+              let borderColor = "rgba(138,43,226,0.4)";
+              let glowColor = "rgba(138,43,226,0.25)";
+
+              if (isLetter) {
+                bg = "linear-gradient(180deg, rgba(100,30,180,0.3) 0%, rgba(70,15,140,0.4) 100%)";
+                color = "#c8b0ff";
+                borderColor = "rgba(120,50,200,0.35)";
+              }
 
               if (isClr) {
-                bg = "linear-gradient(135deg, rgba(200,40,80,0.7) 0%, rgba(160,30,60,0.8) 100%)";
-                color = "#ffb0c0";
-                border = "1px solid rgba(255,80,120,0.4)";
-                shadow = "0 2px 8px rgba(200,40,80,0.3)";
+                bg = "linear-gradient(180deg, rgba(231,76,60,0.4) 0%, rgba(180,50,40,0.5) 100%)";
+                color = "#ffb0a0";
+                borderColor = "rgba(231,76,60,0.45)";
+                glowColor = "rgba(231,76,60,0.2)";
               } else if (isOk) {
-                bg = "linear-gradient(135deg, rgba(40,180,80,0.7) 0%, rgba(30,140,60,0.8) 100%)";
-                color = "#b0ffc0";
-                border = "1px solid rgba(80,255,120,0.4)";
-                shadow = "0 2px 8px rgba(40,180,80,0.3)";
+                bg = "linear-gradient(180deg, rgba(46,204,113,0.4) 0%, rgba(30,160,80,0.5) 100%)";
+                color = "#a0ffc0";
+                borderColor = "rgba(46,204,113,0.45)";
+                glowColor = "rgba(46,204,113,0.2)";
               }
 
               return (
@@ -395,23 +370,26 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
                   disabled={loading}
                   style={{
                     background: bg,
+                    backdropFilter: "blur(8px)",
+                    WebkitBackdropFilter: "blur(8px)",
                     color,
-                    border,
-                    borderRadius: "14px",
-                    padding: "clamp(10px, 2vh, 14px) 0",
-                    fontSize: "clamp(16px, 3.5vw, 20px)",
+                    border: `1.5px solid ${borderColor}`,
+                    borderRadius: "12px",
+                    padding: "clamp(10px, 1.8vh, 14px) 0",
+                    fontSize: isClr || isOk ? "clamp(12px, 2.5vw, 15px)" : "clamp(16px, 3.2vw, 20px)",
                     fontWeight: 700,
                     fontFamily: "'Inter', sans-serif",
                     cursor: loading ? "not-allowed" : "pointer",
                     boxShadow: isPressed
-                      ? `${shadow}, inset 0 0 15px rgba(255,255,255,0.1)`
-                      : shadow,
-                    transform: isPressed ? "scale(0.93)" : "scale(1)",
-                    transition: "transform 0.1s ease, box-shadow 0.1s ease",
+                      ? `0 0 15px ${glowColor}, inset 0 0 12px rgba(255,255,255,0.08)`
+                      : `0 2px 10px rgba(0,0,0,0.3), 0 0 8px ${glowColor}`,
+                    transform: isPressed ? "scale(0.92)" : "scale(1)",
+                    transition: "transform 0.1s ease, box-shadow 0.15s ease",
                     opacity: loading ? 0.5 : 1,
                     userSelect: "none",
                     WebkitTapHighlightColor: "transparent",
-                    letterSpacing: isClr || isOk ? "1px" : "0",
+                    letterSpacing: isClr || isOk ? "2px" : "1px",
+                    textShadow: `0 0 8px ${glowColor}`,
                   }}
                 >
                   {key}
@@ -425,31 +403,42 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
           display: "flex",
           alignItems: "center",
           gap: "8px",
-          color: "rgba(255,255,255,0.5)",
-          fontSize: "clamp(12px, 2.5vw, 14px)",
+          color: "rgba(255,255,255,0.45)",
+          fontSize: "clamp(11px, 2.2vw, 13px)",
           cursor: "pointer",
           userSelect: "none",
           marginTop: "clamp(2px, 0.5vh, 6px)",
         }}>
-          <input
-            type="checkbox"
-            checked={remember}
-            onChange={(e) => setRemember(e.target.checked)}
+          <div
+            onClick={() => setRemember(!remember)}
             style={{
-              width: "16px",
-              height: "16px",
-              accentColor: "#7c6cff",
-              cursor: "pointer",
+              width: "18px",
+              height: "18px",
+              borderRadius: "4px",
+              border: remember ? "1.5px solid #FFD700" : "1.5px solid rgba(138,43,226,0.4)",
+              background: remember ? "rgba(255,215,0,0.15)" : "rgba(10,5,30,0.4)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              transition: "all 0.2s ease",
+              flexShrink: 0,
             }}
-          />
+          >
+            {remember && (
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 6L5 8.5L9.5 3.5" stroke="#FFD700" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            )}
+          </div>
           Remember my PIN
         </label>
 
         {loading && (
           <div style={{
-            color: "rgba(180,190,255,0.7)",
-            fontSize: "clamp(12px, 2.5vw, 14px)",
-            letterSpacing: "1px",
+            color: "rgba(255,215,0,0.6)",
+            fontSize: "clamp(11px, 2.2vw, 13px)",
+            letterSpacing: "2px",
+            animation: "pinPulseGlow 1s ease-in-out infinite",
           }}>
             Verifying...
           </div>
@@ -457,9 +446,19 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
       </div>
 
       <style>{`
-        @keyframes pinGlow {
-          0%, 100% { box-shadow: 0 0 15px rgba(100,80,255,0.15); }
-          50% { box-shadow: 0 0 25px rgba(100,80,255,0.25), 0 0 40px rgba(100,80,255,0.1); }
+        @keyframes pinSparkleFloat {
+          0% { transform: translateY(0) translateX(0); opacity: 0; }
+          10% { opacity: 0.7; }
+          90% { opacity: 0.3; }
+          100% { transform: translateY(-100vh) translateX(30px); opacity: 0; }
+        }
+        @keyframes pinDisplayGlow {
+          0%, 100% { box-shadow: 0 0 20px rgba(138,43,226,0.15), inset 0 0 25px rgba(138,43,226,0.05), 0 4px 20px rgba(0,0,0,0.4); }
+          50% { box-shadow: 0 0 30px rgba(138,43,226,0.25), inset 0 0 30px rgba(138,43,226,0.08), 0 4px 25px rgba(0,0,0,0.4), 0 0 50px rgba(255,215,0,0.05); }
+        }
+        @keyframes pinPulseGlow {
+          0%, 100% { opacity: 0.6; }
+          50% { opacity: 1; }
         }
       `}</style>
     </div>
