@@ -628,28 +628,116 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
 }
 
 function CreateShopPage({ onCreated }: { onCreated: () => void }) {
+  const [activeTab, setActiveTab] = useState<"general" | "bonuses">("general");
+  const [accountType, setAccountType] = useState("");
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
-  const [type, setType] = useState("Shop");
+  const [repeatPassword, setRepeatPassword] = useState("");
+  const [mode, setMode] = useState("Sweepstakes");
+  const [allowedIp, setAllowedIp] = useState("");
+  const [status, setStatus] = useState("Enabled");
+  const [balance, setBalance] = useState("");
+  const [language, setLanguage] = useState("English");
+  const [timezone, setTimezone] = useState("(GMT -8:00) Pacific Time (US & Canada)");
+  const [country, setCountry] = useState("");
+  const [city, setCity] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [finance, setFinance] = useState("0.00");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const fieldRowStyle: React.CSSProperties = {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    minHeight: "36px",
+  };
+  const fieldLabelStyle: React.CSSProperties = {
+    width: "140px",
+    flexShrink: 0,
+    textAlign: "right",
+    color: "rgba(255,255,255,0.7)",
+    fontSize: "0.85rem",
+    fontWeight: 500,
+  };
+  const fieldInputStyle: React.CSSProperties = {
+    ...inputStyle,
+    flex: 1,
+    maxWidth: "400px",
+  };
+  const selectStyle: React.CSSProperties = {
+    ...fieldInputStyle,
+    cursor: "pointer",
+  };
+  const sectionTitleStyle: React.CSSProperties = {
+    fontSize: "1.05rem",
+    fontWeight: 700,
+    color: "#fff",
+    marginBottom: "12px",
+    marginTop: "8px",
+    paddingBottom: "8px",
+    borderBottom: "1px solid rgba(255,255,255,0.08)",
+  };
+  const requiredStar: React.CSSProperties = {
+    color: "#e74c3c",
+    marginLeft: "2px",
+  };
+  const hintStyle: React.CSSProperties = {
+    color: "rgba(255,255,255,0.35)",
+    fontSize: "0.7rem",
+    marginTop: "1px",
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setSuccess("");
-    if (!login || !password) { setError("Login and password required"); return; }
+    if (!accountType) { setError("Please select an account type"); return; }
+    if (!login) { setError("Login is required"); return; }
+    if (!password) { setError("Password is required"); return; }
+    if (password.length < 8 || !/[A-Z]/.test(password)) {
+      setError("Password must be min 8 characters with 1 uppercase letter");
+      return;
+    }
+    if (password !== repeatPassword) { setError("Passwords do not match"); return; }
     setLoading(true);
     try {
       await apiFetch("/shops", {
         method: "POST",
-        body: JSON.stringify({ login, password, type }),
+        body: JSON.stringify({
+          login, password,
+          type: accountType,
+          mode, allowedIp: allowedIp || undefined,
+          status, balance: balance ? parseFloat(balance) : 0,
+          language, timezone,
+          country: country || undefined,
+          city: city || undefined,
+          contactName: contactName || undefined,
+          email: email || undefined,
+          phone: phone || undefined,
+          finance: finance ? parseFloat(finance) : 0,
+        }),
       });
-      setSuccess(`Shop "${login}" created successfully!`);
+      setSuccess(`Account "${login}" created successfully!`);
+      setAccountType("");
       setLogin("");
       setPassword("");
-      setType("Shop");
+      setRepeatPassword("");
+      setMode("Sweepstakes");
+      setAllowedIp("");
+      setStatus("Enabled");
+      setBalance("");
+      setLanguage("English");
+      setTimezone("(GMT -8:00) Pacific Time (US & Canada)");
+      setCountry("");
+      setCity("");
+      setContactName("");
+      setEmail("");
+      setPhone("");
+      setFinance("0.00");
       onCreated();
     } catch (err: any) {
       setError(err.message || "Failed to create shop");
@@ -658,42 +746,222 @@ function CreateShopPage({ onCreated }: { onCreated: () => void }) {
     }
   };
 
+  const handleCancel = () => {
+    setAccountType("");
+    setLogin("");
+    setPassword("");
+    setRepeatPassword("");
+    setMode("Sweepstakes");
+    setAllowedIp("");
+    setStatus("Enabled");
+    setBalance("");
+    setError("");
+    setSuccess("");
+  };
+
+  const tabStyle = (active: boolean): React.CSSProperties => ({
+    padding: "8px 20px",
+    border: "none",
+    borderBottom: active ? "2px solid #8a2be2" : "2px solid transparent",
+    background: "transparent",
+    color: active ? "#8a2be2" : "rgba(255,255,255,0.6)",
+    fontWeight: active ? 700 : 400,
+    fontSize: "0.9rem",
+    cursor: "pointer",
+    fontFamily: "'Inter', sans-serif",
+    transition: "all 0.15s",
+  });
+
   return (
-    <div style={{ maxWidth: "500px" }}>
-      <form onSubmit={handleSubmit} style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: "14px" }}>
-        {error && (
-          <div style={{
-            background: "rgba(231,76,60,0.15)",
-            border: "1px solid rgba(231,76,60,0.4)",
-            borderRadius: "8px",
-            padding: "10px 14px",
-            color: "#e74c3c",
-            fontSize: "0.85rem",
-          }}>{error}</div>
-        )}
-        {success && (
-          <div style={{
-            background: "rgba(46,204,113,0.15)",
-            border: "1px solid rgba(46,204,113,0.4)",
-            borderRadius: "8px",
-            padding: "10px 14px",
-            color: "#2ecc71",
-            fontSize: "0.85rem",
-          }}>{success}</div>
-        )}
-        <label style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8rem" }}>Login</label>
-        <input style={inputStyle} value={login} onChange={(e) => setLogin(e.target.value)} placeholder="Shop login" />
-        <label style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8rem" }}>Password</label>
-        <input style={inputStyle} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Shop password" />
-        <label style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.8rem" }}>Type</label>
-        <select value={type} onChange={(e) => setType(e.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-          <option value="Shop" style={{ background: "#1a1040" }}>Shop</option>
-          <option value="Distributor" style={{ background: "#1a1040" }}>Distributor</option>
-        </select>
-        <button type="submit" disabled={loading} style={{ ...btnGreen, opacity: loading ? 0.6 : 1, marginTop: "4px" }}>
-          {loading ? "Creating..." : "Create Shop"}
-        </button>
-      </form>
+    <div style={{ maxWidth: "650px" }}>
+      <div style={{ display: "flex", gap: "0", marginBottom: "16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <button style={tabStyle(activeTab === "general")} onClick={() => setActiveTab("general")}>General</button>
+        <button style={tabStyle(activeTab === "bonuses")} onClick={() => setActiveTab("bonuses")}>Bonuses</button>
+      </div>
+
+      {error && (
+        <div style={{
+          background: "rgba(231,76,60,0.15)",
+          border: "1px solid rgba(231,76,60,0.4)",
+          borderRadius: "8px",
+          padding: "10px 14px",
+          color: "#e74c3c",
+          fontSize: "0.85rem",
+          marginBottom: "16px",
+        }}>{error}</div>
+      )}
+      {success && (
+        <div style={{
+          background: "rgba(46,204,113,0.15)",
+          border: "1px solid rgba(46,204,113,0.4)",
+          borderRadius: "8px",
+          padding: "10px 14px",
+          color: "#2ecc71",
+          fontSize: "0.85rem",
+          marginBottom: "16px",
+        }}>{success}</div>
+      )}
+
+      {activeTab === "general" ? (
+        <form onSubmit={handleSubmit}>
+          <div style={cardStyle}>
+            <div style={sectionTitleStyle}>Master Fields</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Account Type <span style={requiredStar}>*</span></div>
+                <select value={accountType} onChange={(e) => setAccountType(e.target.value)} style={selectStyle}>
+                  <option value="" style={{ background: "#1a1040" }}>-- select --</option>
+                  <option value="Shop" style={{ background: "#1a1040" }}>Shop</option>
+                  <option value="Distributor" style={{ background: "#1a1040" }}>Distributor</option>
+                </select>
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Login <span style={requiredStar}>*</span></div>
+                <input style={fieldInputStyle} value={login} onChange={(e) => setLogin(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>
+                  <div>Password <span style={requiredStar}>*</span></div>
+                  <div style={hintStyle}>Min 8 characters & 1 uppercase</div>
+                </div>
+                <input style={fieldInputStyle} type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Repeat password <span style={requiredStar}>*</span></div>
+                <input style={fieldInputStyle} type="password" value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Mode</div>
+                <select value={mode} onChange={(e) => setMode(e.target.value)} style={selectStyle}>
+                  <option value="Sweepstakes" style={{ background: "#1a1040" }}>Sweepstakes</option>
+                  <option value="Casino" style={{ background: "#1a1040" }}>Casino</option>
+                  <option value="Hybrid" style={{ background: "#1a1040" }}>Hybrid</option>
+                </select>
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>
+                  <div>Allowed IP</div>
+                  <div style={hintStyle}>comma separated</div>
+                </div>
+                <input style={fieldInputStyle} value={allowedIp} onChange={(e) => setAllowedIp(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Status</div>
+                <select value={status} onChange={(e) => setStatus(e.target.value)} style={selectStyle}>
+                  <option value="Enabled" style={{ background: "#1a1040" }}>Enabled</option>
+                  <option value="Disabled" style={{ background: "#1a1040" }}>Disabled</option>
+                </select>
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Balance</div>
+                <input style={fieldInputStyle} type="number" step="0.01" value={balance} onChange={(e) => setBalance(e.target.value)} />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ ...cardStyle, marginTop: "16px" }}>
+            <div style={sectionTitleStyle}>Regional settings</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Language <span style={requiredStar}>*</span></div>
+                <select value={language} onChange={(e) => setLanguage(e.target.value)} style={selectStyle}>
+                  <option value="English" style={{ background: "#1a1040" }}>English</option>
+                  <option value="Spanish" style={{ background: "#1a1040" }}>Spanish</option>
+                  <option value="French" style={{ background: "#1a1040" }}>French</option>
+                  <option value="Portuguese" style={{ background: "#1a1040" }}>Portuguese</option>
+                  <option value="Chinese" style={{ background: "#1a1040" }}>Chinese</option>
+                  <option value="Arabic" style={{ background: "#1a1040" }}>Arabic</option>
+                </select>
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Time Zone <span style={requiredStar}>*</span></div>
+                <select value={timezone} onChange={(e) => setTimezone(e.target.value)} style={selectStyle}>
+                  <option value="(GMT -12:00) Eniwetok, Kwajalein" style={{ background: "#1a1040" }}>(GMT -12:00) Eniwetok, Kwajalein</option>
+                  <option value="(GMT -11:00) Midway Island, Samoa" style={{ background: "#1a1040" }}>(GMT -11:00) Midway Island, Samoa</option>
+                  <option value="(GMT -10:00) Hawaii" style={{ background: "#1a1040" }}>(GMT -10:00) Hawaii</option>
+                  <option value="(GMT -9:00) Alaska" style={{ background: "#1a1040" }}>(GMT -9:00) Alaska</option>
+                  <option value="(GMT -8:00) Pacific Time (US & Canada)" style={{ background: "#1a1040" }}>(GMT -8:00) Pacific Time (US & Canada)</option>
+                  <option value="(GMT -7:00) Mountain Time (US & Canada)" style={{ background: "#1a1040" }}>(GMT -7:00) Mountain Time (US & Canada)</option>
+                  <option value="(GMT -6:00) Central Time (US & Canada)" style={{ background: "#1a1040" }}>(GMT -6:00) Central Time (US & Canada)</option>
+                  <option value="(GMT -5:00) Eastern Time (US & Canada)" style={{ background: "#1a1040" }}>(GMT -5:00) Eastern Time (US & Canada)</option>
+                  <option value="(GMT -4:00) Atlantic Time (Canada)" style={{ background: "#1a1040" }}>(GMT -4:00) Atlantic Time (Canada)</option>
+                  <option value="(GMT -3:00) Buenos Aires" style={{ background: "#1a1040" }}>(GMT -3:00) Buenos Aires</option>
+                  <option value="(GMT -2:00) Mid-Atlantic" style={{ background: "#1a1040" }}>(GMT -2:00) Mid-Atlantic</option>
+                  <option value="(GMT -1:00) Azores" style={{ background: "#1a1040" }}>(GMT -1:00) Azores</option>
+                  <option value="(GMT) London, Dublin" style={{ background: "#1a1040" }}>(GMT) London, Dublin</option>
+                  <option value="(GMT +1:00) Berlin, Paris" style={{ background: "#1a1040" }}>(GMT +1:00) Berlin, Paris</option>
+                  <option value="(GMT +2:00) Helsinki, Cairo" style={{ background: "#1a1040" }}>(GMT +2:00) Helsinki, Cairo</option>
+                  <option value="(GMT +3:00) Moscow, Istanbul" style={{ background: "#1a1040" }}>(GMT +3:00) Moscow, Istanbul</option>
+                  <option value="(GMT +4:00) Abu Dhabi, Baku" style={{ background: "#1a1040" }}>(GMT +4:00) Abu Dhabi, Baku</option>
+                  <option value="(GMT +5:00) Islamabad, Karachi" style={{ background: "#1a1040" }}>(GMT +5:00) Islamabad, Karachi</option>
+                  <option value="(GMT +5:30) Mumbai, Kolkata" style={{ background: "#1a1040" }}>(GMT +5:30) Mumbai, Kolkata</option>
+                  <option value="(GMT +6:00) Dhaka, Almaty" style={{ background: "#1a1040" }}>(GMT +6:00) Dhaka, Almaty</option>
+                  <option value="(GMT +7:00) Bangkok, Jakarta" style={{ background: "#1a1040" }}>(GMT +7:00) Bangkok, Jakarta</option>
+                  <option value="(GMT +8:00) Hong Kong, Singapore" style={{ background: "#1a1040" }}>(GMT +8:00) Hong Kong, Singapore</option>
+                  <option value="(GMT +9:00) Tokyo, Seoul" style={{ background: "#1a1040" }}>(GMT +9:00) Tokyo, Seoul</option>
+                  <option value="(GMT +10:00) Sydney, Melbourne" style={{ background: "#1a1040" }}>(GMT +10:00) Sydney, Melbourne</option>
+                  <option value="(GMT +11:00) Solomon Islands" style={{ background: "#1a1040" }}>(GMT +11:00) Solomon Islands</option>
+                  <option value="(GMT +12:00) Auckland, Fiji" style={{ background: "#1a1040" }}>(GMT +12:00) Auckland, Fiji</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ ...cardStyle, marginTop: "16px" }}>
+            <div style={sectionTitleStyle}>Contact Details</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Country</div>
+                <input style={fieldInputStyle} value={country} onChange={(e) => setCountry(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>City</div>
+                <input style={fieldInputStyle} value={city} onChange={(e) => setCity(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Name</div>
+                <input style={fieldInputStyle} value={contactName} onChange={(e) => setContactName(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>E-mail</div>
+                <input style={fieldInputStyle} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Phone number</div>
+                <input style={fieldInputStyle} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Finance</div>
+                <input style={fieldInputStyle} type="number" step="0.01" value={finance} onChange={(e) => setFinance(e.target.value)} />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: "10px", marginTop: "20px", justifyContent: "center" }}>
+            <button type="submit" disabled={loading} style={{
+              ...btnGreen,
+              opacity: loading ? 0.6 : 1,
+              padding: "10px 24px",
+            }}>
+              {loading ? "Creating..." : "Create shop"}
+            </button>
+            <button type="button" onClick={handleCancel} style={{
+              ...btnDefault,
+              padding: "10px 24px",
+            }}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div style={cardStyle}>
+          <div style={{ color: "rgba(255,255,255,0.5)", textAlign: "center", padding: "40px 20px" }}>
+            <div style={{ fontSize: "2rem", marginBottom: "12px" }}>🎁</div>
+            <div style={{ fontSize: "0.95rem" }}>Bonus settings will be available after creating the account.</div>
+            <div style={{ fontSize: "0.8rem", marginTop: "8px", color: "rgba(255,255,255,0.35)" }}>Create the shop first, then configure bonuses from the shop management page.</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -86,31 +86,58 @@ router.get("/shops", requireAuth, async (req: Request, res: Response) => {
 });
 
 router.post("/shops", requireAuth, async (req: Request, res: Response) => {
-  const { login, password, type } = req.body;
+  const { login, password, type, mode, allowedIp, status, balance, language, timezone, country, city, contactName, email, phone, finance } = req.body;
   if (!login || !password) {
     return res.status(400).json({ error: "Login and password required" });
+  }
+  if (password.length < 8 || !/[A-Z]/.test(password)) {
+    return res.status(400).json({ error: "Password must be min 8 characters with 1 uppercase" });
   }
   const existing = await db.select().from(shops).where(eq(shops.login, login));
   if (existing.length > 0) {
     return res.status(409).json({ error: "Shop with this login already exists" });
   }
-  const [shop] = await db.insert(shops).values({
+  const values: any = {
     login,
     password,
     type: type || "Shop",
     createdBy: (req as any).adminId,
-  }).returning();
+  };
+  if (mode) values.mode = mode;
+  if (allowedIp !== undefined) values.allowedIp = allowedIp;
+  if (status) values.status = status;
+  if (balance !== undefined && !isNaN(parseFloat(balance))) values.balance = parseFloat(balance);
+  if (language) values.language = language;
+  if (timezone) values.timezone = timezone;
+  if (country) values.country = country;
+  if (city) values.city = city;
+  if (contactName) values.contactName = contactName;
+  if (email) values.email = email;
+  if (phone) values.phone = phone;
+  if (finance !== undefined && !isNaN(parseFloat(finance))) values.finance = parseFloat(finance);
+  const [shop] = await db.insert(shops).values(values).returning();
   return res.json(shop);
 });
 
 router.put("/shops/:id", requireAuth, async (req: Request, res: Response) => {
   const id = parseInt(req.params.id as string);
-  const { login, password, type, active } = req.body;
+  const { login, password, type, active, mode, allowedIp, status, language, timezone, country, city, contactName, email, phone, finance } = req.body;
   const updates: any = {};
   if (login !== undefined) updates.login = login;
   if (password !== undefined) updates.password = password;
   if (type !== undefined) updates.type = type;
   if (active !== undefined) updates.active = active;
+  if (mode !== undefined) updates.mode = mode;
+  if (allowedIp !== undefined) updates.allowedIp = allowedIp;
+  if (status !== undefined) updates.status = status;
+  if (language !== undefined) updates.language = language;
+  if (timezone !== undefined) updates.timezone = timezone;
+  if (country !== undefined) updates.country = country;
+  if (city !== undefined) updates.city = city;
+  if (contactName !== undefined) updates.contactName = contactName;
+  if (email !== undefined) updates.email = email;
+  if (phone !== undefined) updates.phone = phone;
+  if (finance !== undefined) updates.finance = finance;
 
   const [updated] = await db.update(shops).set(updates).where(eq(shops.id, id)).returning();
   if (!updated) return res.status(404).json({ error: "Shop not found" });
