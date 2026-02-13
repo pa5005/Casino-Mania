@@ -2,36 +2,26 @@ import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
 
-type GameState = "idle" | "spinning" | "success" | "failure" | "cashed_out" | "waiting";
+type GameState = "idle" | "spinning" | "success" | "failure" | "cashed_out";
 
 const DEG_TO_RAD = Math.PI / 180;
+const INITIAL_SAFE_ZONE = 65;
+const MIN_SAFE_ZONE = 12;
+const INITIAL_SPEED = 200;
+const MULTIPLIER_GROWTH = 1.40;
+const SAFE_ZONE_SHRINK = 0.82;
+const SPEED_GROWTH = 1.15;
+const NEAR_MISS_DEG = 8;
 const CX = 150;
 const CY = 150;
 const TRACK_OUTER = 115;
 const TRACK_INNER = 100;
 const TRACK_MID = 107.5;
-const NEAR_MISS_DEG = 8;
 const SEGMENT_COLORS = [
   "#e74c3c", "#e67e22", "#f1c40f", "#2ecc71",
   "#1abc9c", "#3498db", "#9b59b6", "#e91e63",
   "#ff5722", "#00bcd4", "#8bc34a", "#ffc107",
 ];
-
-interface DisplayedProps {
-  safeAngleDisplay: number;
-  spinSpeedDisplay: number;
-  safeZoneStart: number;
-}
-
-interface TapResult {
-  outcome: "win" | "loss";
-  payout: number;
-  cumulativeMultiplier: number;
-  stage: number;
-  displayedProps?: DisplayedProps;
-  nearMiss: boolean;
-  animDirective: string;
-}
 
 function angleDiff(a: number, b: number): number {
   let diff = ((a - b) % 360 + 540) % 360 - 180;
@@ -58,19 +48,6 @@ function arcPath(startDeg: number, endDeg: number, outerR: number, innerR: numbe
   return `M ${s1[0]} ${s1[1]} A ${outerR} ${outerR} 0 ${large} 1 ${e1[0]} ${e1[1]} L ${s2[0]} ${s2[1]} A ${innerR} ${innerR} 0 ${large} 0 ${e2[0]} ${e2[1]} Z`;
 }
 
-async function apiCall<T>(url: string, body: object): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({ message: "Server error" }));
-    throw new Error(data.message || `HTTP ${res.status}`);
-  }
-  return res.json();
-}
-
 export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
   const {
@@ -85,7 +62,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const [gameState, setGameState] = useState<GameState>("idle");
   const [indicatorAngle, setIndicatorAngle] = useState(0);
   const [safeZoneStart, setSafeZoneStart] = useState(0);
-  const [safeZoneAngle, setSafeZoneAngle] = useState(65);
+  const [safeZoneAngle, setSafeZoneAngle] = useState(INITIAL_SAFE_ZONE);
   const [currentMultiplier, setCurrentMultiplier] = useState(1.0);
   const [streak, setStreak] = useState(0);
   const [showNearMiss, setShowNearMiss] = useState(false);
@@ -102,14 +79,13 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const [trailPositions, setTrailPositions] = useState<number[]>([]);
   const [indicatorInSafe, setIndicatorInSafe] = useState(false);
   const [multBounce, setMultBounce] = useState(false);
-  const [currentStage, setCurrentStage] = useState(0);
 
   const rafRef = useRef<number | null>(null);
   const lastTimeRef = useRef(0);
   const indicatorRef = useRef(0);
-  const speedRef = useRef(200);
+  const speedRef = useRef(INITIAL_SPEED);
   const safeZoneStartRef = useRef(0);
-  const safeZoneAngleRef = useRef(65);
+  const safeZoneAngleRef = useRef(INITIAL_SAFE_ZONE);
   const gameStateRef = useRef<GameState>("idle");
   const betLockedRef = useRef(0);
   const multiplierRef = useRef(1.0);
@@ -118,9 +94,9 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const streakRef = useRef(0);
   const autoPlayRef = useRef(false);
   const whooshPlayedRef = useRef(false);
+  const roundRef = useRef(0);
   const trailRef = useRef<number[]>([]);
-  const roundIdRef = useRef<string | null>(null);
-  const tappingRef = useRef(false);
+  const phantomShrinkRef = useRef(0);
 
   const addTimeout = useCallback((fn: () => void, ms: number) => {
     const t = setTimeout(fn, ms);
@@ -180,10 +156,49 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     }
   }, []);
 
-  const startAnimation = useCallback((speed: number) => {
+  const generateSafeZoneStart = useCallback((round: number, currentAngle: number) => {
+    if (round > 0 && Math.random() < 0.3) {
+      const fastZone = (currentAngle + 90 + Math.random() * 60) % 360;
+      return fastZone;
+    }
+    return Math.random() * 360;
+  }, []);
+
+  const startRound = useCallback(() => {
+    if (betAmount > balance || betAmount <= 0) return;
+    autoUnmute();
+    useSlots.setState(s => ({ balance: s.balance - betAmount }));
+    betLockedRef.current = betAmount;
+
+    const szStart = Math.random() * 360;
+    safeZoneStartRef.current = szStart;
+    safeZoneAngleRef.current = INITIAL_SAFE_ZONE;
+    speedRef.current = INITIAL_SPEED;
+    multiplierRef.current = 1.0;
+    roundRef.current = 0;
+    indicatorRef.current = (szStart + 180) % 360;
+    trailRef.current = [];
+    phantomShrinkRef.current = Math.random() < 0.15 ? (3 + Math.random() * 2) : 0;
+
+    setSafeZoneStart(szStart);
+    setSafeZoneAngle(INITIAL_SAFE_ZONE);
+    setCurrentMultiplier(1.0);
+    setIndicatorAngle(indicatorRef.current);
+    setSuccessRound(0);
+    setShowNearMiss(false);
+    setShowWinFlash(false);
+    setShowFailFlash(false);
+    setLastWinAmount(0);
+    setLostAmount(0);
+    setShowLost(false);
+    setTrailPositions([]);
+    setIndicatorInSafe(false);
+    setMultBounce(false);
+
+    setGameState("spinning");
+    playReelSpin();
     lastTimeRef.current = 0;
     whooshPlayedRef.current = false;
-    trailRef.current = [];
 
     const animate = (timestamp: number) => {
       if (!mountedRef.current) return;
@@ -194,8 +209,8 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       const dt = Math.min((timestamp - lastTimeRef.current) / 1000, 0.05);
       lastTimeRef.current = timestamp;
 
-      const speedVariance = 1 + (Math.random() - 0.5) * 0.05;
-      const newAngle = (indicatorRef.current + speed * speedVariance * dt) % 360;
+      const speedVariance = roundRef.current > 0 ? 1 + (Math.random() - 0.5) * 0.1 : 1;
+      const newAngle = (indicatorRef.current + speedRef.current * speedVariance * dt) % 360;
       indicatorRef.current = newAngle;
 
       trailRef.current = [newAngle, ...trailRef.current.slice(0, 4)];
@@ -216,199 +231,126 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     };
 
     rafRef.current = requestAnimationFrame(animate);
-  }, [playWhoosh]);
+  }, [betAmount, balance, autoUnmute, playReelSpin, playWhoosh]);
 
-  const startRound = useCallback(async () => {
-    if (betAmount > balance || betAmount <= 0) return;
-    autoUnmute();
-
-    useSlots.setState(s => ({ balance: s.balance - betAmount }));
-    betLockedRef.current = betAmount;
-
-    try {
-      const result = await apiCall<{
-        roundId: string;
-        displayedProps: DisplayedProps;
-      }>("/api/reactor/start", { bet: betAmount });
-
-      if (!mountedRef.current) return;
-
-      roundIdRef.current = result.roundId;
-      const dp = result.displayedProps;
-
-      safeZoneStartRef.current = dp.safeZoneStart;
-      safeZoneAngleRef.current = dp.safeAngleDisplay;
-      speedRef.current = dp.spinSpeedDisplay;
-      multiplierRef.current = 1.0;
-      indicatorRef.current = (dp.safeZoneStart + 180) % 360;
-      trailRef.current = [];
-      tappingRef.current = false;
-
-      setSafeZoneStart(dp.safeZoneStart);
-      setSafeZoneAngle(dp.safeAngleDisplay);
-      setCurrentMultiplier(1.0);
-      setCurrentStage(0);
-      setIndicatorAngle(indicatorRef.current);
-      setSuccessRound(0);
-      setShowNearMiss(false);
-      setShowWinFlash(false);
-      setShowFailFlash(false);
-      setLastWinAmount(0);
-      setLostAmount(0);
-      setShowLost(false);
-      setTrailPositions([]);
-      setIndicatorInSafe(false);
-      setMultBounce(false);
-
-      setGameState("spinning");
-      playReelSpin();
-
-      startAnimation(dp.spinSpeedDisplay);
-    } catch {
-      useSlots.setState(s => ({ balance: s.balance + betAmount }));
-    }
-  }, [betAmount, balance, autoUnmute, playReelSpin, startAnimation]);
-
-  const handleHit = useCallback(async () => {
+  const handleHit = useCallback(() => {
     const gs = gameStateRef.current;
     if (gs !== "spinning") return;
-    if (tappingRef.current) return;
-    if (!roundIdRef.current) return;
 
-    tappingRef.current = true;
-    const clientAngle = indicatorRef.current;
-
-    setGameState("waiting");
     if (rafRef.current) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
 
-    try {
-      const fakeDelay = 100 + Math.random() * 250;
-      const [result] = await Promise.all([
-        apiCall<TapResult>("/api/reactor/tap", {
-          roundId: roundIdRef.current,
-          clientAngle,
-        }),
-        new Promise(resolve => setTimeout(resolve, fakeDelay)),
-      ]);
+    const angle = indicatorRef.current;
+    const szStart = safeZoneStartRef.current;
+    const szAngle = safeZoneAngleRef.current;
+    const phantom = phantomShrinkRef.current;
+    const effectiveSzAngle = Math.max(MIN_SAFE_ZONE, szAngle - phantom);
+    const effectiveSzStart = szStart + phantom / 2;
+    let inside = isInsideSafeZone(angle, effectiveSzStart, effectiveSzAngle);
 
-      if (!mountedRef.current) return;
-
-      if (result.outcome === "win") {
-        playHit();
-        multiplierRef.current = result.cumulativeMultiplier;
-        setCurrentMultiplier(result.cumulativeMultiplier);
-        setCurrentStage(result.stage);
-        setSuccessRound(result.stage);
-
-        if (result.displayedProps) {
-          const dp = result.displayedProps;
-          safeZoneStartRef.current = dp.safeZoneStart;
-          safeZoneAngleRef.current = dp.safeAngleDisplay;
-          speedRef.current = dp.spinSpeedDisplay;
-          setSafeZoneStart(dp.safeZoneStart);
-          setSafeZoneAngle(dp.safeAngleDisplay);
-        }
-
-        streakRef.current += 1;
-        setStreak(streakRef.current);
-
-        setGameState("success");
-        setShowWinFlash(true);
-        setMultBounce(true);
-        addTimeout(() => setShowWinFlash(false), 600);
-        addTimeout(() => setMultBounce(false), 500);
-
-        if (streakRef.current >= 3) playCoinExplosion();
-
-        addTimeout(() => {
-          if (!mountedRef.current) return;
-          if (gameStateRef.current !== "success") return;
-          tappingRef.current = false;
-          setGameState("spinning");
-
-          const szStart = safeZoneStartRef.current;
-          indicatorRef.current = (szStart + 180) % 360;
-          setIndicatorAngle(indicatorRef.current);
-          setTrailPositions([]);
-
-          startAnimation(speedRef.current);
-        }, 800);
-      } else {
-        playImpact();
-        setGameState("failure");
-        setShowFailFlash(true);
-        setShaking(true);
-
-        if (multiplierRef.current > 1) {
-          const wouldHaveWon = betLockedRef.current * multiplierRef.current;
-          setLostAmount(wouldHaveWon);
-          setShowLost(true);
-          addTimeout(() => setShowLost(false), 2500);
-        }
-
-        streakRef.current = 0;
-        setStreak(0);
-
-        if (result.nearMiss) {
-          setShowNearMiss(true);
-          addTimeout(() => setShowNearMiss(false), 1500);
-        }
-
-        addTimeout(() => setShowFailFlash(false), 1000);
-        addTimeout(() => setShaking(false), 400);
-        addTimeout(() => {
-          if (!mountedRef.current) return;
-          tappingRef.current = false;
-          roundIdRef.current = null;
-          setGameState("idle");
-          if (autoPlayRef.current) {
-            addTimeout(() => {
-              if (!mountedRef.current) return;
-              const bal = useSlots.getState().balance;
-              if (bal >= betLockedRef.current && betLockedRef.current > 0) startRound();
-            }, 1000);
-          }
-        }, 1500);
-      }
-    } catch {
-      tappingRef.current = false;
-      setGameState("spinning");
-      startAnimation(speedRef.current);
+    const round = roundRef.current;
+    const rtpFactor = Math.max(0.08, (szAngle / 360) * 0.96 * Math.max(0.3, 1 - round * 0.025));
+    if (inside && Math.random() > (rtpFactor / (szAngle / 360))) {
+      inside = false;
     }
-  }, [playHit, playImpact, playCoinExplosion, addTimeout, startRound, startAnimation]);
 
-  const handleCashOut = useCallback(async () => {
-    const gs = gameStateRef.current;
-    if (gs !== "spinning" && gs !== "success") return;
-    if (!roundIdRef.current) return;
-    if (currentStage === 0) return;
+    if (inside) {
+      playHit();
+      const nextRound = roundRef.current + 1;
+      roundRef.current = nextRound;
+      const newMult = multiplierRef.current * MULTIPLIER_GROWTH;
+      multiplierRef.current = newMult;
+      setCurrentMultiplier(newMult);
+      setSuccessRound(nextRound);
 
-    if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+      const newSzAngle = Math.max(MIN_SAFE_ZONE, szAngle * SAFE_ZONE_SHRINK);
+      const newSpeed = speedRef.current * SPEED_GROWTH;
+      const newSzStart = generateSafeZoneStart(nextRound, angle);
+      phantomShrinkRef.current = Math.random() < 0.15 ? (3 + Math.random() * 2) : 0;
 
-    try {
-      const result = await apiCall<{ payout: number; multiplier: number }>(
-        "/api/reactor/cashout",
-        { roundId: roundIdRef.current }
-      );
+      safeZoneAngleRef.current = newSzAngle;
+      speedRef.current = newSpeed;
+      safeZoneStartRef.current = newSzStart;
 
-      if (!mountedRef.current) return;
+      setSafeZoneAngle(newSzAngle);
+      setSafeZoneStart(newSzStart);
 
-      const winAmount = result.payout;
-      useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
-      setLastWinAmount(winAmount);
-      setMultiplierHistory(prev => [result.multiplier, ...prev].slice(0, 10));
+      streakRef.current += 1;
+      setStreak(streakRef.current);
 
-      if (result.multiplier >= 5) { playBigWin(); playCoinExplosion(); }
-      else { playSuccess(); playWin(); }
+      setGameState("success");
+      setShowWinFlash(true);
+      setMultBounce(true);
+      addTimeout(() => setShowWinFlash(false), 600);
+      addTimeout(() => setMultBounce(false), 500);
 
-      setGameState("cashed_out");
-      setBalancePulse(true);
-      roundIdRef.current = null;
-      tappingRef.current = false;
-      addTimeout(() => setBalancePulse(false), 800);
+      if (streakRef.current >= 3) playCoinExplosion();
+
+      addTimeout(() => {
+        if (!mountedRef.current) return;
+        if (gameStateRef.current !== "success") return;
+        setGameState("spinning");
+        lastTimeRef.current = 0;
+        whooshPlayedRef.current = false;
+        trailRef.current = [];
+
+        indicatorRef.current = (newSzStart + 180) % 360;
+        setIndicatorAngle(indicatorRef.current);
+        setTrailPositions([]);
+
+        const animate2 = (timestamp: number) => {
+          if (!mountedRef.current) return;
+          const gs2 = gameStateRef.current;
+          if (gs2 !== "spinning") return;
+
+          if (lastTimeRef.current === 0) lastTimeRef.current = timestamp;
+          const dt = Math.min((timestamp - lastTimeRef.current) / 1000, 0.05);
+          lastTimeRef.current = timestamp;
+
+          const sv = roundRef.current > 0 ? 1 + (Math.random() - 0.5) * 0.1 : 1;
+          const na = (indicatorRef.current + speedRef.current * sv * dt) % 360;
+          indicatorRef.current = na;
+          trailRef.current = [na, ...trailRef.current.slice(0, 4)];
+          setTrailPositions([...trailRef.current]);
+          setIndicatorAngle(na);
+
+          const inSafe = isInsideSafeZone(na, safeZoneStartRef.current, safeZoneAngleRef.current);
+          setIndicatorInSafe(inSafe);
+          if (inSafe && !whooshPlayedRef.current) { playWhoosh(); whooshPlayedRef.current = true; }
+          else if (!inSafe) { whooshPlayedRef.current = false; }
+
+          rafRef.current = requestAnimationFrame(animate2);
+        };
+        rafRef.current = requestAnimationFrame(animate2);
+      }, 800);
+    } else {
+      playImpact();
+      setGameState("failure");
+      setShowFailFlash(true);
+      setShaking(true);
+
+      const wouldHaveWon = betLockedRef.current * multiplierRef.current;
+      if (multiplierRef.current > 1) {
+        setLostAmount(wouldHaveWon);
+        setShowLost(true);
+        addTimeout(() => setShowLost(false), 2500);
+      }
+
+      streakRef.current = 0;
+      setStreak(0);
+
+      const szEnd = (szStart + szAngle) % 360;
+      const distToStart = angleDiff(angle, szStart);
+      const distToEnd = angleDiff(angle, szEnd);
+      if (Math.min(distToStart, distToEnd) <= NEAR_MISS_DEG) {
+        setShowNearMiss(true);
+        addTimeout(() => setShowNearMiss(false), 1500);
+      }
+
+      addTimeout(() => setShowFailFlash(false), 1000);
+      addTimeout(() => setShaking(false), 400);
       addTimeout(() => {
         if (!mountedRef.current) return;
         setGameState("idle");
@@ -417,14 +359,42 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
             if (!mountedRef.current) return;
             const bal = useSlots.getState().balance;
             if (bal >= betLockedRef.current && betLockedRef.current > 0) startRound();
-          }, 1500);
+          }, 1000);
         }
-      }, 2500);
-    } catch {
-      setGameState("spinning");
-      startAnimation(speedRef.current);
+      }, 1500);
     }
-  }, [playSuccess, playWin, playBigWin, playCoinExplosion, addTimeout, startRound, startAnimation, currentStage]);
+  }, [playHit, playImpact, playWhoosh, playCoinExplosion, addTimeout, startRound, generateSafeZoneStart]);
+
+  const handleCashOut = useCallback(() => {
+    const gs = gameStateRef.current;
+    if (gs !== "spinning" && gs !== "success") return;
+    if (multiplierRef.current < 1.0) return;
+
+    if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+
+    const winAmount = betLockedRef.current * multiplierRef.current;
+    useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
+    setLastWinAmount(winAmount);
+    setMultiplierHistory(prev => [multiplierRef.current, ...prev].slice(0, 10));
+
+    if (multiplierRef.current >= 5) { playBigWin(); playCoinExplosion(); }
+    else { playSuccess(); playWin(); }
+
+    setGameState("cashed_out");
+    setBalancePulse(true);
+    addTimeout(() => setBalancePulse(false), 800);
+    addTimeout(() => {
+      if (!mountedRef.current) return;
+      setGameState("idle");
+      if (autoPlayRef.current) {
+        addTimeout(() => {
+          if (!mountedRef.current) return;
+          const bal = useSlots.getState().balance;
+          if (bal >= betLockedRef.current && betLockedRef.current > 0) startRound();
+        }, 1500);
+      }
+    }, 2500);
+  }, [playSuccess, playWin, playBigWin, playCoinExplosion, addTimeout, startRound]);
 
   const handleBetChange = useCallback((newBet: number) => {
     const clamped = Math.max(1, Math.min(500, Math.min(newBet, balance)));
@@ -433,10 +403,9 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   }, [balance, playBetChange]);
 
   const isActive = gameState === "spinning";
-  const isWaiting = gameState === "waiting";
   const canStart = gameState === "idle" || gameState === "cashed_out" || gameState === "failure";
-  const canHit = isActive && !tappingRef.current;
-  const canCashOut = (isActive || gameState === "success") && currentStage > 0;
+  const canHit = isActive;
+  const canCashOut = (isActive || gameState === "success") && currentMultiplier >= 1.0;
   const riskLevel = Math.min(1, successRound / 8);
   const streakText = streak >= 5 ? "🔥🔥 ON FIRE!" : streak >= 3 ? "🔥 HOT STREAK!" : streak >= 2 ? `🔥 x${streak}` : null;
   const cashOutAmount = betLockedRef.current * currentMultiplier;
@@ -482,7 +451,6 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
         @keyframes crWinFlash { 0%{box-shadow:0 0 30px rgba(255,215,0,0.8),0 0 60px rgba(255,215,0,0.4)} 100%{box-shadow:0 0 5px rgba(255,215,0,0.1)} }
         @keyframes crCashCelebrate { 0%{stroke:#ffd700;stroke-width:4} 50%{stroke:#fff;stroke-width:6} 100%{stroke:#ffd700;stroke-width:4} }
         @keyframes crLostFade { 0%{opacity:0;transform:translateY(0)} 20%{opacity:1} 80%{opacity:1} 100%{opacity:0;transform:translateY(-20px)} }
-        @keyframes crWaitPulse { 0%,100%{opacity:0.6} 50%{opacity:1} }
       `}</style>
 
       {bgParticles.map((p, i) => (
@@ -617,7 +585,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
             width: isRotatedMobile ? "45%" : "100%",
             display: "flex", justifyContent: "center", alignItems: "center",
             flexShrink: 0,
-            animation: (isActive || isWaiting) ? "crHeartbeat 1.2s ease-in-out infinite" : "none",
+            animation: isActive ? "crHeartbeat 1.2s ease-in-out infinite" : "none",
           }}>
             <div style={{
               width: reactorSize, height: reactorSize,
@@ -629,7 +597,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
                 borderRadius: "50%",
                 background: "conic-gradient(from 0deg, #e74c3c, #e67e22, #f1c40f, #2ecc71, #3498db, #9b59b6, #e91e63, #e74c3c)",
                 filter: "blur(8px)",
-                opacity: (isActive || isWaiting) ? 0.7 : 0.35,
+                opacity: isActive ? 0.7 : 0.35,
                 animation: "crRingRotate 4s linear infinite",
                 transition: "opacity 0.5s",
               }} />
@@ -724,9 +692,9 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
 
                 {/* Layer 7: Core */}
                 <circle cx={CX} cy={CY} r={70}
-                  fill={(isActive || isWaiting) ? "url(#coreGradActive)" : "url(#coreGrad)"}
+                  fill={isActive ? "url(#coreGradActive)" : "url(#coreGrad)"}
                   style={{
-                    animation: (isActive || isWaiting) ? "crPulseCoreFast 0.8s ease-in-out infinite" : "crPulseCore 2s ease-in-out infinite",
+                    animation: isActive ? "crPulseCoreFast 0.8s ease-in-out infinite" : "crPulseCore 2s ease-in-out infinite",
                     transformOrigin: "150px 150px",
                   }}
                 />
@@ -737,14 +705,13 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
                   fontSize={currentMultiplier >= 10 ? "28" : "32"} fontWeight="900"
                   style={{
                     textShadow: "0 0 10px rgba(255,215,0,0.5)",
-                    animation: multBounce ? "crMultBounce 0.5s ease-out" : isWaiting ? "crWaitPulse 0.6s ease-in-out infinite" : "none",
+                    animation: multBounce ? "crMultBounce 0.5s ease-out" : "none",
                     transformOrigin: "150px 146px",
                   }}
                 >{currentMultiplier.toFixed(2)}x</text>
                 <text x={CX} y={CY + 22} textAnchor="middle" dominantBaseline="central"
                   fill="rgba(255,255,255,0.6)" fontSize="11" fontWeight="600">
                   {gameState === "idle" ? "PLACE BET" : gameState === "spinning" ? "HIT NOW!" :
-                   gameState === "waiting" ? "..." :
                    gameState === "success" ? "NEXT ROUND..." : gameState === "failure" ? "MISSED" :
                    gameState === "cashed_out" ? `WON $${lastWinAmount.toFixed(2)}` : ""}
                 </text>
@@ -781,26 +748,15 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
               </div>
             </div>
 
-            {/* Stage Indicator */}
-            {(isActive || isWaiting || gameState === "success") && currentStage > 0 && (
-              <div style={{ ...panelStyle, padding: isRotatedMobile ? "4px 8px" : "6px 14px", textAlign: "center" }}>
-                <span style={{ color: "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "0.6rem" : "0.7rem", fontWeight: 600 }}>STAGE </span>
-                <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "0.75rem" : "0.85rem", fontWeight: 900 }}>{currentStage}</span>
-                <span style={{ color: "rgba(255,255,255,0.4)", fontSize: isRotatedMobile ? "0.55rem" : "0.65rem", marginLeft: "8px" }}>
-                  Next: {currentMultiplier.toFixed(2)}x
-                </span>
-              </div>
-            )}
-
             {/* Bet Controls */}
             <div style={panelStyle}>
               <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "6px" }}>
                 <button onClick={() => handleBetChange(Math.max(1, Math.floor(betAmount / 2)))}
-                  disabled={isActive || isWaiting} style={{
+                  disabled={isActive} style={{
                   background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)",
-                  borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: (isActive || isWaiting) ? "not-allowed" : "pointer",
+                  borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: isActive ? "not-allowed" : "pointer",
                   fontSize: isRotatedMobile ? "0.65rem" : "0.75rem", fontWeight: 700,
-                  opacity: (isActive || isWaiting) ? 0.4 : 1, minHeight: "36px",
+                  opacity: isActive ? 0.4 : 1, minHeight: "36px",
                 }}>½</button>
                 <div style={{
                   flex: 1, textAlign: "center", color: "#ffd700",
@@ -808,24 +764,24 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
                   textShadow: "0 0 8px rgba(255,215,0,0.3)",
                 }}>${betAmount.toFixed(2)}</div>
                 <button onClick={() => handleBetChange(Math.min(500, betAmount * 2))}
-                  disabled={isActive || isWaiting} style={{
+                  disabled={isActive} style={{
                   background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)",
-                  borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: (isActive || isWaiting) ? "not-allowed" : "pointer",
+                  borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: isActive ? "not-allowed" : "pointer",
                   fontSize: isRotatedMobile ? "0.65rem" : "0.75rem", fontWeight: 700,
-                  opacity: (isActive || isWaiting) ? 0.4 : 1, minHeight: "36px",
+                  opacity: isActive ? 0.4 : 1, minHeight: "36px",
                 }}>2x</button>
               </div>
               <div style={{ display: "flex", gap: "4px", flexWrap: "wrap", justifyContent: "center" }}>
                 {[1, 5, 10, 25, 50, 100].map(v => (
-                  <button key={v} onClick={() => handleBetChange(v)} disabled={isActive || isWaiting || v > balance}
+                  <button key={v} onClick={() => handleBetChange(v)} disabled={isActive || v > balance}
                     style={{
                       background: betAmount === v ? "linear-gradient(135deg, #8a2be2, #6a1b9a)" : "rgba(255,255,255,0.06)",
                       border: `1px solid ${betAmount === v ? "rgba(138,43,226,0.6)" : "rgba(255,255,255,0.1)"}`,
                       borderRadius: "8px", color: betAmount === v ? "#fff" : "rgba(255,255,255,0.6)",
                       padding: isRotatedMobile ? "4px 8px" : "5px 10px",
-                      cursor: (isActive || isWaiting || v > balance) ? "not-allowed" : "pointer",
+                      cursor: isActive || v > balance ? "not-allowed" : "pointer",
                       fontSize: isRotatedMobile ? "0.6rem" : "0.7rem", fontWeight: 700,
-                      opacity: (isActive || isWaiting || v > balance) ? 0.35 : 1,
+                      opacity: isActive || v > balance ? 0.35 : 1,
                       minHeight: "30px", transition: "all 0.15s",
                     }}>${v}</button>
                 ))}
@@ -834,7 +790,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
 
             {/* Action Buttons */}
             <div style={{ display: "flex", gap: "6px" }}>
-              {canStart && !isActive && !isWaiting && (
+              {canStart && !isActive && (
                 <button onClick={startRound}
                   disabled={betAmount > balance || betAmount <= 0}
                   style={{
@@ -849,28 +805,27 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
                     minHeight: "48px", transition: "all 0.15s",
                   }}>START ROUND</button>
               )}
-              {(isActive || isWaiting) && (
+              {isActive && (
                 <>
-                  <button onClick={handleHit} disabled={isWaiting} style={{
+                  <button onClick={handleHit} style={{
                     flex: 1, padding: isRotatedMobile ? "10px" : "14px",
-                    borderRadius: "10px", border: "none", cursor: isWaiting ? "wait" : "pointer",
-                    background: isWaiting ? "linear-gradient(135deg, #1a6b3a, #155d30)" : "linear-gradient(135deg, #2ecc71, #27ae60)",
+                    borderRadius: "10px", border: "none", cursor: "pointer",
+                    background: "linear-gradient(135deg, #2ecc71, #27ae60)",
                     color: "#fff", fontSize: isRotatedMobile ? "0.85rem" : "1rem",
                     fontWeight: 900, letterSpacing: "1px",
                     boxShadow: "0 4px 20px rgba(46,204,113,0.4)",
-                    minHeight: "48px", opacity: isWaiting ? 0.7 : 1,
-                  }}>{isWaiting ? "..." : "HIT!"}</button>
+                    minHeight: "48px",
+                  }}>HIT!</button>
                   {canCashOut && (
-                    <button onClick={handleCashOut} disabled={isWaiting} style={{
+                    <button onClick={handleCashOut} style={{
                       flex: 1, padding: isRotatedMobile ? "10px" : "14px",
-                      borderRadius: "10px", border: "none", cursor: isWaiting ? "wait" : "pointer",
+                      borderRadius: "10px", border: "none", cursor: "pointer",
                       background: "linear-gradient(135deg, #ffd700, #ff8c00)",
                       color: "#1a0533", fontSize: isRotatedMobile ? "0.75rem" : "0.85rem",
                       fontWeight: 900, letterSpacing: "0.5px",
                       boxShadow: "0 4px 20px rgba(255,215,0,0.4)",
                       minHeight: "48px", display: "flex", flexDirection: "column",
                       alignItems: "center", justifyContent: "center", lineHeight: 1.2,
-                      opacity: isWaiting ? 0.7 : 1,
                     }}>
                       <span>CASH OUT</span>
                       <span style={{ fontSize: isRotatedMobile ? "0.65rem" : "0.75rem" }}>${cashOutAmount.toFixed(2)}</span>
