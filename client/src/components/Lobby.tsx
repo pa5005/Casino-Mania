@@ -341,6 +341,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
   const [tabsReady, setTabsReady] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+  const [musicMuted, setMusicMuted] = useState(false);
 
   useEffect(() => {
     const audio = new Audio("/sounds/lobby-music.mp3");
@@ -498,6 +499,35 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             alignItems: "center",
             gap: "8px",
           }}>
+            <button className="icon-btn" onClick={() => {
+              const audio = lobbyMusicRef.current;
+              if (audio) {
+                if (musicMuted) {
+                  audio.volume = 0.35;
+                  audio.play().catch(() => {});
+                } else {
+                  audio.volume = 0;
+                }
+              }
+              setMusicMuted(!musicMuted);
+            }} style={{
+              background: musicMuted ? "rgba(231,76,60,0.15)" : "rgba(46,204,113,0.15)",
+              border: musicMuted ? "1px solid rgba(231,76,60,0.3)" : "1px solid rgba(46,204,113,0.3)",
+              borderRadius: "50%",
+              width: "clamp(28px, 4.5vh, 40px)",
+              height: "clamp(28px, 4.5vh, 40px)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              color: "#fff",
+              fontSize: "clamp(10px, 2vh, 16px)",
+              backdropFilter: "blur(10px)",
+              transition: "all 0.3s ease",
+              padding: 0,
+            }}>
+              {musicMuted ? "🔇" : "🔊"}
+            </button>
             <button className="icon-btn" style={{
               background: "rgba(255,255,255,0.06)",
               border: "1px solid rgba(255,255,255,0.15)",
