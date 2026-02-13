@@ -73,15 +73,11 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
   const [loading, setLoading] = useState(false);
   const [remember, setRemember] = useState(false);
   const [pressedKey, setPressedKey] = useState<string | null>(null);
-  const [checkingStored, setCheckingStored] = useState(true);
   const pressTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const onLoginRef = useRef(onLogin);
   onLoginRef.current = onLogin;
-  const rememberRef = useRef(remember);
-  rememberRef.current = remember;
-  const autoLoginDoneRef = useRef(false);
 
-  const doLogin = useCallback(async (accountNumber: string, isAuto = false) => {
+  const doLogin = useCallback(async (accountNumber: string) => {
     setLoading(true);
     setError("");
     try {
@@ -92,41 +88,19 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
       });
       const data = await res.json();
       if (!res.ok) {
-        if (isAuto) {
-          localStorage.removeItem("casino_account_number");
-          setCheckingStored(false);
-          setLoading(false);
-          return;
-        }
         setError(data.error || "Login failed");
         setLoading(false);
         return;
       }
-      if (rememberRef.current || isAuto) {
+      if (remember) {
         localStorage.setItem("casino_account_number", accountNumber);
       }
       onLoginRef.current(data);
     } catch {
-      if (isAuto) {
-        localStorage.removeItem("casino_account_number");
-        setCheckingStored(false);
-      } else {
-        setError("Connection error");
-      }
+      setError("Connection error");
       setLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    if (autoLoginDoneRef.current) return;
-    autoLoginDoneRef.current = true;
-    const stored = localStorage.getItem("casino_account_number");
-    if (stored) {
-      doLogin(stored, true);
-    } else {
-      setCheckingStored(false);
-    }
-  }, [doLogin]);
+  }, [remember]);
 
   const handleKey = useCallback((key: string) => {
     setPressedKey(key);
@@ -172,33 +146,6 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleKey]);
-
-  if (checkingStored) {
-    return (
-      <div style={{
-        position: "fixed",
-        inset: 0,
-        background: "linear-gradient(135deg, #050510 0%, #0a0a2e 30%, #120828 60%, #050510 100%)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily: "'Inter', sans-serif",
-      }}>
-        <div style={{
-          fontSize: "clamp(28px, 5vw, 42px)",
-          fontWeight: 900,
-          background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
-          WebkitBackgroundClip: "text",
-          WebkitTextFillColor: "transparent",
-          letterSpacing: "4px",
-          filter: "drop-shadow(0 0 20px rgba(255,215,0,0.3))",
-          animation: "pinPulseGlow 1.5s ease-in-out infinite",
-        }}>
-          MEGA SLOTS
-        </div>
-      </div>
-    );
-  }
 
   const buttons = [
     ["1", "2", "3"],

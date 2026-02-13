@@ -498,6 +498,37 @@ function preloadGameAssets(
 
 function App() {
   const [casinoAccount, setCasinoAccount] = useState<{id: number; accountNumber: string; balance: number; username: string | null} | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const authCheckRef = useRef(false);
+
+  useEffect(() => {
+    if (authCheckRef.current) return;
+    authCheckRef.current = true;
+    const stored = localStorage.getItem("casino_account_number");
+    if (!stored) {
+      setAuthChecked(true);
+      return;
+    }
+    fetch("/api/casino/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountNumber: stored }),
+    })
+      .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+      .then(({ ok, data }) => {
+        if (ok) {
+          setCasinoAccount(data);
+        } else {
+          localStorage.removeItem("casino_account_number");
+        }
+        setAuthChecked(true);
+      })
+      .catch(() => {
+        localStorage.removeItem("casino_account_number");
+        setAuthChecked(true);
+      });
+  }, []);
+
   const [screen, setScreen] = useState<Screen>("lobby");
   const [fadeOut, setFadeOut] = useState(false);
   const [fadeIn, setFadeIn] = useState(false);
@@ -608,6 +639,32 @@ function App() {
   }, []);
 
   const needsRotation = isMobileDevice && isPortraitMode;
+
+  if (!authChecked) {
+    return (
+      <div style={{
+        position: "fixed",
+        inset: 0,
+        background: "linear-gradient(135deg, #050510 0%, #0a0a2e 30%, #120828 60%, #050510 100%)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontFamily: "'Inter', sans-serif",
+      }}>
+        <div style={{
+          fontSize: "clamp(28px, 5vw, 42px)",
+          fontWeight: 900,
+          background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
+          WebkitBackgroundClip: "text",
+          WebkitTextFillColor: "transparent",
+          letterSpacing: "4px",
+          filter: "drop-shadow(0 0 20px rgba(255,215,0,0.3))",
+        }}>
+          MEGA SLOTS
+        </div>
+      </div>
+    );
+  }
 
   if (!casinoAccount) {
     return <PinLogin onLogin={setCasinoAccount} />;
