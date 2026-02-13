@@ -105,6 +105,13 @@ interface AudioState {
   playCoinExplosion: () => void;
   playPegTick: (row: number, totalRows: number, streakCount?: number) => void;
   playWhooshVariant: () => void;
+  playCrashTakeoff: () => void;
+  playCrashRising: (multiplier: number) => void;
+  playCrashTick: () => void;
+  playCrashPanic: () => void;
+  playCrashBoom: () => void;
+  playCrashCashout: () => void;
+  unlockAudioForMobile: () => void;
 }
 
 export const useAudio = create<AudioState>((set, get) => ({
@@ -280,5 +287,195 @@ export const useAudio = create<AudioState>((set, get) => ({
     source.connect(g);
     g.connect(ctx.destination);
     source.start(0);
+  },
+
+  playCrashTakeoff: () => {
+    const { isMuted } = get();
+    if (isMuted) return;
+    try {
+      const ctx = getAudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(200, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.4);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.08, ctx.currentTime + 0.3);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.5);
+
+      const noise = ctx.createOscillator();
+      const nGain = ctx.createGain();
+      noise.type = "sine";
+      noise.frequency.setValueAtTime(150, ctx.currentTime);
+      noise.frequency.exponentialRampToValueAtTime(600, ctx.currentTime + 0.3);
+      nGain.gain.setValueAtTime(0.1, ctx.currentTime);
+      nGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      noise.connect(nGain);
+      nGain.connect(ctx.destination);
+      noise.start(ctx.currentTime);
+      noise.stop(ctx.currentTime + 0.4);
+    } catch {}
+  },
+
+  playCrashRising: (multiplier: number) => {
+    const { isMuted } = get();
+    if (isMuted) return;
+    try {
+      const ctx = getAudioContext();
+      const freq = 300 + Math.min(multiplier * 80, 1200);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.05, ctx.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.04, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.08);
+    } catch {}
+  },
+
+  playCrashTick: () => {
+    const { isMuted } = get();
+    if (isMuted) return;
+    try {
+      const ctx = getAudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(1200, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.06);
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.06);
+    } catch {}
+  },
+
+  playCrashPanic: () => {
+    const { isMuted } = get();
+    if (isMuted) return;
+    try {
+      const ctx = getAudioContext();
+      for (let i = 0; i < 4; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "square";
+        const t = ctx.currentTime + i * 0.12;
+        osc.frequency.setValueAtTime(i % 2 === 0 ? 880 : 660, t);
+        gain.gain.setValueAtTime(0.15, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.1);
+      }
+
+      const alarm = ctx.createOscillator();
+      const alarmGain = ctx.createGain();
+      alarm.type = "sawtooth";
+      alarm.frequency.setValueAtTime(600, ctx.currentTime + 0.5);
+      alarm.frequency.linearRampToValueAtTime(900, ctx.currentTime + 0.8);
+      alarm.frequency.linearRampToValueAtTime(600, ctx.currentTime + 1.1);
+      alarm.frequency.linearRampToValueAtTime(900, ctx.currentTime + 1.4);
+      alarmGain.gain.setValueAtTime(0.08, ctx.currentTime + 0.5);
+      alarmGain.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.9);
+      alarmGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.5);
+      alarm.connect(alarmGain);
+      alarmGain.connect(ctx.destination);
+      alarm.start(ctx.currentTime + 0.5);
+      alarm.stop(ctx.currentTime + 1.5);
+    } catch {}
+  },
+
+  playCrashBoom: () => {
+    const { isMuted } = get();
+    if (isMuted) return;
+    try {
+      const ctx = getAudioContext();
+      const bufSize = ctx.sampleRate * 0.5;
+      const noiseBuffer = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.08));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.5, ctx.currentTime);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      const filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(800, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.3);
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(ctx.destination);
+      noise.start(ctx.currentTime);
+
+      const osc = ctx.createOscillator();
+      const oscGain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(80, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(20, ctx.currentTime + 0.3);
+      oscGain.gain.setValueAtTime(0.4, ctx.currentTime);
+      oscGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      osc.connect(oscGain);
+      oscGain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.4);
+    } catch {}
+  },
+
+  playCrashCashout: () => {
+    const { isMuted } = get();
+    if (isMuted) return;
+    try {
+      const ctx = getAudioContext();
+      const notes = [523, 659, 784, 1047];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        const t = ctx.currentTime + i * 0.08;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.15, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.2);
+      });
+    } catch {}
+  },
+
+  unlockAudioForMobile: () => {
+    try {
+      const ctx = getAudioContext();
+      if (ctx.state === "suspended") {
+        ctx.resume();
+      }
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(0);
+      osc.stop(ctx.currentTime + 0.01);
+
+      if (!get().soundsReady) {
+        Promise.all(Object.values(SOUNDS).map(src => loadBuffer(src))).then(() => {
+          set({ soundsReady: true });
+        });
+      }
+    } catch {}
   },
 }));

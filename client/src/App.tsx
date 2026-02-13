@@ -3,6 +3,7 @@ import "@fontsource/inter";
 import SoundManager from "./components/SoundManager";
 import Lobby from "./components/Lobby";
 import JackpotBar from "./components/JackpotBar";
+import { useAudio } from "./lib/stores/useAudio";
 
 const SlotGame3DWrapper = lazy(() => import("./components/SlotGame3DWrapper"));
 const SlotGame2D = lazy(() => import("./components/SlotGame2D"));
@@ -495,6 +496,21 @@ function App() {
   const [loadProgress, setLoadProgress] = useState(0);
   const [loadingDone, setLoadingDone] = useState(false);
   const loadedCountRef = useRef(0);
+  const audioUnlockedRef = useRef(false);
+
+  useEffect(() => {
+    const unlockAudio = () => {
+      if (audioUnlockedRef.current) return;
+      audioUnlockedRef.current = true;
+      useAudio.getState().unlockAudioForMobile();
+    };
+    document.addEventListener("touchstart", unlockAudio, { once: true, passive: true });
+    document.addEventListener("click", unlockAudio, { once: true });
+    return () => {
+      document.removeEventListener("touchstart", unlockAudio);
+      document.removeEventListener("click", unlockAudio);
+    };
+  }, []);
 
   const [gameLoading, setGameLoading] = useState(false);
   const [gameLoadProgress, setGameLoadProgress] = useState(0);

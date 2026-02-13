@@ -41,7 +41,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
   const decreaseBet = useSlots(s => s.decreaseBet);
   const isMuted = useAudio(s => s.isMuted);
   const toggleMute = useAudio(s => s.toggleMute);
-  const { playHit, playSuccess, playImpact, playWin, playBigWin, playCoinExplosion, playBetChange } = useAudio();
+  const { playHit, playSuccess, playImpact, playWin, playBigWin, playCoinExplosion, playBetChange, playCrashTakeoff, playCrashRising, playCrashTick, playCrashPanic, playCrashBoom, playCrashCashout } = useAudio();
 
   const [gameState, setGameState] = useState<GameState>("IDLE");
   const [multiplier, setMultiplier] = useState(1.00);
@@ -82,6 +82,8 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
   const showPanicRef = useRef(false);
   const showExplosionRef = useRef(false);
   const panicStartRef = useRef(0);
+  const lastTickMultRef = useRef(0);
+  const lastRisingMultRef = useRef(0);
 
   const chickenIdleImg = useRef(new Image());
   const chickenFlyImg = useRef(new Image());
@@ -141,7 +143,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     setShowPanic(true);
     showPanicRef.current = true;
     panicStartRef.current = performance.now();
-    playHit();
+    playCrashPanic();
 
     const pts = curvePointsRef.current;
     if (pts.length > 0) {
@@ -156,7 +158,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
       showExplosionRef.current = true;
       explosionStartRef.current = performance.now();
       setShaking(true);
-      playImpact();
+      playCrashBoom();
 
       addTimeout(() => setShaking(false), 500);
       addTimeout(() => { setShowExplosion(false); showExplosionRef.current = false; }, 1200);
@@ -170,7 +172,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     }
 
     bettingLockRef.current = false;
-  }, [playHit, playImpact, addTimeout]);
+  }, [playCrashPanic, playCrashBoom, addTimeout]);
 
   const startGame = useCallback(() => {
     if (bettingLockRef.current) return;
@@ -202,6 +204,9 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     gameStateRef.current = "RUNNING";
     setGameState("RUNNING");
     startTimeRef.current = performance.now();
+    lastTickMultRef.current = 0;
+    lastRisingMultRef.current = 0;
+    playCrashTakeoff();
 
     const tick = (now: number) => {
       if (gameStateRef.current !== "RUNNING") return;
@@ -213,6 +218,17 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
       setElapsedTime(elapsed / 1000);
 
       curvePointsRef.current.push({ time: elapsed / 1000, mult: newMult });
+
+      const tickInterval = newMult >= 5 ? 0.5 : newMult >= 3 ? 1 : 2;
+      if (newMult - lastTickMultRef.current >= tickInterval) {
+        lastTickMultRef.current = newMult;
+        playCrashTick();
+      }
+
+      if (newMult - lastRisingMultRef.current >= 0.3) {
+        lastRisingMultRef.current = newMult;
+        playCrashRising(newMult);
+      }
 
       if (autoMode && autoRunning && newMult >= autoCashout && autoCashout > 1) {
         doCashout();
@@ -252,6 +268,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
 
     const profit = payout - currentBet;
 
+    playCrashCashout();
     if (currentMult >= 10) {
       playBigWin();
       playCoinExplosion();
@@ -270,7 +287,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
 
     setCrashHistory(prev => [crashPointRef.current, ...prev].slice(0, 20));
     bettingLockRef.current = false;
-  }, [playSuccess, playWin, playBigWin, playCoinExplosion, addToast, addTimeout]);
+  }, [playSuccess, playWin, playBigWin, playCoinExplosion, playCrashCashout, addToast, addTimeout]);
 
   const resetToIdle = useCallback(() => {
     gameStateRef.current = "IDLE";
