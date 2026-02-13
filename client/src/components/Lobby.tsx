@@ -80,6 +80,14 @@ const GAMES: GameCard[] = [
     tagColor: "#ff6b35",
   },
   {
+    id: "chicken-crash",
+    title: "Chicken",
+    subtitle: "Crash",
+    image: "/images/game-chicken-crash.png",
+    tag: "NEW",
+    tagColor: "#ff6347",
+  },
+  {
     id: "spin-fortune",
     title: "Spin",
     subtitle: "Fortune",
