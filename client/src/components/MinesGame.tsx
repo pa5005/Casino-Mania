@@ -393,24 +393,52 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     </div>
   );
 
-  const renderGrid = () => (
-    <div style={{
-      width: rm ? "calc(100% - 176px)" : mob ? "min(90vw, 90vw)" : "500px",
-      height: rm ? "100%" : undefined,
-      aspectRatio: rm ? undefined : "1",
-      maxWidth: rm ? undefined : mob ? "420px" : "500px",
-      maxHeight: rm ? undefined : mob ? "420px" : "500px",
+  const renderGrid = () => {
+    const gridContainerStyle: React.CSSProperties = rm ? {
+      flex: 1,
+      height: "100%",
+      minWidth: 0,
+      minHeight: 0,
       display: "grid",
       gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
-      gap: rm ? "3px" : mob ? "4px" : "8px",
-      padding: rm ? "4px" : mob ? "6px" : "12px",
+      gridTemplateRows: `repeat(${GRID_SIZE}, 1fr)`,
+      gap: "3px",
+      padding: "3px",
       background: "rgba(10,5,30,0.5)",
-      borderRadius: rm ? "8px" : mob ? "12px" : "16px",
+      borderRadius: "8px",
       border: "1px solid rgba(255,215,0,0.15)",
       boxShadow: "0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
-      flexShrink: rm ? 1 : 0,
-      minHeight: rm ? 0 : undefined,
-    }}>
+    } : mob ? {
+      width: "min(85vw, 85vh)",
+      aspectRatio: "1",
+      maxWidth: "500px",
+      maxHeight: "500px",
+      display: "grid",
+      gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
+      gap: "4px",
+      padding: "4px",
+      background: "rgba(10,5,30,0.5)",
+      borderRadius: "12px",
+      border: "1px solid rgba(255,215,0,0.15)",
+      boxShadow: "0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
+      flexShrink: 0,
+    } : {
+      width: "500px",
+      aspectRatio: "1",
+      maxWidth: "500px",
+      display: "grid",
+      gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
+      gap: "8px",
+      padding: "12px",
+      background: "rgba(10,5,30,0.5)",
+      borderRadius: "16px",
+      border: "1px solid rgba(255,215,0,0.15)",
+      boxShadow: "0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
+      flexShrink: 0,
+    };
+
+    return (
+    <div style={gridContainerStyle}>
       {tiles.map((tile, index) => {
         const isRevealed = tile.revealed || (revealAll && !tile.revealed);
         const showMine = isRevealed && tile.isMine;
@@ -423,10 +451,13 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
             onClick={() => handleTileClick(index)}
             style={{
               position: "relative",
-              borderRadius: rm ? "5px" : mob ? "8px" : "10px",
+              borderRadius: rm ? "6px" : mob ? "8px" : "10px",
               cursor: gameActive && !tile.revealed && !gameOver ? "pointer" : "default",
               overflow: "hidden",
-              aspectRatio: "1",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              aspectRatio: rm ? undefined : "1",
               transition: "transform 0.15s ease",
               transform: tile.animating ? "scale(0.9)" : "scale(1)",
               background: isRevealed
@@ -455,13 +486,12 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
               }
               alt=""
               style={{
-                width: "100%",
-                height: "100%",
+                width: "85%",
+                height: "85%",
                 objectFit: "contain",
-                padding: "0px",
                 opacity: showUnrevealed ? 0.3 : 1,
                 transition: "opacity 0.3s ease, transform 0.3s ease",
-                transform: (showSafe || showMine) ? "scale(1.1)" : "scale(1)",
+                transform: (showSafe || showMine) ? "scale(1.15)" : "scale(1)",
                 filter: showMine ? "drop-shadow(0 0 12px rgba(231,76,60,0.8))" : showSafe ? "drop-shadow(0 0 10px rgba(255,215,0,0.5))" : "drop-shadow(0 0 4px rgba(255,215,0,0.15))",
               }}
               draggable={false}
@@ -503,7 +533,8 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         );
       })}
     </div>
-  );
+    );
+  };
 
   return (
     <div style={{

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 
 interface GameCard {
@@ -330,6 +330,8 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
   const [titleReady, setTitleReady] = useState(false);
   const [topBarReady, setTopBarReady] = useState(false);
   const [tabsReady, setTabsReady] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
 
   useEffect(() => {
     setTimeout(() => setTopBarReady(true), 200);
@@ -343,6 +345,28 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
     return () => clearTimeout(timer);
   }, [balance]);
 
+  const updateScrollState = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 10);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 10);
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", updateScrollState, { passive: true });
+    updateScrollState();
+    return () => el.removeEventListener("scroll", updateScrollState);
+  }, [updateScrollState]);
+
+  const scrollBy = useCallback((dir: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const cardWidth = el.querySelector("div")?.offsetWidth || 180;
+    el.scrollBy({ left: dir * (cardWidth + 16), behavior: "smooth" });
+  }, []);
+
   const tabs: { id: TabType; label: string; icon: string }[] = [
     { id: "all", label: "ALL", icon: "🎮" },
     { id: "new", label: "NEW", icon: "✨" },
@@ -350,6 +374,10 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
     { id: "lucky", label: "LUCKY", icon: "🍀" },
     { id: "lastPlayed", label: "LAST PLAYED", icon: "🕐" },
   ];
+
+  useEffect(() => {
+    setTimeout(updateScrollState, 100);
+  }, [activeTab, updateScrollState]);
 
   const filteredGames = activeTab === "all" ? GAMES :
     activeTab === "new" ? GAMES.filter(g => g.tag === "NEW") :
@@ -539,16 +567,79 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             pointerEvents: "none",
           }} />
 
+          {canScrollLeft && (
+            <button
+              onClick={() => scrollBy(-1)}
+              style={{
+                position: "absolute",
+                left: "6px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                zIndex: 25,
+                width: "36px",
+                height: "36px",
+                borderRadius: "50%",
+                background: "linear-gradient(135deg, rgba(138,43,226,0.85), rgba(100,30,180,0.85))",
+                border: "1px solid rgba(255,215,0,0.4)",
+                color: "#FFD700",
+                fontSize: "18px",
+                fontWeight: 900,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                backdropFilter: "blur(10px)",
+                boxShadow: "0 4px 20px rgba(138,43,226,0.5), 0 0 15px rgba(255,215,0,0.15)",
+                padding: 0,
+                lineHeight: 1,
+              }}
+            >
+              ‹
+            </button>
+          )}
+
+          {canScrollRight && (
+            <button
+              onClick={() => scrollBy(1)}
+              style={{
+                position: "absolute",
+                right: "6px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                zIndex: 25,
+                width: "36px",
+                height: "36px",
+                borderRadius: "50%",
+                background: "linear-gradient(135deg, rgba(138,43,226,0.85), rgba(100,30,180,0.85))",
+                border: "1px solid rgba(255,215,0,0.4)",
+                color: "#FFD700",
+                fontSize: "18px",
+                fontWeight: 900,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                backdropFilter: "blur(10px)",
+                boxShadow: "0 4px 20px rgba(138,43,226,0.5), 0 0 15px rgba(255,215,0,0.15)",
+                padding: 0,
+                lineHeight: 1,
+              }}
+            >
+              ›
+            </button>
+          )}
+
           <div
             ref={scrollRef}
             style={{
               display: "flex",
               gap: "clamp(8px, 1.5vh, 18px)",
-              padding: "clamp(4px, 1.5vh, 25px) clamp(15px, 5vw, 30px)",
+              padding: "clamp(4px, 1.5vh, 25px) clamp(40px, 6vw, 50px)",
               overflowX: "auto",
               scrollSnapType: "x mandatory",
               scrollbarWidth: "none",
               msOverflowStyle: "none",
+              WebkitOverflowScrolling: "touch",
             }}
           >
             {filteredGames.map((game, i) => (
