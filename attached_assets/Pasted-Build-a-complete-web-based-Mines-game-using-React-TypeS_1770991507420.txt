@@ -1,0 +1,78 @@
+Build a complete web-based Mines game using React + TypeScript.
+
+Game requirements:
+
+Layout:
+- Same layout structure as the reference image:
+  - Left side control panel
+  - Right side 5x5 grid
+- Dark luxury casino theme
+- Black and gold color palette
+- Smooth animations
+- Responsive design
+
+Grid:
+- 5x5 tiles
+- Default mines count: dynamic (user selectable)
+- Tiles must use the following images:
+
+Closed tile:
+https://images.crypto-games.mobi/slots/gold%20confidential%20folder%20icon,%20locked.png
+
+Safe tile:
+https://images.crypto-games.mobi/slots/open%20golden%20confidential%20folder.png
+
+Mine tile:
+https://images.crypto-games.mobi/slots/red%20confidential%20folder%20with.png
+
+Sparkle effect:
+https://images.crypto-games.mobi/slots/golden%20sparkle%20particle.png
+
+Explosion effect:
+https://images.crypto-games.mobi/slots/red%20energy%20burst%20effect.png
+
+Background:
+https://images.crypto-games.mobi/slots/u4918539974_dark_luxury_private_island_at_night_with_trump_an_cc50b3b7-e364-4e98-89dc-7c706786482e_1.png
+
+Gameplay Logic:
+- Player enters bet amount
+- Player selects number of mines
+- On clicking Bet → generate random mine positions
+- Clicking tile:
+    - If safe → reveal safe image, increase multiplier
+    - If mine → reveal mine image, show explosion effect, end game
+- Add Cashout button
+- Multiplier increases dynamically based on safe picks
+
+Animations:
+- Tile click scale effect
+- Gold sparkle on safe
+- Red flash on mine
+- Smooth multiplier counter animation
+
+UI Panel:
+Left side panel must include:
+- Manual / Auto toggle
+- Bet amount input
+- Mines dropdown
+- Gems counter
+- Bet button
+- Random pick button
+- Total profit display
+- Cashout button
+
+Performance:
+- Tile size: 256x256
+- Grid centered
+- Optimized images
+- Use CSS transitions
+- No heavy libraries
+
+Deliver:
+- Full React component
+- CSS styling
+- Game logic
+- Clean structure
+- Ready to run with npm start
+
+Make it visually premium, smooth, and modern casino style.
