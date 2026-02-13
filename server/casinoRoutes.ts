@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { db } from "./db";
-import { shopAccounts } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { shopAccounts, spinsLogs } from "@shared/schema";
+import { eq, sql } from "drizzle-orm";
 
 const router = Router();
 
@@ -77,6 +77,69 @@ router.get("/balance", async (req: Request, res: Response) => {
   }
 
   return res.json({ balance: account.balance });
+});
+
+router.post("/update-balance", async (req: Request, res: Response) => {
+  try {
+    const { accountNumber, amount, game, type } = req.body;
+
+    if (!accountNumber || typeof accountNumber !== "string") {
+      return res.status(400).json({ error: "Account number required" });
+    }
+    if (typeof amount !== "number" || amount <= 0 || !isFinite(amount)) {
+      return res.status(400).json({ error: "Amount must be a positive number" });
+    }
+    if (!game || typeof game !== "string") {
+      return res.status(400).json({ error: "Game name required" });
+    }
+    if (type !== "bet" && type !== "win") {
+      return res.status(400).json({ error: "Type must be 'bet' or 'win'" });
+    }
+
+    const [account] = await db.select().from(shopAccounts)
+      .where(eq(shopAccounts.accountNumber, accountNumber));
+
+    if (!account) {
+      return res.status(404).json({ error: "Account not found" });
+    }
+
+    if (account.locked) {
+      return res.status(403).json({ error: "Account is locked" });
+    }
+
+    if (account.closed) {
+      return res.status(403).json({ error: "Account is closed" });
+    }
+
+    const currentBalance = account.balance;
+
+    if (type === "bet" && currentBalance < amount) {
+      return res.status(400).json({ error: "Insufficient balance" });
+    }
+
+    const newBalance = type === "bet"
+      ? Math.round((currentBalance - amount) * 100) / 100
+      : Math.round((currentBalance + amount) * 100) / 100;
+
+    await db.update(shopAccounts)
+      .set({ balance: newBalance })
+      .where(eq(shopAccounts.accountNumber, accountNumber));
+
+    await db.insert(spinsLogs).values({
+      shopId: account.shopId,
+      accountLogin: accountNumber,
+      game,
+      betAmount: type === "bet" ? amount : 0,
+      winAmount: type === "win" ? amount : 0,
+      balanceAfter: newBalance,
+      event: type,
+    });
+
+    return res.json({ balance: newBalance });
+  } catch (err) {
+    console.error("update-balance error:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 export default router;

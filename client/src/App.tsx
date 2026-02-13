@@ -4,6 +4,7 @@ import SoundManager from "./components/SoundManager";
 import Lobby from "./components/Lobby";
 import JackpotBar from "./components/JackpotBar";
 import { useAudio } from "./lib/stores/useAudio";
+import { useSlots } from "./lib/stores/useSlots";
 import PinLogin from "./components/PinLogin";
 
 const SlotGame3DWrapper = lazy(() => import("./components/SlotGame3DWrapper"));
@@ -518,6 +519,8 @@ function App() {
       .then(({ ok, data }) => {
         if (ok) {
           setCasinoAccount(data);
+          useSlots.getState().setAccountNumber(data.accountNumber);
+          useSlots.getState().setBalance(data.balance);
         } else {
           localStorage.removeItem("casino_account_number");
         }
@@ -667,7 +670,11 @@ function App() {
   }
 
   if (!casinoAccount) {
-    return <PinLogin onLogin={setCasinoAccount} />;
+    return <PinLogin onLogin={(data) => {
+      setCasinoAccount(data);
+      useSlots.getState().setAccountNumber(data.accountNumber);
+      useSlots.getState().setBalance(data.balance);
+    }} />;
   }
 
   return (

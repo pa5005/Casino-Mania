@@ -46,6 +46,7 @@ interface SlotsState {
   lastWin: number;
   autoSpin: boolean;
   spinCount: number;
+  accountNumber: string | null;
 
   spin: () => void;
   setBet: (bet: number) => void;
@@ -55,6 +56,9 @@ interface SlotsState {
   toggleAutoSpin: () => void;
   stopAutoSpin: () => void;
   finishSpin: () => void;
+  setAccountNumber: (num: string) => void;
+  setBalance: (balance: number) => void;
+  syncBalance: (amount: number, game: string, type: "bet" | "win") => Promise<boolean>;
 }
 
 function getRandomSymbol(): Symbol {
@@ -72,7 +76,7 @@ function generateReelStrip(): Symbol[] {
 export const BET_VALUES = [0.10, 0.20, 0.50, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00];
 
 export const useSlots = create<SlotsState>((set, get) => ({
-  balance: 1000,
+  balance: 0,
   bet: 0.10,
   reels: [generateReelStrip(), generateReelStrip(), generateReelStrip()],
   visibleSymbols: [getRandomSymbol(), getRandomSymbol(), getRandomSymbol()],
@@ -80,6 +84,7 @@ export const useSlots = create<SlotsState>((set, get) => ({
   lastWin: 0,
   autoSpin: false,
   spinCount: 0,
+  accountNumber: null,
 
   spin: () => {
     const state = get();
@@ -160,4 +165,33 @@ export const useSlots = create<SlotsState>((set, get) => ({
 
   toggleAutoSpin: () => set({ autoSpin: !get().autoSpin }),
   stopAutoSpin: () => set({ autoSpin: false }),
+
+  setAccountNumber: (num: string) => set({ accountNumber: num }),
+  setBalance: (balance: number) => set({ balance }),
+  syncBalance: async (amount: number, game: string, type: "bet" | "win") => {
+    const state = get();
+    if (!state.accountNumber) return false;
+    try {
+      const res = await fetch("/api/casino/update-balance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accountNumber: state.accountNumber,
+          amount,
+          game,
+          type,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        set({ balance: data.balance });
+        return true;
+      }
+      console.error("syncBalance error:", data.error);
+      return false;
+    } catch (err) {
+      console.error("syncBalance fetch error:", err);
+      return false;
+    }
+  },
 }));
