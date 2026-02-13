@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
-type Page = "shops" | "create" | "transactions" | "statistics" | "spins" | "jackpots";
+type Page = "shops" | "create" | "transactions" | "statistics" | "spins" | "jackpots" | "promotions" | "downloads";
 
 interface Shop {
   id: number;
@@ -23,6 +23,8 @@ interface TransactionItem {
   description: string | null;
   createdAt: string;
   shopLogin: string | null;
+  fromLogin?: string;
+  toLogin?: string;
 }
 
 interface Stats {
@@ -37,6 +39,19 @@ interface Stats {
   houseProfit: number;
 }
 
+interface StatRow {
+  login: string;
+  type: string;
+  balance: number;
+  purchases: number;
+  bounceback: number;
+  bouncebackPercent: number;
+  freeEntry: number;
+  redeems: number;
+  profit: number;
+  payoutPercent: number;
+}
+
 interface SpinLog {
   id: number;
   shopId: number | null;
@@ -45,6 +60,10 @@ interface SpinLog {
   winAmount: number;
   multiplier: number | null;
   createdAt: string;
+  lines?: number;
+  event?: string;
+  balanceAfter?: number;
+  account?: string;
 }
 
 interface JackpotItem {
@@ -54,6 +73,9 @@ interface JackpotItem {
   amount: number;
   game: string | null;
   createdAt: string;
+  shopLogin?: string;
+  account?: string;
+  type?: string;
 }
 
 function formatDate(d: string | null): string {
@@ -65,6 +87,30 @@ function formatDate(d: string | null): string {
 
 function formatMoney(n: number): string {
   return n.toFixed(2);
+}
+
+function formatNumberWithCommas(n: number): string {
+  const parts = n.toFixed(2).split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return parts.join(".");
+}
+
+function formatAmountWithSign(n: number): string {
+  const abs = Math.abs(n);
+  const parts = abs.toFixed(2).split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const formatted = parts.join(".");
+  return n < 0 ? `-${formatted}` : formatted;
+}
+
+function getDefaultFromDate(daysAgo: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return d.toISOString().split("T")[0];
+}
+
+function getTodayDate(): string {
+  return new Date().toISOString().split("T")[0];
 }
 
 const API_BASE = "/api/pos";
@@ -174,6 +220,29 @@ const tdStyle: React.CSSProperties = {
   borderBottom: "1px solid rgba(255,255,255,0.06)",
   fontSize: "0.85rem",
   whiteSpace: "nowrap",
+};
+
+const filterBarStyle: React.CSSProperties = {
+  ...cardStyle,
+  padding: "16px",
+  marginBottom: "16px",
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "12px",
+  alignItems: "flex-end",
+};
+
+const filterInputStyle: React.CSSProperties = {
+  ...inputStyle,
+  width: "auto",
+  padding: "8px 10px",
+  fontSize: "0.85rem",
+};
+
+const filterLabelStyle: React.CSSProperties = {
+  color: "rgba(255,255,255,0.5)",
+  fontSize: "0.75rem",
+  marginBottom: "4px",
 };
 
 function LoginPage({ onLogin }: { onLogin: (token: string, username: string) => void }) {
@@ -631,55 +700,101 @@ function CreateShopPage({ onCreated }: { onCreated: () => void }) {
 
 function TransactionsPage() {
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
-  const [shops, setShops] = useState<Shop[]>([]);
-  const [shopFilter, setShopFilter] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [fromDate, setFromDate] = useState("");
+  const [fromTime, setFromTime] = useState("");
+  const [untilDate, setUntilDate] = useState("");
+  const [untilTime, setUntilTime] = useState("");
+  const [loginSearch, setLoginSearch] = useState("");
 
-  useEffect(() => {
-    apiFetch("/shops").then(setShops).catch(() => {});
+  const fetchTransactions = useCallback(async (from?: string, until?: string, login?: string) => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (from) params.set("from", from);
+      if (until) params.set("until", until);
+      if (login) params.set("login", login);
+      const qs = params.toString();
+      const data = await apiFetch(`/transactions${qs ? `?${qs}` : ""}`);
+      setTransactions(data);
+    } catch { }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    setLoading(true);
-    apiFetch(`/transactions${shopFilter ? `?shopId=${shopFilter}` : ""}`)
-      .then(setTransactions)
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [shopFilter]);
+    fetchTransactions();
+  }, [fetchTransactions]);
+
+  const handleApply = () => {
+    let from = "";
+    let until = "";
+    if (fromDate) {
+      from = new Date(`${fromDate}T${fromTime || "00:00"}`).toISOString();
+    }
+    if (untilDate) {
+      until = new Date(`${untilDate}T${untilTime || "23:59"}`).toISOString();
+    }
+    fetchTransactions(from, until, loginSearch);
+  };
+
+  const handleReset = () => {
+    setFromDate("");
+    setFromTime("");
+    setUntilDate("");
+    setUntilTime("");
+    setLoginSearch("");
+    fetchTransactions();
+  };
 
   return (
     <div>
-      <div style={{ marginBottom: "16px" }}>
-        <select
-          value={shopFilter}
-          onChange={(e) => setShopFilter(e.target.value)}
-          style={{ ...inputStyle, maxWidth: "300px", cursor: "pointer" }}
-        >
-          <option value="" style={{ background: "#1a1040" }}>All Shops</option>
-          {shops.map((s) => (
-            <option key={s.id} value={s.id} style={{ background: "#1a1040" }}>{s.login}</option>
-          ))}
-        </select>
+      <div style={filterBarStyle}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>From</span>
+          <div style={{ display: "flex", gap: "6px" }}>
+            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={{ ...filterInputStyle, width: "150px" }} />
+            <input type="time" value={fromTime} onChange={(e) => setFromTime(e.target.value)} style={{ ...filterInputStyle, width: "120px" }} />
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Until</span>
+          <div style={{ display: "flex", gap: "6px" }}>
+            <input type="date" value={untilDate} onChange={(e) => setUntilDate(e.target.value)} style={{ ...filterInputStyle, width: "150px" }} />
+            <input type="time" value={untilTime} onChange={(e) => setUntilTime(e.target.value)} style={{ ...filterInputStyle, width: "120px" }} />
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>search by login</span>
+          <input
+            type="text"
+            placeholder="Enter login"
+            value={loginSearch}
+            onChange={(e) => setLoginSearch(e.target.value)}
+            style={{ ...filterInputStyle, width: "180px" }}
+          />
+        </div>
+        <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+          <button onClick={handleApply} style={{ ...btnGreen, padding: "8px 16px", fontSize: "0.85rem" }}>Apply Filter</button>
+          <button onClick={handleReset} style={{ ...btnDefault, padding: "8px 16px", fontSize: "0.85rem" }}>Reset</button>
+        </div>
       </div>
+
       <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "800px" }}>
           <thead>
             <tr style={tableHeaderStyle}>
-              <th style={thStyle}>ID</th>
-              <th style={thStyle}>Shop</th>
-              <th style={thStyle}>Type</th>
-              <th style={thStyle}>Amount</th>
-              <th style={thStyle}>Balance Before</th>
-              <th style={thStyle}>Balance After</th>
-              <th style={thStyle}>Description</th>
               <th style={thStyle}>Date</th>
+              <th style={thStyle}>Amount</th>
+              <th style={thStyle}>Description</th>
+              <th style={thStyle}>From → to</th>
+              <th style={thStyle}>Balance change</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={8} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
+              <tr><td colSpan={5} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
             ) : transactions.length === 0 ? (
-              <tr><td colSpan={8} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No transactions</td></tr>
+              <tr><td colSpan={5} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No transactions</td></tr>
             ) : transactions.map((t, i) => (
               <tr key={t.id} style={{
                 background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
@@ -687,29 +802,19 @@ function TransactionsPage() {
                 onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
                 onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
               >
-                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.5)" }}>#{t.id}</td>
-                <td style={{ ...tdStyle, color: "#fff", fontWeight: 600 }}>{t.shopLogin || `#${t.shopId}`}</td>
-                <td style={tdStyle}>
-                  <span style={{
-                    padding: "3px 8px",
-                    borderRadius: "10px",
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    background: t.type === "deposit" ? "rgba(46,204,113,0.2)" : "rgba(231,76,60,0.2)",
-                    color: t.type === "deposit" ? "#2ecc71" : "#e74c3c",
-                  }}>
-                    {t.type}
-                  </span>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(t.createdAt)}</td>
+                <td style={{ ...tdStyle, color: t.amount < 0 ? "#e74c3c" : "#2ecc71", fontWeight: 700 }}>
+                  {formatAmountWithSign(t.amount)}
                 </td>
-                <td style={{ ...tdStyle, color: t.amount >= 0 ? "#2ecc71" : "#e74c3c", fontWeight: 700 }}>
-                  ${formatMoney(Math.abs(t.amount))}
-                </td>
-                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>${formatMoney(t.balanceBefore)}</td>
-                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>${formatMoney(t.balanceAfter)}</td>
                 <td style={{ ...tdStyle, color: "rgba(255,255,255,0.5)", maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {t.description || "—"}
                 </td>
-                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(t.createdAt)}</td>
+                <td style={{ ...tdStyle, color: "#fff" }}>
+                  {(t.fromLogin || t.shopLogin || "—")} → {(t.toLogin || "—")}
+                </td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>
+                  {formatMoney(t.balanceBefore)} → {formatMoney(t.balanceAfter)}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -720,160 +825,634 @@ function TransactionsPage() {
 }
 
 function StatisticsPage() {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<StatRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [fromDate, setFromDate] = useState(getDefaultFromDate(5));
+  const [untilDate, setUntilDate] = useState(getTodayDate());
+  const [loginSearch, setLoginSearch] = useState("");
 
-  useEffect(() => {
-    apiFetch("/statistics").then(setStats).catch(() => {}).finally(() => setLoading(false));
+  const fetchStats = useCallback(async (from?: string, until?: string, login?: string) => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (from) params.set("from", new Date(from).toISOString());
+      if (until) params.set("until", new Date(until + "T23:59:59").toISOString());
+      if (login) params.set("login", login);
+      const qs = params.toString();
+      const data = await apiFetch(`/statistics${qs ? `?${qs}` : ""}`);
+      if (Array.isArray(data)) {
+        setStats(data);
+      } else {
+        setStats([]);
+      }
+    } catch {
+      setStats([]);
+    }
+    setLoading(false);
   }, []);
 
-  if (loading) return <div style={{ color: "rgba(255,255,255,0.5)", textAlign: "center", padding: "40px" }}>Loading statistics...</div>;
-  if (!stats) return <div style={{ color: "#e74c3c", textAlign: "center", padding: "40px" }}>Failed to load statistics</div>;
+  useEffect(() => {
+    fetchStats(fromDate, untilDate);
+  }, [fetchStats]);
 
-  const cards = [
-    { icon: "👥", label: "Total Shops", value: stats.totalShops.toString(), color: "#8a2be2" },
-    { icon: "✅", label: "Active Shops", value: stats.activeShops.toString(), color: "#2ecc71" },
-    { icon: "💰", label: "Total Balance", value: `$${formatMoney(stats.totalBalance)}`, color: "#ffd700" },
-    { icon: "📥", label: "Total Deposits", value: `$${formatMoney(stats.totalDeposits)}`, color: "#2ecc71" },
-    { icon: "📤", label: "Total Withdrawals", value: `$${formatMoney(stats.totalWithdrawals)}`, color: "#e74c3c" },
-    { icon: "🎰", label: "Total Spins", value: stats.totalSpins.toString(), color: "#9b59b6" },
-    { icon: "🎯", label: "Total Bets", value: `$${formatMoney(stats.totalBets)}`, color: "#f39c12" },
-    { icon: "🏆", label: "Total Wins", value: `$${formatMoney(stats.totalWins)}`, color: "#2ecc71" },
-    { icon: "💎", label: "House Profit", value: `$${formatMoney(stats.houseProfit)}`, color: stats.houseProfit >= 0 ? "#ffd700" : "#e74c3c" },
-  ];
+  const handleApply = () => {
+    fetchStats(fromDate, untilDate, loginSearch);
+  };
+
+  const handleReset = () => {
+    const newFrom = getDefaultFromDate(5);
+    const newUntil = getTodayDate();
+    setFromDate(newFrom);
+    setUntilDate(newUntil);
+    setLoginSearch("");
+    fetchStats(newFrom, newUntil);
+  };
 
   return (
-    <div style={{
-      display: "grid",
-      gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))",
-      gap: "16px",
-    }}>
-      {cards.map((c, i) => (
-        <div key={i} style={{
-          ...cardStyle,
-          display: "flex",
-          alignItems: "center",
-          gap: "14px",
-        }}>
-          <div style={{
-            fontSize: "2rem",
-            width: "50px",
-            height: "50px",
-            borderRadius: "12px",
-            background: `${c.color}20`,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}>
-            {c.icon}
-          </div>
-          <div>
-            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.8rem", marginBottom: "4px" }}>{c.label}</div>
-            <div style={{ color: c.color, fontSize: "1.3rem", fontWeight: 800 }}>{c.value}</div>
-          </div>
+    <div>
+      <div style={filterBarStyle}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>From</span>
+          <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={{ ...filterInputStyle, width: "150px" }} />
         </div>
-      ))}
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Until</span>
+          <input type="date" value={untilDate} onChange={(e) => setUntilDate(e.target.value)} style={{ ...filterInputStyle, width: "150px" }} />
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Logins</span>
+          <input
+            type="text"
+            placeholder="Search logins"
+            value={loginSearch}
+            onChange={(e) => setLoginSearch(e.target.value)}
+            style={{ ...filterInputStyle, width: "180px" }}
+          />
+        </div>
+        <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+          <button onClick={handleApply} style={{ ...btnGreen, padding: "8px 16px", fontSize: "0.85rem" }}>Apply Filter</button>
+          <button onClick={handleReset} style={{ ...btnDefault, padding: "8px 16px", fontSize: "0.85rem" }}>Reset</button>
+        </div>
+      </div>
+
+      <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "1100px" }}>
+          <thead>
+            <tr style={tableHeaderStyle}>
+              <th style={thStyle}>Login</th>
+              <th style={thStyle}>Type</th>
+              <th style={thStyle}>Balance</th>
+              <th style={thStyle}>Purchases</th>
+              <th style={thStyle}>Bounceback</th>
+              <th style={thStyle}>%</th>
+              <th style={thStyle}>Free Entry</th>
+              <th style={thStyle}>Redeems</th>
+              <th style={thStyle}>Profit</th>
+              <th style={thStyle}>PayOut%</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={10} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
+            ) : stats.length === 0 ? (
+              <tr><td colSpan={10} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No data found</td></tr>
+            ) : stats.map((row, i) => (
+              <tr key={i} style={{
+                background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
+              }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
+              >
+                <td style={{ ...tdStyle, color: "#fff", fontWeight: 600 }}>{row.login}</td>
+                <td style={tdStyle}>
+                  <span style={{
+                    padding: "3px 8px",
+                    borderRadius: "10px",
+                    fontSize: "0.75rem",
+                    fontWeight: 700,
+                    background: row.type === "distributor" ? "rgba(243,156,18,0.2)" : "rgba(46,204,113,0.2)",
+                    color: row.type === "distributor" ? "#f39c12" : "#2ecc71",
+                  }}>
+                    {row.type}
+                  </span>
+                </td>
+                <td style={{ ...tdStyle, color: "#ffd700", fontWeight: 700 }}>{formatNumberWithCommas(row.balance || 0)}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.8)" }}>{formatNumberWithCommas(row.purchases || 0)}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.8)" }}>{formatNumberWithCommas(row.bounceback || 0)}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{(row.bouncebackPercent || 0).toFixed(1)}%</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.8)" }}>{formatNumberWithCommas(row.freeEntry || 0)}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.8)" }}>{formatNumberWithCommas(row.redeems || 0)}</td>
+                <td style={{ ...tdStyle, color: (row.profit || 0) >= 0 ? "#2ecc71" : "#e74c3c", fontWeight: 700 }}>{formatNumberWithCommas(row.profit || 0)}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{(row.payoutPercent || 0).toFixed(1)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 function SpinsPage() {
   const [spins, setSpins] = useState<SpinLog[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [account, setAccount] = useState("");
+  const [days, setDays] = useState(5);
 
-  useEffect(() => {
-    apiFetch("/spins").then(setSpins).catch(() => {}).finally(() => setLoading(false));
+  const fetchSpins = useCallback(async (acct?: string, d?: number) => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (acct) params.set("account", acct);
+      if (d) params.set("days", d.toString());
+      const qs = params.toString();
+      const data = await apiFetch(`/spins${qs ? `?${qs}` : ""}`);
+      setSpins(data);
+    } catch { }
+    setLoading(false);
   }, []);
 
+  const handleSearch = () => {
+    fetchSpins(account, days);
+  };
+
   return (
-    <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "700px" }}>
-        <thead>
-          <tr style={tableHeaderStyle}>
-            <th style={thStyle}>ID</th>
-            <th style={thStyle}>Shop</th>
-            <th style={thStyle}>Game</th>
-            <th style={thStyle}>Bet Amount</th>
-            <th style={thStyle}>Win Amount</th>
-            <th style={thStyle}>Multiplier</th>
-            <th style={thStyle}>Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading ? (
-            <tr><td colSpan={7} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
-          ) : spins.length === 0 ? (
-            <tr><td colSpan={7} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No spin logs</td></tr>
-          ) : spins.map((s, i) => (
-            <tr key={s.id} style={{
-              background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
-            }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
-            >
-              <td style={{ ...tdStyle, color: "rgba(255,255,255,0.5)" }}>#{s.id}</td>
-              <td style={{ ...tdStyle, color: "#fff" }}>{s.shopId ? `#${s.shopId}` : "—"}</td>
-              <td style={{ ...tdStyle, color: "#fff", fontWeight: 600 }}>{s.game}</td>
-              <td style={{ ...tdStyle, color: "#f39c12", fontWeight: 700 }}>${formatMoney(s.betAmount)}</td>
-              <td style={{ ...tdStyle, color: s.winAmount > 0 ? "#2ecc71" : "rgba(255,255,255,0.4)", fontWeight: 700 }}>
-                ${formatMoney(s.winAmount)}
-              </td>
-              <td style={{ ...tdStyle, color: s.multiplier && s.multiplier > 1 ? "#ffd700" : "rgba(255,255,255,0.5)" }}>
-                {s.multiplier ? `${s.multiplier.toFixed(2)}x` : "—"}
-              </td>
-              <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(s.createdAt)}</td>
+    <div>
+      <div style={filterBarStyle}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Search by Account</span>
+          <input
+            type="text"
+            placeholder="Enter account"
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+            style={{ ...filterInputStyle, width: "200px" }}
+          />
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>for X days</span>
+          <select
+            value={days}
+            onChange={(e) => setDays(parseInt(e.target.value))}
+            style={{ ...filterInputStyle, width: "120px", cursor: "pointer" }}
+          >
+            <option value={1} style={{ background: "#1a1040" }}>1 day</option>
+            <option value={3} style={{ background: "#1a1040" }}>3 days</option>
+            <option value={5} style={{ background: "#1a1040" }}>5 days</option>
+            <option value={7} style={{ background: "#1a1040" }}>7 days</option>
+            <option value={14} style={{ background: "#1a1040" }}>14 days</option>
+            <option value={30} style={{ background: "#1a1040" }}>30 days</option>
+          </select>
+        </div>
+        <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+          <button onClick={handleSearch} style={{ ...btnGreen, padding: "8px 16px", fontSize: "0.85rem" }}>Search</button>
+        </div>
+      </div>
+
+      <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "800px" }}>
+          <thead>
+            <tr style={tableHeaderStyle}>
+              <th style={thStyle}>DATE</th>
+              <th style={thStyle}>GAME</th>
+              <th style={thStyle}>BET</th>
+              <th style={thStyle}>LINES</th>
+              <th style={thStyle}>EVENT</th>
+              <th style={thStyle}>VALUE</th>
+              <th style={thStyle}>BALANCE</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
+            ) : spins.length === 0 ? (
+              <tr><td colSpan={7} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No spin logs</td></tr>
+            ) : spins.map((s, i) => (
+              <tr key={s.id} style={{
+                background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
+              }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
+              >
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(s.createdAt)}</td>
+                <td style={{ ...tdStyle, color: "#fff", fontWeight: 600 }}>{s.game}</td>
+                <td style={{ ...tdStyle, color: "#f39c12", fontWeight: 700 }}>{formatMoney(s.betAmount)}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{s.lines ?? "—"}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{s.event ?? "—"}</td>
+                <td style={{ ...tdStyle, color: s.winAmount > 0 ? "#2ecc71" : "rgba(255,255,255,0.4)", fontWeight: 700 }}>
+                  {formatMoney(s.winAmount)}
+                </td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>
+                  {s.balanceAfter != null ? formatMoney(s.balanceAfter) : "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 function JackpotsPage() {
   const [jackpots, setJackpots] = useState<JackpotItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [fromDate, setFromDate] = useState("");
+  const [fromTime, setFromTime] = useState("");
+  const [untilDate, setUntilDate] = useState("");
+  const [untilTime, setUntilTime] = useState("");
+  const [shopFilter, setShopFilter] = useState("");
+  const [jackpotType, setJackpotType] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [accountSearch, setAccountSearch] = useState("");
 
   useEffect(() => {
-    apiFetch("/jackpots").then(setJackpots).catch(() => {}).finally(() => setLoading(false));
+    apiFetch("/shops").then(setShops).catch(() => {});
   }, []);
 
+  const fetchJackpots = useCallback(async (params?: Record<string, string>) => {
+    setLoading(true);
+    try {
+      const sp = new URLSearchParams();
+      if (params) {
+        Object.entries(params).forEach(([k, v]) => { if (v) sp.set(k, v); });
+      }
+      const qs = sp.toString();
+      const data = await apiFetch(`/jackpots${qs ? `?${qs}` : ""}`);
+      setJackpots(data);
+    } catch { }
+    setLoading(false);
+  }, []);
+
+  const handleApply = () => {
+    const params: Record<string, string> = {};
+    if (fromDate) {
+      params.from = new Date(`${fromDate}T${fromTime || "00:00"}`).toISOString();
+    }
+    if (untilDate) {
+      params.until = new Date(`${untilDate}T${untilTime || "23:59"}`).toISOString();
+    }
+    if (shopFilter) params.shop = shopFilter;
+    if (jackpotType) params.jackpotType = jackpotType;
+    if (typeFilter) params.type = typeFilter;
+    if (accountSearch) params.account = accountSearch;
+    fetchJackpots(params);
+  };
+
+  const handleReset = () => {
+    setFromDate("");
+    setFromTime("");
+    setUntilDate("");
+    setUntilTime("");
+    setShopFilter("");
+    setJackpotType("");
+    setTypeFilter("");
+    setAccountSearch("");
+    fetchJackpots();
+  };
+
+  useEffect(() => {
+    fetchJackpots();
+  }, [fetchJackpots]);
+
   return (
-    <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "600px" }}>
-        <thead>
-          <tr style={tableHeaderStyle}>
-            <th style={thStyle}>ID</th>
-            <th style={thStyle}>Shop</th>
-            <th style={thStyle}>Type</th>
-            <th style={thStyle}>Amount</th>
-            <th style={thStyle}>Game</th>
-            <th style={thStyle}>Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading ? (
-            <tr><td colSpan={6} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
-          ) : jackpots.length === 0 ? (
-            <tr><td colSpan={6} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No jackpot history</td></tr>
-          ) : jackpots.map((j, i) => (
-            <tr key={j.id} style={{
-              background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
-            }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
-            >
-              <td style={{ ...tdStyle, color: "rgba(255,255,255,0.5)" }}>#{j.id}</td>
-              <td style={{ ...tdStyle, color: "#fff" }}>{j.shopId ? `#${j.shopId}` : "—"}</td>
-              <td style={{ ...tdStyle, color: "#ffd700", fontWeight: 700 }}>{j.jackpotType}</td>
-              <td style={{ ...tdStyle, color: "#2ecc71", fontWeight: 700 }}>${formatMoney(j.amount)}</td>
-              <td style={{ ...tdStyle, color: "#fff" }}>{j.game || "—"}</td>
-              <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(j.createdAt)}</td>
+    <div>
+      <div style={filterBarStyle}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>From</span>
+          <div style={{ display: "flex", gap: "6px" }}>
+            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} style={{ ...filterInputStyle, width: "150px" }} />
+            <input type="time" value={fromTime} onChange={(e) => setFromTime(e.target.value)} style={{ ...filterInputStyle, width: "120px" }} />
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Until</span>
+          <div style={{ display: "flex", gap: "6px" }}>
+            <input type="date" value={untilDate} onChange={(e) => setUntilDate(e.target.value)} style={{ ...filterInputStyle, width: "150px" }} />
+            <input type="time" value={untilTime} onChange={(e) => setUntilTime(e.target.value)} style={{ ...filterInputStyle, width: "120px" }} />
+          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Shop</span>
+          <select
+            value={shopFilter}
+            onChange={(e) => setShopFilter(e.target.value)}
+            style={{ ...filterInputStyle, width: "160px", cursor: "pointer" }}
+          >
+            <option value="" style={{ background: "#1a1040" }}>-- all --</option>
+            {shops.map((s) => (
+              <option key={s.id} value={s.id} style={{ background: "#1a1040" }}>{s.login}</option>
+            ))}
+          </select>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Jackpot</span>
+          <select
+            value={jackpotType}
+            onChange={(e) => setJackpotType(e.target.value)}
+            style={{ ...filterInputStyle, width: "130px", cursor: "pointer" }}
+          >
+            <option value="" style={{ background: "#1a1040" }}>-- all --</option>
+            <option value="Mini" style={{ background: "#1a1040" }}>Mini</option>
+            <option value="Minor" style={{ background: "#1a1040" }}>Minor</option>
+            <option value="Major" style={{ background: "#1a1040" }}>Major</option>
+            <option value="Grand" style={{ background: "#1a1040" }}>Grand</option>
+          </select>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Type</span>
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            style={{ ...filterInputStyle, width: "120px", cursor: "pointer" }}
+          >
+            <option value="" style={{ background: "#1a1040" }}>-- all --</option>
+            <option value="Win" style={{ background: "#1a1040" }}>Win</option>
+            <option value="Seed" style={{ background: "#1a1040" }}>Seed</option>
+          </select>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <span style={filterLabelStyle}>Account # or Username</span>
+          <input
+            type="text"
+            placeholder="Search..."
+            value={accountSearch}
+            onChange={(e) => setAccountSearch(e.target.value)}
+            style={{ ...filterInputStyle, width: "180px" }}
+          />
+        </div>
+        <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+          <button onClick={handleApply} style={{ ...btnGreen, padding: "8px 16px", fontSize: "0.85rem" }}>Apply Filter</button>
+          <button onClick={handleReset} style={{ ...btnDefault, padding: "8px 16px", fontSize: "0.85rem" }}>Reset</button>
+        </div>
+      </div>
+
+      <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "700px" }}>
+          <thead>
+            <tr style={tableHeaderStyle}>
+              <th style={thStyle}>Date</th>
+              <th style={thStyle}>Shop</th>
+              <th style={thStyle}>Account #</th>
+              <th style={thStyle}>Jackpot</th>
+              <th style={thStyle}>Type</th>
+              <th style={thStyle}>Amount</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={6} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
+            ) : jackpots.length === 0 ? (
+              <tr><td colSpan={6} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No results found.</td></tr>
+            ) : jackpots.map((j, i) => (
+              <tr key={j.id} style={{
+                background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
+              }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
+              >
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(j.createdAt)}</td>
+                <td style={{ ...tdStyle, color: "#fff" }}>{j.shopLogin || (j.shopId ? `#${j.shopId}` : "—")}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{j.account || "—"}</td>
+                <td style={{ ...tdStyle, color: "#ffd700", fontWeight: 700 }}>{j.jackpotType}</td>
+                <td style={tdStyle}>
+                  <span style={{
+                    padding: "3px 8px",
+                    borderRadius: "10px",
+                    fontSize: "0.75rem",
+                    fontWeight: 700,
+                    background: j.type === "Win" ? "rgba(46,204,113,0.2)" : "rgba(243,156,18,0.2)",
+                    color: j.type === "Win" ? "#2ecc71" : "#f39c12",
+                  }}>
+                    {j.type || "—"}
+                  </span>
+                </td>
+                <td style={{ ...tdStyle, color: "#2ecc71", fontWeight: 700 }}>${formatMoney(j.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function PromotionsPage() {
+  const promotions = [
+    {
+      title: "Thunder 7 Trainee VIP offer",
+      description: "",
+      badge: "⏱️ limited time",
+      gradient: "linear-gradient(135deg, rgba(255,215,0,0.25), rgba(255,165,0,0.15))",
+      accentColor: "#ffd700",
+    },
+    {
+      title: "Bounceback",
+      description: "1st purchase = Extra entries",
+      badge: "regular",
+      gradient: "linear-gradient(135deg, rgba(138,43,226,0.2), rgba(75,0,130,0.15))",
+      accentColor: "#8a2be2",
+    },
+    {
+      title: "Daily Wheel",
+      description: "To receive up to 5,000 entries",
+      badge: "regular",
+      gradient: "linear-gradient(135deg, rgba(46,204,113,0.2), rgba(39,174,96,0.15))",
+      accentColor: "#2ecc71",
+    },
+    {
+      title: "Cashback Wheel",
+      description: "To receive up to 25%",
+      badge: "regular",
+      gradient: "linear-gradient(135deg, rgba(52,152,219,0.2), rgba(41,128,185,0.15))",
+      accentColor: "#3498db",
+    },
+    {
+      title: "Jackpot",
+      description: "",
+      badge: "regular",
+      gradient: "linear-gradient(135deg, rgba(231,76,60,0.2), rgba(192,57,43,0.15))",
+      accentColor: "#e74c3c",
+    },
+    {
+      title: "Fish Tournaments",
+      description: "Prizepool of the week: $120,000",
+      badge: "regular",
+      gradient: "linear-gradient(135deg, rgba(26,188,156,0.2), rgba(22,160,133,0.15))",
+      accentColor: "#1abc9c",
+    },
+  ];
+
+  return (
+    <div>
+      <div style={{ ...cardStyle, marginBottom: "24px" }}>
+        <p style={{ color: "rgba(255,255,255,0.8)", fontSize: "0.9rem", lineHeight: 1.6, margin: "0 0 12px 0" }}>
+          Dear partners, Here you can find regular and special occasion promotions as well as available offers. Click on the card for details.
+        </p>
+        <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.85rem", lineHeight: 1.6, margin: 0 }}>
+          Soon, there will be a link to download promotional materials, which you can use for promotion and user acquisition.
+        </p>
+      </div>
+
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+        gap: "16px",
+      }}>
+        {promotions.map((promo, i) => (
+          <div
+            key={i}
+            style={{
+              ...cardStyle,
+              background: promo.gradient,
+              border: `1px solid ${promo.accentColor}30`,
+              cursor: "pointer",
+              transition: "transform 0.2s, box-shadow 0.2s",
+              position: "relative",
+              overflow: "hidden",
+              minHeight: "140px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = "translateY(-4px)";
+              e.currentTarget.style.boxShadow = `0 8px 32px ${promo.accentColor}30`;
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = "translateY(0)";
+              e.currentTarget.style.boxShadow = "none";
+            }}
+          >
+            <div>
+              <div style={{
+                display: "inline-block",
+                padding: "4px 10px",
+                borderRadius: "12px",
+                fontSize: "0.7rem",
+                fontWeight: 700,
+                background: promo.badge === "regular" ? "rgba(138,43,226,0.3)" : "rgba(255,215,0,0.3)",
+                color: promo.badge === "regular" ? "#c084fc" : "#ffd700",
+                marginBottom: "12px",
+                textTransform: "uppercase",
+                letterSpacing: "0.5px",
+              }}>
+                {promo.badge}
+              </div>
+              <h3 style={{
+                margin: "0 0 8px 0",
+                fontSize: "1.1rem",
+                fontWeight: 700,
+                color: "#fff",
+              }}>
+                {promo.title}
+              </h3>
+              {promo.description && (
+                <p style={{
+                  margin: 0,
+                  fontSize: "0.85rem",
+                  color: "rgba(255,255,255,0.6)",
+                  lineHeight: 1.4,
+                }}>
+                  {promo.description}
+                </p>
+              )}
+            </div>
+            <div style={{
+              position: "absolute",
+              top: "-20px",
+              right: "-20px",
+              width: "80px",
+              height: "80px",
+              borderRadius: "50%",
+              background: `${promo.accentColor}10`,
+              pointerEvents: "none",
+            }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DownloadsPage() {
+  const releases = [
+    "Release June 26, 2024",
+    "Release June 05, 2024",
+    "Release April 26, 2024",
+    "Release April 11, 2024",
+    "Release March 28, 2024",
+    "Release March 26, 2024",
+    "Release March 07, 2024",
+  ];
+
+  return (
+    <div>
+      <div style={{ ...cardStyle, marginBottom: "24px" }}>
+        <p style={{ color: "rgba(255,255,255,0.8)", fontSize: "0.9rem", lineHeight: 1.6, margin: 0 }}>
+          Dear partners, This page is for posters, postcards, game banners, customer cards, etc. Just hit the Download button in order to save the files. If you require materials that are not available here, you can always send us a message and we will do our best to get what you need as soon as possible.
+        </p>
+      </div>
+
+      <div style={{ ...cardStyle, marginBottom: "24px", display: "flex", alignItems: "center", gap: "14px" }}>
+        <span style={{ fontSize: "1.5rem" }}>📥</span>
+        <div>
+          <div style={{ color: "#fff", fontWeight: 700, fontSize: "1rem", marginBottom: "4px" }}>Download from Dropbox</div>
+          <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "0.85rem" }}>Access all available promotional materials</div>
+        </div>
+        <button
+          style={{ ...btnGreen, marginLeft: "auto", padding: "10px 24px" }}
+          onClick={() => {}}
+        >
+          Open Dropbox
+        </button>
+      </div>
+
+      <h3 style={{ color: "#fff", fontSize: "1.1rem", fontWeight: 700, marginBottom: "16px" }}>Last updates</h3>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        {releases.map((release, i) => (
+          <div
+            key={i}
+            style={{
+              ...cardStyle,
+              padding: "16px 20px",
+              display: "flex",
+              alignItems: "center",
+              gap: "14px",
+              cursor: "pointer",
+              transition: "background 0.15s",
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(138,43,226,0.15)"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(15,10,40,0.85)"; }}
+          >
+            <div style={{
+              width: "40px",
+              height: "40px",
+              borderRadius: "10px",
+              background: "rgba(138,43,226,0.2)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: "1.2rem",
+              flexShrink: 0,
+            }}>
+              📄
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ color: "#fff", fontWeight: 600, fontSize: "0.9rem" }}>{release}</div>
+            </div>
+            <div style={{
+              color: "rgba(255,255,255,0.4)",
+              fontSize: "0.8rem",
+            }}>
+              →
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -885,6 +1464,8 @@ const navItems: { page: Page; icon: string; label: string }[] = [
   { page: "statistics", icon: "📊", label: "Statistics" },
   { page: "spins", icon: "🎰", label: "Spins logs" },
   { page: "jackpots", icon: "🏆", label: "Jackpots history" },
+  { page: "promotions", icon: "🎁", label: "Promotions" },
+  { page: "downloads", icon: "📥", label: "Download from dropbox" },
 ];
 
 const pageLabels: Record<Page, string> = {
@@ -894,6 +1475,8 @@ const pageLabels: Record<Page, string> = {
   statistics: "Statistics",
   spins: "Spins Logs",
   jackpots: "Jackpots History",
+  promotions: "Promotions",
+  downloads: "Download from Dropbox",
 };
 
 export default function POSPanel() {
@@ -1144,6 +1727,8 @@ export default function POSPanel() {
           {page === "statistics" && <StatisticsPage key={`stats-${refreshKey.current}`} />}
           {page === "spins" && <SpinsPage key={`spins-${refreshKey.current}`} />}
           {page === "jackpots" && <JackpotsPage key={`jackpots-${refreshKey.current}`} />}
+          {page === "promotions" && <PromotionsPage key={`promos-${refreshKey.current}`} />}
+          {page === "downloads" && <DownloadsPage key={`downloads-${refreshKey.current}`} />}
         </div>
       </div>
     </div>
