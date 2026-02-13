@@ -503,10 +503,11 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
               const audio = lobbyMusicRef.current;
               if (audio) {
                 if (musicMuted) {
+                  audio.muted = false;
                   audio.volume = 0.35;
                   audio.play().catch(() => {});
                 } else {
-                  audio.volume = 0;
+                  audio.muted = true;
                 }
               }
               setMusicMuted(!musicMuted);
