@@ -181,7 +181,329 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     return TOTAL_TILES - mineCount - safeRevealed;
   }, [mineCount, safeRevealed]);
 
-  const mobileLayout = isMobile;
+  const rm = isRotatedMobile;
+  const mob = isMobile && !isRotatedMobile;
+
+  const betDisabled = betAmount > balance || betAmount <= 0;
+  const cashoutDisabled = gameOver || safeRevealed === 0;
+
+  const renderControlPanel = () => (
+    <div style={{
+      background: "linear-gradient(180deg, rgba(20,12,50,0.95) 0%, rgba(10,6,30,0.98) 100%)",
+      border: "1px solid rgba(255,215,0,0.2)",
+      borderRadius: rm ? "8px" : mob ? "12px" : "12px",
+      padding: rm ? "6px" : mob ? "10px 12px" : "16px",
+      display: "flex",
+      flexDirection: "column",
+      gap: rm ? "4px" : mob ? "8px" : "10px",
+      boxShadow: "0 4px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
+      width: rm ? "160px" : mob ? "100%" : "280px",
+      minWidth: rm ? "140px" : mob ? undefined : "260px",
+      maxWidth: rm ? "180px" : mob ? "420px" : "280px",
+      flexShrink: 0,
+      overflow: "auto",
+    }}>
+      <div style={{ display: "flex", gap: rm ? "3px" : "6px", alignItems: "stretch" }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "2px" }}>
+          <label style={{ color: "rgba(255,255,255,0.5)", fontSize: rm ? "7px" : mob ? "10px" : "11px" }}>Bet</label>
+          <div style={{ display: "flex", gap: rm ? "2px" : "4px", flex: 1 }}>
+            <input
+              type="number"
+              value={betAmount}
+              onChange={e => setBetAmount(Math.max(0, Number(e.target.value)))}
+              disabled={gameActive}
+              style={{
+                flex: 1,
+                background: "rgba(0,0,0,0.5)",
+                border: "1px solid rgba(255,215,0,0.2)",
+                borderRadius: "6px",
+                padding: rm ? "3px 4px" : "6px 8px",
+                color: "#FFD700",
+                fontSize: rm ? "10px" : mob ? "14px" : "14px",
+                fontWeight: 700,
+                outline: "none",
+                minWidth: 0,
+              }}
+            />
+            <button onClick={() => setBetAmount(b => Math.max(1, Math.floor(b / 2)))} disabled={gameActive}
+              style={{
+                background: "rgba(255,215,0,0.1)",
+                border: "1px solid rgba(255,215,0,0.2)",
+                borderRadius: "6px",
+                color: "#FFD700",
+                padding: rm ? "2px 4px" : "4px 8px",
+                cursor: gameActive ? "not-allowed" : "pointer",
+                fontSize: rm ? "9px" : "12px",
+                fontWeight: 700,
+                opacity: gameActive ? 0.4 : 1,
+              }}>½</button>
+            <button onClick={() => setBetAmount(b => Math.min(balance, b * 2))} disabled={gameActive}
+              style={{
+                background: "rgba(255,215,0,0.1)",
+                border: "1px solid rgba(255,215,0,0.2)",
+                borderRadius: "6px",
+                color: "#FFD700",
+                padding: rm ? "2px 4px" : "4px 8px",
+                cursor: gameActive ? "not-allowed" : "pointer",
+                fontSize: rm ? "9px" : "12px",
+                fontWeight: 700,
+                opacity: gameActive ? 0.4 : 1,
+              }}>2×</button>
+          </div>
+        </div>
+        <div style={{ width: rm ? "50px" : "70px", display: "flex", flexDirection: "column", gap: "2px" }}>
+          <label style={{ color: "rgba(255,255,255,0.5)", fontSize: rm ? "7px" : mob ? "10px" : "11px" }}>Mines</label>
+          <select
+            value={mineCount}
+            onChange={e => setMineCount(Number(e.target.value))}
+            disabled={gameActive}
+            style={{
+              width: "100%",
+              background: "rgba(0,0,0,0.5)",
+              border: "1px solid rgba(255,215,0,0.2)",
+              borderRadius: "6px",
+              padding: rm ? "3px 2px" : "6px 4px",
+              color: "#FFD700",
+              fontSize: rm ? "10px" : "14px",
+              fontWeight: 700,
+              outline: "none",
+              cursor: gameActive ? "not-allowed" : "pointer",
+              flex: 1,
+            }}
+          >
+            {MINE_OPTIONS.map(n => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {gameActive && (
+        <div style={{
+          display: "flex",
+          gap: rm ? "4px" : "8px",
+          alignItems: "center",
+        }}>
+          <div style={{
+            flex: 1,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: rm ? "3px 5px" : "6px 10px",
+            background: profit > 0 ? "rgba(39,174,96,0.1)" : profit < 0 ? "rgba(231,76,60,0.1)" : "rgba(255,255,255,0.03)",
+            borderRadius: "6px",
+            border: `1px solid ${profit > 0 ? "rgba(39,174,96,0.3)" : profit < 0 ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.1)"}`,
+          }}>
+            <div>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: rm ? "6px" : "8px" }}>Multiplier</div>
+              <div style={{ color: "#FFD700", fontWeight: 700, fontSize: rm ? "10px" : mob ? "14px" : "18px" }}>
+                {currentMultiplier.toFixed(2)}×
+              </div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: rm ? "6px" : "8px" }}>Profit</div>
+              <div style={{
+                color: profit > 0 ? "#27ae60" : profit < 0 ? "#e74c3c" : "#FFD700",
+                fontWeight: 700,
+                fontSize: rm ? "9px" : mob ? "13px" : "16px",
+              }}>
+                {profit > 0 ? "+" : ""}{profit.toFixed(2)}
+              </div>
+            </div>
+          </div>
+          <div style={{
+            padding: rm ? "3px 5px" : "6px 10px",
+            background: "rgba(255,215,0,0.05)",
+            borderRadius: "6px",
+            border: "1px solid rgba(255,215,0,0.1)",
+            textAlign: "center",
+          }}>
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: rm ? "6px" : "8px" }}>Gems</div>
+            <div style={{ color: "#FFD700", fontWeight: 700, fontSize: rm ? "10px" : "13px" }}>{gemsCount}</div>
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: "flex", gap: rm ? "4px" : "8px" }}>
+        {!gameActive ? (
+          <button
+            onClick={startGame}
+            disabled={betDisabled}
+            style={{
+              flex: 1,
+              padding: rm ? "6px" : mob ? "12px" : "12px",
+              background: betDisabled
+                ? "rgba(100,100,100,0.3)"
+                : "linear-gradient(180deg, #FFD700 0%, #FF8C00 100%)",
+              border: "none",
+              borderRadius: rm ? "6px" : "10px",
+              color: betDisabled ? "rgba(255,255,255,0.3)" : "#000",
+              fontSize: rm ? "11px" : mob ? "16px" : "16px",
+              fontWeight: 800,
+              cursor: betDisabled ? "not-allowed" : "pointer",
+              letterSpacing: "2px",
+              boxShadow: betDisabled ? "none" : "0 4px 15px rgba(255,215,0,0.3)",
+            }}
+          >
+            BET
+          </button>
+        ) : (
+          <>
+            <button
+              onClick={handleRandomPick}
+              disabled={gameOver}
+              style={{
+                flex: 1,
+                padding: rm ? "5px" : "10px",
+                background: gameOver ? "rgba(100,100,100,0.2)" : "rgba(138,43,226,0.3)",
+                border: "1px solid rgba(138,43,226,0.4)",
+                borderRadius: rm ? "6px" : "8px",
+                color: gameOver ? "rgba(255,255,255,0.3)" : "#fff",
+                fontSize: rm ? "9px" : "13px",
+                fontWeight: 700,
+                cursor: gameOver ? "not-allowed" : "pointer",
+              }}
+            >
+              {rm ? "🎲" : "Random"}
+            </button>
+            <button
+              onClick={handleCashout}
+              disabled={cashoutDisabled}
+              style={{
+                flex: 2,
+                padding: rm ? "5px" : "10px",
+                background: cashoutDisabled
+                  ? "rgba(100,100,100,0.2)"
+                  : "linear-gradient(180deg, #27ae60 0%, #1e8449 100%)",
+                border: "none",
+                borderRadius: rm ? "6px" : "8px",
+                color: cashoutDisabled ? "rgba(255,255,255,0.3)" : "#fff",
+                fontSize: rm ? "9px" : mob ? "14px" : "14px",
+                fontWeight: 800,
+                cursor: cashoutDisabled ? "not-allowed" : "pointer",
+                letterSpacing: "1px",
+                boxShadow: cashoutDisabled ? "none" : "0 4px 15px rgba(39,174,96,0.3)",
+              }}
+            >
+              CASHOUT {safeRevealed > 0 && !gameOver ? `$${(betLockedRef.current * currentMultiplier).toFixed(2)}` : ""}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderGrid = () => (
+    <div style={{
+      width: rm ? "calc(100% - 176px)" : mob ? "min(90vw, 90vw)" : "500px",
+      height: rm ? "100%" : undefined,
+      aspectRatio: rm ? undefined : "1",
+      maxWidth: rm ? undefined : mob ? "420px" : "500px",
+      maxHeight: rm ? undefined : mob ? "420px" : "500px",
+      display: "grid",
+      gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
+      gap: rm ? "3px" : mob ? "4px" : "8px",
+      padding: rm ? "4px" : mob ? "6px" : "12px",
+      background: "rgba(10,5,30,0.5)",
+      borderRadius: rm ? "8px" : mob ? "12px" : "16px",
+      border: "1px solid rgba(255,215,0,0.15)",
+      boxShadow: "0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
+      flexShrink: rm ? 1 : 0,
+      minHeight: rm ? 0 : undefined,
+    }}>
+      {tiles.map((tile, index) => {
+        const isRevealed = tile.revealed || (revealAll && !tile.revealed);
+        const showMine = isRevealed && tile.isMine;
+        const showSafe = isRevealed && !tile.isMine && tile.revealed;
+        const showUnrevealed = revealAll && !tile.revealed && !tile.isMine;
+
+        return (
+          <div
+            key={index}
+            onClick={() => handleTileClick(index)}
+            style={{
+              position: "relative",
+              borderRadius: rm ? "5px" : mob ? "8px" : "10px",
+              cursor: gameActive && !tile.revealed && !gameOver ? "pointer" : "default",
+              overflow: "hidden",
+              aspectRatio: "1",
+              transition: "transform 0.15s ease",
+              transform: tile.animating ? "scale(0.9)" : "scale(1)",
+              background: isRevealed
+                ? showMine
+                  ? "rgba(231,76,60,0.15)"
+                  : "rgba(39,174,96,0.1)"
+                : "rgba(30,20,60,0.8)",
+              border: `1px solid ${
+                showMine ? "rgba(231,76,60,0.4)"
+                : showSafe ? "rgba(255,215,0,0.3)"
+                : "rgba(255,215,0,0.1)"
+              }`,
+              boxShadow: showSafe
+                ? "0 0 15px rgba(255,215,0,0.2), inset 0 0 10px rgba(255,215,0,0.05)"
+                : showMine
+                ? "0 0 15px rgba(231,76,60,0.3)"
+                : "0 2px 8px rgba(0,0,0,0.3)",
+            }}
+          >
+            <img
+              src={
+                showMine ? "/images/mines/mine.png"
+                : showSafe ? "/images/mines/safe.png"
+                : showUnrevealed ? "/images/mines/safe.png"
+                : "/images/mines/closed.png"
+              }
+              alt=""
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "contain",
+                padding: "0px",
+                opacity: showUnrevealed ? 0.3 : 1,
+                transition: "opacity 0.3s ease, transform 0.3s ease",
+                transform: (showSafe || showMine) ? "scale(1.1)" : "scale(1)",
+                filter: showMine ? "drop-shadow(0 0 12px rgba(231,76,60,0.8))" : showSafe ? "drop-shadow(0 0 10px rgba(255,215,0,0.5))" : "drop-shadow(0 0 4px rgba(255,215,0,0.15))",
+              }}
+              draggable={false}
+            />
+
+            {showSafe && tile.animating && (
+              <img
+                src="/images/mines/sparkle.png"
+                alt=""
+                style={{
+                  position: "absolute",
+                  inset: "-20%",
+                  width: "140%",
+                  height: "140%",
+                  objectFit: "contain",
+                  pointerEvents: "none",
+                  opacity: 0.7,
+                  animation: "sparkleAnim 0.6s ease-out forwards",
+                }}
+              />
+            )}
+
+            {showMine && tile.animating && (
+              <img
+                src="/images/mines/explosion.png"
+                alt=""
+                style={{
+                  position: "absolute",
+                  inset: "-30%",
+                  width: "160%",
+                  height: "160%",
+                  objectFit: "contain",
+                  pointerEvents: "none",
+                  animation: "explosionAnim 0.8s ease-out forwards",
+                }}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div style={{
@@ -199,12 +521,12 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         backgroundImage: "url(/images/mines/bg.jpg)",
         backgroundSize: "cover",
         backgroundPosition: "center",
-        filter: "brightness(0.4)",
+        filter: "brightness(0.35)",
       }} />
       <div style={{
         position: "absolute",
         inset: 0,
-        background: "linear-gradient(135deg, rgba(0,0,0,0.7) 0%, rgba(10,5,30,0.8) 50%, rgba(0,0,0,0.7) 100%)",
+        background: "linear-gradient(135deg, rgba(0,0,0,0.5) 0%, rgba(10,5,30,0.6) 50%, rgba(0,0,0,0.5) 100%)",
       }} />
 
       {showCashoutFlash && (
@@ -224,9 +546,10 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
-        padding: mobileLayout ? "8px 12px" : isRotatedMobile ? "4px 8px" : "10px 16px",
+        padding: rm ? "2px 6px" : mob ? "8px 12px" : "10px 16px",
         background: "linear-gradient(180deg, rgba(5,2,15,0.95) 0%, rgba(5,2,15,0.7) 100%)",
         borderBottom: "1px solid rgba(255,215,0,0.15)",
+        flexShrink: 0,
       }}>
         <button
           onClick={onBack}
@@ -234,35 +557,35 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
             background: "rgba(15,8,40,0.9)",
             border: "1px solid rgba(255,215,0,0.3)",
             borderRadius: "20px",
-            padding: mobileLayout ? "6px 12px" : isRotatedMobile ? "4px 8px" : "6px 14px",
+            padding: rm ? "2px 8px" : mob ? "6px 12px" : "6px 14px",
             color: "#fff",
             cursor: "pointer",
-            fontSize: mobileLayout ? "13px" : isRotatedMobile ? "10px" : "13px",
+            fontSize: rm ? "10px" : "13px",
             display: "flex",
             alignItems: "center",
-            gap: "6px",
+            gap: "4px",
             backdropFilter: "blur(10px)",
           }}
         >
           <span>←</span>
-          <span style={{ fontSize: mobileLayout ? "11px" : isRotatedMobile ? "9px" : "11px", fontWeight: 600 }}>Lobby</span>
+          {!rm && <span style={{ fontSize: "11px", fontWeight: 600 }}>Lobby</span>}
         </button>
 
         <div style={{
           background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
           border: "1px solid rgba(255,215,0,0.4)",
           borderRadius: "25px",
-          padding: mobileLayout ? "5px 14px" : isRotatedMobile ? "3px 10px" : "6px 18px",
+          padding: rm ? "2px 8px" : mob ? "5px 14px" : "6px 18px",
           display: "flex",
           alignItems: "center",
-          gap: mobileLayout ? "6px" : "8px",
+          gap: rm ? "4px" : "8px",
           backdropFilter: "blur(15px)",
           boxShadow: "0 4px 20px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)",
         }}>
-          <span style={{ fontSize: mobileLayout ? "14px" : isRotatedMobile ? "12px" : "16px" }}>💰</span>
+          <span style={{ fontSize: rm ? "10px" : mob ? "14px" : "16px" }}>💰</span>
           <span style={{
             color: "#ffd700",
-            fontSize: mobileLayout ? "14px" : isRotatedMobile ? "12px" : "16px",
+            fontSize: rm ? "11px" : mob ? "14px" : "16px",
             fontWeight: "bold",
             textShadow: "0 0 10px rgba(255,215,0,0.4)",
           }}>
@@ -275,13 +598,13 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
             background: "rgba(39,174,96,0.2)",
             border: "1px solid rgba(39,174,96,0.4)",
             borderRadius: "20px",
-            padding: mobileLayout ? "4px 10px" : isRotatedMobile ? "3px 8px" : "5px 14px",
+            padding: rm ? "2px 6px" : mob ? "4px 10px" : "5px 14px",
             display: "flex",
             alignItems: "center",
             gap: "4px",
           }}>
-            <span style={{ fontSize: mobileLayout ? "10px" : isRotatedMobile ? "8px" : "10px", color: "rgba(255,255,255,0.5)" }}>Win</span>
-            <span style={{ color: "#27ae60", fontWeight: 700, fontSize: mobileLayout ? "13px" : isRotatedMobile ? "11px" : "14px" }}>
+            <span style={{ fontSize: rm ? "8px" : "10px", color: "rgba(255,255,255,0.5)" }}>Win</span>
+            <span style={{ color: "#27ae60", fontWeight: 700, fontSize: rm ? "10px" : mob ? "13px" : "14px" }}>
               +{(storeLastWin || 0).toFixed(2)}
             </span>
           </div>
@@ -293,556 +616,17 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         zIndex: 10,
         flex: 1,
         display: "flex",
-        flexDirection: mobileLayout ? "column" : "row",
+        flexDirection: rm ? "row" : mob ? "column" : "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: mobileLayout ? "8px" : isRotatedMobile ? "8px" : "20px",
-        padding: mobileLayout ? "6px 10px" : isRotatedMobile ? "4px" : "16px",
-        overflow: "auto",
+        gap: rm ? "6px" : mob ? "8px" : "20px",
+        padding: rm ? "4px 6px" : mob ? "6px 10px" : "16px",
+        overflow: rm ? "hidden" : "auto",
+        minHeight: 0,
       }}>
-
-        {!mobileLayout && (
-          <div style={{
-            width: isRotatedMobile ? "28vw" : "280px",
-            minWidth: isRotatedMobile ? "140px" : "260px",
-            maxWidth: isRotatedMobile ? "200px" : "280px",
-            background: "linear-gradient(180deg, rgba(20,12,50,0.95) 0%, rgba(10,6,30,0.98) 100%)",
-            border: "1px solid rgba(255,215,0,0.2)",
-            borderRadius: isRotatedMobile ? "8px" : "12px",
-            padding: isRotatedMobile ? "8px" : "16px",
-            display: "flex",
-            flexDirection: "column",
-            gap: isRotatedMobile ? "5px" : "10px",
-            boxShadow: "0 4px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
-          }}>
-            <div style={{
-              display: "flex",
-              borderRadius: "6px",
-              overflow: "hidden",
-              border: "1px solid rgba(255,215,0,0.15)",
-            }}>
-              <button style={{
-                flex: 1,
-                padding: isRotatedMobile ? "4px" : "6px",
-                background: "linear-gradient(180deg, rgba(255,215,0,0.2), rgba(255,180,0,0.1))",
-                border: "none",
-                color: "#FFD700",
-                fontSize: isRotatedMobile ? "9px" : "12px",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}>Manual</button>
-              <button style={{
-                flex: 1,
-                padding: isRotatedMobile ? "4px" : "6px",
-                background: "rgba(255,255,255,0.03)",
-                border: "none",
-                borderLeft: "1px solid rgba(255,215,0,0.15)",
-                color: "rgba(255,255,255,0.4)",
-                fontSize: isRotatedMobile ? "9px" : "12px",
-                fontWeight: 600,
-                cursor: "pointer",
-              }}>Auto</button>
-            </div>
-
-            <div>
-              <label style={{ color: "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "8px" : "11px", marginBottom: "3px", display: "block" }}>
-                Bet Amount
-              </label>
-              <div style={{ display: "flex", gap: "4px" }}>
-                <input
-                  type="number"
-                  value={betAmount}
-                  onChange={e => setBetAmount(Math.max(0, Number(e.target.value)))}
-                  disabled={gameActive}
-                  style={{
-                    flex: 1,
-                    background: "rgba(0,0,0,0.5)",
-                    border: "1px solid rgba(255,215,0,0.2)",
-                    borderRadius: "6px",
-                    padding: isRotatedMobile ? "4px 6px" : "6px 8px",
-                    color: "#FFD700",
-                    fontSize: isRotatedMobile ? "11px" : "14px",
-                    fontWeight: 700,
-                    outline: "none",
-                    width: "100%",
-                    minWidth: 0,
-                  }}
-                />
-                <button onClick={() => setBetAmount(b => Math.max(1, Math.floor(b / 2)))} disabled={gameActive}
-                  style={{
-                    background: "rgba(255,215,0,0.1)",
-                    border: "1px solid rgba(255,215,0,0.2)",
-                    borderRadius: "6px",
-                    color: "#FFD700",
-                    padding: isRotatedMobile ? "2px 5px" : "4px 8px",
-                    cursor: gameActive ? "not-allowed" : "pointer",
-                    fontSize: isRotatedMobile ? "9px" : "11px",
-                    fontWeight: 700,
-                    opacity: gameActive ? 0.4 : 1,
-                  }}>½</button>
-                <button onClick={() => setBetAmount(b => Math.min(balance, b * 2))} disabled={gameActive}
-                  style={{
-                    background: "rgba(255,215,0,0.1)",
-                    border: "1px solid rgba(255,215,0,0.2)",
-                    borderRadius: "6px",
-                    color: "#FFD700",
-                    padding: isRotatedMobile ? "2px 5px" : "4px 8px",
-                    cursor: gameActive ? "not-allowed" : "pointer",
-                    fontSize: isRotatedMobile ? "9px" : "11px",
-                    fontWeight: 700,
-                    opacity: gameActive ? 0.4 : 1,
-                  }}>2×</button>
-              </div>
-            </div>
-
-            <div>
-              <label style={{ color: "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "8px" : "11px", marginBottom: "3px", display: "block" }}>
-                Mines
-              </label>
-              <select
-                value={mineCount}
-                onChange={e => setMineCount(Number(e.target.value))}
-                disabled={gameActive}
-                style={{
-                  width: "100%",
-                  background: "rgba(0,0,0,0.5)",
-                  border: "1px solid rgba(255,215,0,0.2)",
-                  borderRadius: "6px",
-                  padding: isRotatedMobile ? "4px 6px" : "6px 8px",
-                  color: "#FFD700",
-                  fontSize: isRotatedMobile ? "11px" : "14px",
-                  fontWeight: 700,
-                  outline: "none",
-                  cursor: gameActive ? "not-allowed" : "pointer",
-                }}
-              >
-                {MINE_OPTIONS.map(n => (
-                  <option key={n} value={n}>{n}</option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{
-              display: "flex",
-              justifyContent: "space-between",
-              padding: isRotatedMobile ? "4px 6px" : "6px 10px",
-              background: "rgba(255,215,0,0.05)",
-              borderRadius: "6px",
-              border: "1px solid rgba(255,215,0,0.1)",
-            }}>
-              <span style={{ color: "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "8px" : "11px" }}>Gems</span>
-              <span style={{ color: "#FFD700", fontWeight: 700, fontSize: isRotatedMobile ? "10px" : "13px" }}>{gemsCount}</span>
-            </div>
-
-            {!gameActive ? (
-              <button
-                onClick={startGame}
-                disabled={betAmount > balance || betAmount <= 0}
-                style={{
-                  width: "100%",
-                  padding: isRotatedMobile ? "8px" : "12px",
-                  background: betAmount > balance || betAmount <= 0
-                    ? "rgba(100,100,100,0.3)"
-                    : "linear-gradient(180deg, #FFD700 0%, #FF8C00 100%)",
-                  border: "none",
-                  borderRadius: "8px",
-                  color: betAmount > balance || betAmount <= 0 ? "rgba(255,255,255,0.3)" : "#000",
-                  fontSize: isRotatedMobile ? "12px" : "16px",
-                  fontWeight: 800,
-                  cursor: betAmount > balance || betAmount <= 0 ? "not-allowed" : "pointer",
-                  letterSpacing: "1px",
-                  boxShadow: betAmount > balance || betAmount <= 0 ? "none" : "0 4px 15px rgba(255,215,0,0.3)",
-                  transition: "all 0.2s ease",
-                }}
-              >
-                BET
-              </button>
-            ) : (
-              <>
-                <button
-                  onClick={handleRandomPick}
-                  disabled={gameOver}
-                  style={{
-                    width: "100%",
-                    padding: isRotatedMobile ? "6px" : "8px",
-                    background: gameOver ? "rgba(100,100,100,0.2)" : "rgba(138,43,226,0.3)",
-                    border: "1px solid rgba(138,43,226,0.4)",
-                    borderRadius: "6px",
-                    color: gameOver ? "rgba(255,255,255,0.3)" : "#fff",
-                    fontSize: isRotatedMobile ? "10px" : "13px",
-                    fontWeight: 700,
-                    cursor: gameOver ? "not-allowed" : "pointer",
-                    transition: "all 0.2s ease",
-                  }}
-                >
-                  Random Pick
-                </button>
-
-                <div style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: isRotatedMobile ? "6px 8px" : "8px 12px",
-                  background: profit > 0 ? "rgba(39,174,96,0.1)" : profit < 0 ? "rgba(231,76,60,0.1)" : "rgba(255,255,255,0.03)",
-                  borderRadius: "6px",
-                  border: `1px solid ${profit > 0 ? "rgba(39,174,96,0.3)" : profit < 0 ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.1)"}`,
-                }}>
-                  <div>
-                    <div style={{ color: "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "7px" : "10px" }}>Multiplier</div>
-                    <div style={{ color: "#FFD700", fontWeight: 700, fontSize: isRotatedMobile ? "12px" : "18px" }}>
-                      {currentMultiplier.toFixed(2)}×
-                    </div>
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <div style={{ color: "rgba(255,255,255,0.5)", fontSize: isRotatedMobile ? "7px" : "10px" }}>Profit</div>
-                    <div style={{
-                      color: profit > 0 ? "#27ae60" : profit < 0 ? "#e74c3c" : "#FFD700",
-                      fontWeight: 700,
-                      fontSize: isRotatedMobile ? "11px" : "16px",
-                    }}>
-                      {profit > 0 ? "+" : ""}{profit.toFixed(2)}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={handleCashout}
-                  disabled={gameOver || safeRevealed === 0}
-                  style={{
-                    width: "100%",
-                    padding: isRotatedMobile ? "8px" : "12px",
-                    background: gameOver || safeRevealed === 0
-                      ? "rgba(100,100,100,0.2)"
-                      : "linear-gradient(180deg, #27ae60 0%, #1e8449 100%)",
-                    border: "none",
-                    borderRadius: "8px",
-                    color: gameOver || safeRevealed === 0 ? "rgba(255,255,255,0.3)" : "#fff",
-                    fontSize: isRotatedMobile ? "11px" : "14px",
-                    fontWeight: 800,
-                    cursor: gameOver || safeRevealed === 0 ? "not-allowed" : "pointer",
-                    letterSpacing: "1px",
-                    boxShadow: gameOver || safeRevealed === 0 ? "none" : "0 4px 15px rgba(39,174,96,0.3)",
-                    transition: "all 0.2s ease",
-                  }}
-                >
-                  CASHOUT {safeRevealed > 0 && !gameOver ? `${(betLockedRef.current * currentMultiplier).toFixed(2)}` : ""}
-                </button>
-              </>
-            )}
-          </div>
-        )}
-
-        <div style={{
-          width: mobileLayout ? "min(85vw, 85vh)" : isRotatedMobile ? "55vh" : "500px",
-          height: mobileLayout ? "min(85vw, 85vh)" : isRotatedMobile ? "55vh" : "500px",
-          maxWidth: mobileLayout ? "400px" : isRotatedMobile ? "55vh" : "500px",
-          maxHeight: mobileLayout ? "400px" : isRotatedMobile ? "55vh" : "500px",
-          display: "grid",
-          gridTemplateColumns: `repeat(${GRID_SIZE}, 1fr)`,
-          gap: mobileLayout ? "5px" : isRotatedMobile ? "4px" : "8px",
-          padding: mobileLayout ? "8px" : isRotatedMobile ? "6px" : "12px",
-          background: "rgba(10,5,30,0.6)",
-          borderRadius: mobileLayout ? "14px" : isRotatedMobile ? "10px" : "16px",
-          border: "1px solid rgba(255,215,0,0.15)",
-          boxShadow: "0 8px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
-          flexShrink: 0,
-        }}>
-          {tiles.map((tile, index) => {
-            const isRevealed = tile.revealed || (revealAll && !tile.revealed);
-            const showMine = isRevealed && tile.isMine;
-            const showSafe = isRevealed && !tile.isMine && tile.revealed;
-            const showUnrevealed = revealAll && !tile.revealed && !tile.isMine;
-
-            return (
-              <div
-                key={index}
-                onClick={() => handleTileClick(index)}
-                style={{
-                  position: "relative",
-                  borderRadius: mobileLayout ? "8px" : isRotatedMobile ? "6px" : "10px",
-                  cursor: gameActive && !tile.revealed && !gameOver ? "pointer" : "default",
-                  overflow: "hidden",
-                  aspectRatio: "1",
-                  transition: "transform 0.15s ease",
-                  transform: tile.animating ? "scale(0.9)" : "scale(1)",
-                  background: isRevealed
-                    ? showMine
-                      ? "rgba(231,76,60,0.15)"
-                      : "rgba(39,174,96,0.1)"
-                    : "rgba(30,20,60,0.8)",
-                  border: `1px solid ${
-                    showMine ? "rgba(231,76,60,0.4)"
-                    : showSafe ? "rgba(255,215,0,0.3)"
-                    : "rgba(255,215,0,0.1)"
-                  }`,
-                  boxShadow: showSafe
-                    ? "0 0 15px rgba(255,215,0,0.2), inset 0 0 10px rgba(255,215,0,0.05)"
-                    : showMine
-                    ? "0 0 15px rgba(231,76,60,0.3)"
-                    : "0 2px 8px rgba(0,0,0,0.3)",
-                }}
-              >
-                <img
-                  src={
-                    showMine ? "/images/mines/mine.png"
-                    : showSafe ? "/images/mines/safe.png"
-                    : showUnrevealed ? "/images/mines/safe.png"
-                    : "/images/mines/closed.png"
-                  }
-                  alt=""
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "contain",
-                    padding: mobileLayout ? "2px" : isRotatedMobile ? "2px" : "4px",
-                    opacity: showUnrevealed ? 0.3 : 1,
-                    transition: "opacity 0.3s ease, transform 0.3s ease",
-                    transform: (showSafe || showMine) ? "scale(1.05)" : "scale(1)",
-                    filter: showMine ? "drop-shadow(0 0 12px rgba(231,76,60,0.8))" : showSafe ? "drop-shadow(0 0 10px rgba(255,215,0,0.5))" : "drop-shadow(0 0 4px rgba(255,215,0,0.15))",
-                  }}
-                  draggable={false}
-                />
-
-                {showSafe && tile.animating && (
-                  <img
-                    src="/images/mines/sparkle.png"
-                    alt=""
-                    style={{
-                      position: "absolute",
-                      inset: "-20%",
-                      width: "140%",
-                      height: "140%",
-                      objectFit: "contain",
-                      pointerEvents: "none",
-                      opacity: 0.7,
-                      animation: "sparkleAnim 0.6s ease-out forwards",
-                    }}
-                  />
-                )}
-
-                {showMine && tile.animating && (
-                  <img
-                    src="/images/mines/explosion.png"
-                    alt=""
-                    style={{
-                      position: "absolute",
-                      inset: "-30%",
-                      width: "160%",
-                      height: "160%",
-                      objectFit: "contain",
-                      pointerEvents: "none",
-                      animation: "explosionAnim 0.8s ease-out forwards",
-                    }}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {mobileLayout && (
-          <div style={{
-            width: "100%",
-            maxWidth: "400px",
-            background: "linear-gradient(180deg, rgba(20,12,50,0.95) 0%, rgba(10,6,30,0.98) 100%)",
-            border: "1px solid rgba(255,215,0,0.2)",
-            borderRadius: "12px",
-            padding: "10px 12px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-            boxShadow: "0 4px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,215,0,0.1)",
-            flexShrink: 0,
-          }}>
-            <div style={{ display: "flex", gap: "6px", alignItems: "stretch" }}>
-              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "3px" }}>
-                <label style={{ color: "rgba(255,255,255,0.5)", fontSize: "10px" }}>Bet</label>
-                <div style={{ display: "flex", gap: "4px", flex: 1 }}>
-                  <input
-                    type="number"
-                    value={betAmount}
-                    onChange={e => setBetAmount(Math.max(0, Number(e.target.value)))}
-                    disabled={gameActive}
-                    style={{
-                      flex: 1,
-                      background: "rgba(0,0,0,0.5)",
-                      border: "1px solid rgba(255,215,0,0.2)",
-                      borderRadius: "6px",
-                      padding: "6px 8px",
-                      color: "#FFD700",
-                      fontSize: "14px",
-                      fontWeight: 700,
-                      outline: "none",
-                      minWidth: 0,
-                    }}
-                  />
-                  <button onClick={() => setBetAmount(b => Math.max(1, Math.floor(b / 2)))} disabled={gameActive}
-                    style={{
-                      background: "rgba(255,215,0,0.1)",
-                      border: "1px solid rgba(255,215,0,0.2)",
-                      borderRadius: "6px",
-                      color: "#FFD700",
-                      padding: "4px 8px",
-                      cursor: gameActive ? "not-allowed" : "pointer",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      opacity: gameActive ? 0.4 : 1,
-                    }}>½</button>
-                  <button onClick={() => setBetAmount(b => Math.min(balance, b * 2))} disabled={gameActive}
-                    style={{
-                      background: "rgba(255,215,0,0.1)",
-                      border: "1px solid rgba(255,215,0,0.2)",
-                      borderRadius: "6px",
-                      color: "#FFD700",
-                      padding: "4px 8px",
-                      cursor: gameActive ? "not-allowed" : "pointer",
-                      fontSize: "12px",
-                      fontWeight: 700,
-                      opacity: gameActive ? 0.4 : 1,
-                    }}>2×</button>
-                </div>
-              </div>
-              <div style={{ width: "70px", display: "flex", flexDirection: "column", gap: "3px" }}>
-                <label style={{ color: "rgba(255,255,255,0.5)", fontSize: "10px" }}>Mines</label>
-                <select
-                  value={mineCount}
-                  onChange={e => setMineCount(Number(e.target.value))}
-                  disabled={gameActive}
-                  style={{
-                    width: "100%",
-                    background: "rgba(0,0,0,0.5)",
-                    border: "1px solid rgba(255,215,0,0.2)",
-                    borderRadius: "6px",
-                    padding: "6px 4px",
-                    color: "#FFD700",
-                    fontSize: "14px",
-                    fontWeight: 700,
-                    outline: "none",
-                    cursor: gameActive ? "not-allowed" : "pointer",
-                    flex: 1,
-                  }}
-                >
-                  {MINE_OPTIONS.map(n => (
-                    <option key={n} value={n}>{n}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {gameActive && (
-              <div style={{
-                display: "flex",
-                gap: "8px",
-                alignItems: "center",
-              }}>
-                <div style={{
-                  flex: 1,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "6px 10px",
-                  background: profit > 0 ? "rgba(39,174,96,0.1)" : profit < 0 ? "rgba(231,76,60,0.1)" : "rgba(255,255,255,0.03)",
-                  borderRadius: "6px",
-                  border: `1px solid ${profit > 0 ? "rgba(39,174,96,0.3)" : profit < 0 ? "rgba(231,76,60,0.3)" : "rgba(255,255,255,0.1)"}`,
-                }}>
-                  <div>
-                    <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px" }}>Multiplier</div>
-                    <div style={{ color: "#FFD700", fontWeight: 700, fontSize: "14px" }}>
-                      {currentMultiplier.toFixed(2)}×
-                    </div>
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px" }}>Profit</div>
-                    <div style={{
-                      color: profit > 0 ? "#27ae60" : profit < 0 ? "#e74c3c" : "#FFD700",
-                      fontWeight: 700,
-                      fontSize: "13px",
-                    }}>
-                      {profit > 0 ? "+" : ""}{profit.toFixed(2)}
-                    </div>
-                  </div>
-                </div>
-                <div style={{
-                  padding: "6px 10px",
-                  background: "rgba(255,215,0,0.05)",
-                  borderRadius: "6px",
-                  border: "1px solid rgba(255,215,0,0.1)",
-                  textAlign: "center",
-                }}>
-                  <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "8px" }}>Gems</div>
-                  <div style={{ color: "#FFD700", fontWeight: 700, fontSize: "13px" }}>{gemsCount}</div>
-                </div>
-              </div>
-            )}
-
-            <div style={{ display: "flex", gap: "8px" }}>
-              {!gameActive ? (
-                <button
-                  onClick={startGame}
-                  disabled={betAmount > balance || betAmount <= 0}
-                  style={{
-                    flex: 1,
-                    padding: "12px",
-                    background: betAmount > balance || betAmount <= 0
-                      ? "rgba(100,100,100,0.3)"
-                      : "linear-gradient(180deg, #FFD700 0%, #FF8C00 100%)",
-                    border: "none",
-                    borderRadius: "10px",
-                    color: betAmount > balance || betAmount <= 0 ? "rgba(255,255,255,0.3)" : "#000",
-                    fontSize: "16px",
-                    fontWeight: 800,
-                    cursor: betAmount > balance || betAmount <= 0 ? "not-allowed" : "pointer",
-                    letterSpacing: "2px",
-                    boxShadow: betAmount > balance || betAmount <= 0 ? "none" : "0 4px 15px rgba(255,215,0,0.3)",
-                  }}
-                >
-                  BET
-                </button>
-              ) : (
-                <>
-                  <button
-                    onClick={handleRandomPick}
-                    disabled={gameOver}
-                    style={{
-                      flex: 1,
-                      padding: "10px",
-                      background: gameOver ? "rgba(100,100,100,0.2)" : "rgba(138,43,226,0.3)",
-                      border: "1px solid rgba(138,43,226,0.4)",
-                      borderRadius: "8px",
-                      color: gameOver ? "rgba(255,255,255,0.3)" : "#fff",
-                      fontSize: "13px",
-                      fontWeight: 700,
-                      cursor: gameOver ? "not-allowed" : "pointer",
-                    }}
-                  >
-                    Random
-                  </button>
-                  <button
-                    onClick={handleCashout}
-                    disabled={gameOver || safeRevealed === 0}
-                    style={{
-                      flex: 2,
-                      padding: "10px",
-                      background: gameOver || safeRevealed === 0
-                        ? "rgba(100,100,100,0.2)"
-                        : "linear-gradient(180deg, #27ae60 0%, #1e8449 100%)",
-                      border: "none",
-                      borderRadius: "8px",
-                      color: gameOver || safeRevealed === 0 ? "rgba(255,255,255,0.3)" : "#fff",
-                      fontSize: "14px",
-                      fontWeight: 800,
-                      cursor: gameOver || safeRevealed === 0 ? "not-allowed" : "pointer",
-                      letterSpacing: "1px",
-                      boxShadow: gameOver || safeRevealed === 0 ? "none" : "0 4px 15px rgba(39,174,96,0.3)",
-                    }}
-                  >
-                    CASHOUT {safeRevealed > 0 && !gameOver ? `$${(betLockedRef.current * currentMultiplier).toFixed(2)}` : ""}
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        )}
+        {rm && renderControlPanel()}
+        {renderGrid()}
+        {!rm && renderControlPanel()}
       </div>
 
       {showWinOverlay && (
@@ -868,29 +652,28 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
             animation: "winTextPop 0.6s ease-out forwards",
           }}>
             <div style={{
-              fontSize: isRotatedMobile ? "28px" : isMobile ? "36px" : "56px",
+              fontSize: rm ? "24px" : mob ? "36px" : "56px",
               fontWeight: 900,
               background: "linear-gradient(135deg, #FFD700, #27ae60, #FFD700)",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
               letterSpacing: "3px",
               filter: "drop-shadow(0 0 30px rgba(39,174,96,0.6))",
-              textShadow: "0 0 40px rgba(255,215,0,0.5)",
             }}>
               YOU WIN!
             </div>
             <div style={{
-              fontSize: isRotatedMobile ? "22px" : isMobile ? "28px" : "42px",
+              fontSize: rm ? "18px" : mob ? "28px" : "42px",
               fontWeight: 800,
               color: "#FFD700",
-              marginTop: "8px",
+              marginTop: "6px",
               filter: "drop-shadow(0 0 20px rgba(255,215,0,0.5))",
               animation: "winAmountCount 1s ease-out forwards",
             }}>
               +{winDisplayAmount.toFixed(2)}
             </div>
             <div style={{
-              fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px",
+              fontSize: rm ? "8px" : mob ? "12px" : "16px",
               color: "rgba(255,255,255,0.6)",
               marginTop: "4px",
               letterSpacing: "2px",
@@ -901,8 +684,8 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
           {Array.from({ length: 20 }).map((_, i) => (
             <div key={i} style={{
               position: "absolute",
-              width: isRotatedMobile ? "4px" : "6px",
-              height: isRotatedMobile ? "4px" : "6px",
+              width: rm ? "3px" : "6px",
+              height: rm ? "3px" : "6px",
               borderRadius: "50%",
               background: i % 3 === 0 ? "#FFD700" : i % 3 === 1 ? "#27ae60" : "#FFA500",
               left: `${10 + Math.random() * 80}%`,
@@ -938,7 +721,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
             animation: "lossShake 0.5s ease-out",
           }}>
             <div style={{
-              fontSize: isRotatedMobile ? "26px" : isMobile ? "32px" : "52px",
+              fontSize: rm ? "22px" : mob ? "32px" : "52px",
               fontWeight: 900,
               color: "#e74c3c",
               letterSpacing: "3px",
@@ -948,16 +731,16 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
               MINE HIT!
             </div>
             <div style={{
-              fontSize: isRotatedMobile ? "18px" : isMobile ? "22px" : "34px",
+              fontSize: rm ? "16px" : mob ? "22px" : "34px",
               fontWeight: 800,
               color: "#ff6b6b",
-              marginTop: "8px",
+              marginTop: "6px",
               filter: "drop-shadow(0 0 15px rgba(231,76,60,0.5))",
             }}>
               -{lossDisplayAmount.toFixed(2)}
             </div>
             <div style={{
-              fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px",
+              fontSize: rm ? "8px" : mob ? "12px" : "16px",
               color: "rgba(255,255,255,0.5)",
               marginTop: "4px",
               letterSpacing: "2px",
