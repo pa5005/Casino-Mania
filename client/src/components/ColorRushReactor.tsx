@@ -465,7 +465,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   return (
     <div style={{
       width: "100%", height: "100%", position: "relative", overflow: "hidden",
-      background: "url('/images/color-rush-bg.png') center/cover no-repeat, linear-gradient(135deg, #050520 0%, #0a0a35 40%, #15082e 70%, #080825 100%)",
+      background: "url('/images/color-rush-bg.png') center 35%/cover no-repeat, linear-gradient(135deg, #050520 0%, #0a0a35 40%, #15082e 70%, #080825 100%)",
       fontFamily: "'Inter', sans-serif",
       display: "flex", flexDirection: "column",
       transform: shaking ? `translate(${shakeOffset.x}px, ${shakeOffset.y}px) translateZ(0)` : "translateZ(0)",
@@ -491,7 +491,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
 
       <div style={{
         position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none",
-        background: "radial-gradient(ellipse at 50% 42%, transparent 0%, rgba(5,3,20,0.15) 18%, rgba(5,3,20,0.5) 45%, rgba(5,2,20,0.75) 100%)",
+        background: "radial-gradient(ellipse at 50% 40%, rgba(5,3,20,0.25) 0%, rgba(5,3,20,0.45) 18%, rgba(5,3,20,0.7) 45%, rgba(3,1,15,0.88) 100%)",
       }} />
 
       {bgParticles.map((p, i) => (
