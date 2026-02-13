@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
 type Page = "accounts" | "accounts_history" | "transactions" | "jackpots" | "cashiers" | "promotions" | "downloads";
 
@@ -131,9 +131,12 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
   const [redeemModal, setRedeemModal] = useState<ShopAccount | null>(null);
   const [modalAmount, setModalAmount] = useState("");
 
+  const onLogoutRef = useRef(onLogout);
+  onLogoutRef.current = onLogout;
+
   const handleErr = useCallback((err: any) => {
-    if (err?.message === "SESSION_EXPIRED") onLogout();
-  }, [onLogout]);
+    if (err?.message === "SESSION_EXPIRED") onLogoutRef.current();
+  }, []);
 
   const fetchAccounts = useCallback(async (s?: string) => {
     setLoading(true);
@@ -144,7 +147,15 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
     setLoading(false);
   }, [token, handleErr]);
 
-  useEffect(() => { fetchAccounts(); }, [fetchAccounts]);
+  const fetchAccountsRef = useRef(fetchAccounts);
+  fetchAccountsRef.current = fetchAccounts;
+  const initialFetchDone = useRef(false);
+
+  useEffect(() => {
+    if (initialFetchDone.current) return;
+    initialFetchDone.current = true;
+    fetchAccountsRef.current();
+  }, []);
 
   const handleSearch = () => fetchAccounts(search);
 
@@ -468,12 +479,14 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
 function TransactionsPage({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [items, setItems] = useState<TransactionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const onLogoutRef = useRef(onLogout);
+  onLogoutRef.current = onLogout;
 
   useEffect(() => {
     shopFetch("/transactions", token).then(setItems).catch((e) => {
-      if (e?.message === "SESSION_EXPIRED") onLogout();
+      if (e?.message === "SESSION_EXPIRED") onLogoutRef.current();
     }).finally(() => setLoading(false));
-  }, [token, onLogout]);
+  }, [token]);
 
   const thStyle: React.CSSProperties = {
     padding: "10px 12px", textAlign: "left", borderBottom: "2px solid #e0e0e0",
@@ -529,12 +542,14 @@ function TransactionsPage({ token, onLogout }: { token: string; onLogout: () => 
 function JackpotsPage({ token, onLogout }: { token: string; onLogout: () => void }) {
   const [items, setItems] = useState<JackpotItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const onLogoutRef = useRef(onLogout);
+  onLogoutRef.current = onLogout;
 
   useEffect(() => {
     shopFetch("/jackpots", token).then(setItems).catch((e) => {
-      if (e?.message === "SESSION_EXPIRED") onLogout();
+      if (e?.message === "SESSION_EXPIRED") onLogoutRef.current();
     }).finally(() => setLoading(false));
-  }, [token, onLogout]);
+  }, [token]);
 
   const thStyle: React.CSSProperties = {
     padding: "10px 12px", textAlign: "left", borderBottom: "2px solid #e0e0e0",
@@ -592,11 +607,17 @@ export default function ShopDashboard({ token, onLogout }: { token: string; onLo
   const [dateTime, setDateTime] = useState(getCurrentDateTime());
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const handleErr = useCallback((err: any) => {
-    if (err?.message === "SESSION_EXPIRED") onLogout();
-  }, [onLogout]);
+  const onLogoutRef = useRef(onLogout);
+  onLogoutRef.current = onLogout;
 
+  const handleErr = useCallback((err: any) => {
+    if (err?.message === "SESSION_EXPIRED") onLogoutRef.current();
+  }, []);
+
+  const fetchedRef = useRef(false);
   useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
     shopFetch("/me", token).then((data) => {
       setShopInfo(data);
     }).catch(handleErr);
