@@ -63,7 +63,7 @@ interface SpinLog {
   lines?: number;
   event?: string;
   balanceAfter?: number;
-  account?: string;
+  accountLogin?: string;
 }
 
 interface JackpotItem {
@@ -74,7 +74,7 @@ interface JackpotItem {
   game: string | null;
   createdAt: string;
   shopLogin?: string;
-  account?: string;
+  accountNumber?: string;
   type?: string;
 }
 
@@ -1215,7 +1215,7 @@ function JackpotsPage() {
               >
                 <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(j.createdAt)}</td>
                 <td style={{ ...tdStyle, color: "#fff" }}>{j.shopLogin || (j.shopId ? `#${j.shopId}` : "—")}</td>
-                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{j.account || "—"}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{j.accountNumber || "—"}</td>
                 <td style={{ ...tdStyle, color: "#ffd700", fontWeight: 700 }}>{j.jackpotType}</td>
                 <td style={tdStyle}>
                   <span style={{

@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import { createHmac } from "crypto";
 import { db } from "./db";
 import { posAdmins, shops, transactions, spinsLogs, jackpotsHistory } from "@shared/schema";
-import { eq, desc, sql, like, and, gte, lte } from "drizzle-orm";
+import { eq, desc, sql, like, and, gte, lte, or } from "drizzle-orm";
 
 const router = Router();
 const TOKEN_SECRET = process.env.SESSION_SECRET || "pos-fallback-secret-key";
@@ -199,7 +199,11 @@ router.get("/transactions", requireAuth, async (req: Request, res: Response) => 
     conditions.push(lte(transactions.createdAt, new Date(until)));
   }
   if (login) {
-    conditions.push(like(shops.login, `%${login}%`));
+    conditions.push(or(
+      like(shops.login, `%${login}%`),
+      like(transactions.fromLogin, `%${login}%`),
+      like(transactions.toLogin, `%${login}%`)
+    ));
   }
 
   let query = db.select({
@@ -322,6 +326,7 @@ router.get("/jackpots", requireAuth, async (req: Request, res: Response) => {
   const until = req.query.until as string | undefined;
   const shopParam = req.query.shop as string | undefined;
   const jackpotType = req.query.jackpotType as string | undefined;
+  const typeParam = req.query.type as string | undefined;
   const account = req.query.account as string | undefined;
 
   const conditions: any[] = [];
@@ -343,6 +348,9 @@ router.get("/jackpots", requireAuth, async (req: Request, res: Response) => {
   if (jackpotType) {
     conditions.push(eq(jackpotsHistory.jackpotType, jackpotType));
   }
+  if (typeParam) {
+    conditions.push(eq(jackpotsHistory.type, typeParam));
+  }
   if (account) {
     conditions.push(like(jackpotsHistory.accountNumber, `%${account}%`));
   }
@@ -353,6 +361,7 @@ router.get("/jackpots", requireAuth, async (req: Request, res: Response) => {
     shopLogin: jackpotsHistory.shopLogin,
     accountNumber: jackpotsHistory.accountNumber,
     jackpotType: jackpotsHistory.jackpotType,
+    type: jackpotsHistory.type,
     amount: jackpotsHistory.amount,
     game: jackpotsHistory.game,
     createdAt: jackpotsHistory.createdAt,

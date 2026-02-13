@@ -70,6 +70,7 @@ export const jackpotsHistory = pgTable("jackpots_history", {
   accountNumber: varchar("account_number", { length: 100 }),
   jackpotType: varchar("jackpot_type", { length: 50 }).notNull(),
   amount: doublePrecision("amount").notNull(),
+  type: varchar("type", { length: 50 }),
   game: varchar("game", { length: 100 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
