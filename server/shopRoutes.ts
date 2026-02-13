@@ -1,0 +1,301 @@
+import { Router, Request, Response } from "express";
+import { createHmac, randomBytes } from "crypto";
+import { db } from "./db";
+import { shops, shopAccounts, transactions, jackpotsHistory } from "@shared/schema";
+import { eq, desc, sql, like, and, or, gte, lte } from "drizzle-orm";
+
+const router = Router();
+const TOKEN_SECRET = process.env.SESSION_SECRET || "pos-fallback-secret-key";
+
+function signToken(payload: { id: number; login: string; type: string }): string {
+  const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const sig = createHmac("sha256", TOKEN_SECRET).update(data).digest("base64url");
+  return `${data}.${sig}`;
+}
+
+function verifyToken(token: string): { id: number; login: string; type: string } | null {
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
+  const expectedSig = createHmac("sha256", TOKEN_SECRET).update(data).digest("base64url");
+  if (sig !== expectedSig) return null;
+  try {
+    return JSON.parse(Buffer.from(data, "base64url").toString());
+  } catch {
+    return null;
+  }
+}
+
+function generateAccountNumber(): string {
+  const bytes = randomBytes(6);
+  return Array.from(bytes).map(b => b.toString(16).padStart(2, "0").toUpperCase()).join("-");
+}
+
+async function requireShopAuth(req: Request, res: Response, next: Function) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  const token = authHeader.split(" ")[1];
+  const decoded = verifyToken(token);
+  if (!decoded || !decoded.id || !decoded.login) {
+    return res.status(401).json({ error: "Invalid token" });
+  }
+  const [shop] = await db.select().from(shops).where(eq(shops.id, decoded.id));
+  if (!shop) {
+    return res.status(401).json({ error: "Shop not found" });
+  }
+  (req as any).shopId = decoded.id;
+  (req as any).shopLogin = decoded.login;
+  (req as any).shopType = decoded.type;
+  next();
+}
+
+router.post("/login", async (req: Request, res: Response) => {
+  const { login, password } = req.body;
+  if (!login || !password) {
+    return res.status(400).json({ error: "Login and password required" });
+  }
+  const [shop] = await db.select().from(shops).where(eq(shops.login, login));
+  if (!shop || shop.password !== password) {
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+  const token = signToken({ id: shop.id, login: shop.login, type: shop.type });
+  return res.json({ token, login: shop.login, type: shop.type, balance: shop.balance });
+});
+
+router.get("/me", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
+  if (!shop) return res.status(404).json({ error: "Shop not found" });
+  return res.json({ login: shop.login, type: shop.type, balance: shop.balance });
+});
+
+router.get("/accounts", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const search = req.query.search as string | undefined;
+
+  const conditions: any[] = [eq(shopAccounts.shopId, shopId)];
+  if (search) {
+    conditions.push(
+      or(
+        like(shopAccounts.accountNumber, `%${search}%`),
+        like(shopAccounts.username, `%${search}%`)
+      )
+    );
+  }
+
+  const result = await db.select().from(shopAccounts)
+    .where(and(...conditions))
+    .orderBy(desc(shopAccounts.createdAt));
+  return res.json(result);
+});
+
+router.post("/accounts", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const shopLogin = (req as any).shopLogin;
+  const { platform, username, purchaseAmount, bounceback } = req.body;
+
+  const accountNumber = generateAccountNumber();
+  const amount = purchaseAmount ? parseFloat(purchaseAmount) : 0;
+
+  const values: any = {
+    shopId,
+    platform: platform || "River",
+    accountNumber,
+    username: username || null,
+    bounceback: bounceback !== undefined ? bounceback : true,
+  };
+
+  if (amount > 0) {
+    values.balance = amount;
+    values.purchaseTotal = amount;
+  }
+
+  const [account] = await db.insert(shopAccounts).values(values).returning();
+
+  if (amount > 0) {
+    const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
+    if (shop) {
+      const balanceBefore = shop.balance;
+      const balanceAfter = balanceBefore - amount;
+      await db.update(shops).set({ balance: balanceAfter }).where(eq(shops.id, shopId));
+      await db.insert(transactions).values({
+        shopId,
+        type: "purchase",
+        amount,
+        balanceBefore,
+        balanceAfter,
+        description: `Purchase of $${amount.toFixed(2)} for account ${accountNumber}`,
+        fromLogin: shopLogin,
+        toLogin: accountNumber,
+      });
+    }
+  }
+
+  return res.json(account);
+});
+
+router.post("/accounts/:id/purchase", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const shopLogin = (req as any).shopLogin;
+  const accountId = parseInt(req.params.id as string);
+  const { amount } = req.body;
+
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ error: "Valid amount required" });
+  }
+
+  const [account] = await db.select().from(shopAccounts)
+    .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
+  if (!account) return res.status(404).json({ error: "Account not found" });
+
+  const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
+  if (!shop) return res.status(404).json({ error: "Shop not found" });
+
+  const shopBalanceBefore = shop.balance;
+  const shopBalanceAfter = shopBalanceBefore - amount;
+
+  await db.update(shops).set({ balance: shopBalanceAfter }).where(eq(shops.id, shopId));
+
+  const [updated] = await db.update(shopAccounts).set({
+    balance: account.balance + amount,
+    purchaseTotal: account.purchaseTotal + amount,
+  }).where(eq(shopAccounts.id, accountId)).returning();
+
+  await db.insert(transactions).values({
+    shopId,
+    type: "purchase",
+    amount,
+    balanceBefore: shopBalanceBefore,
+    balanceAfter: shopBalanceAfter,
+    description: `Purchase of $${amount.toFixed(2)} for account ${account.accountNumber}`,
+    fromLogin: shopLogin,
+    toLogin: account.accountNumber,
+  });
+
+  return res.json(updated);
+});
+
+router.post("/accounts/:id/redeem", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const shopLogin = (req as any).shopLogin;
+  const accountId = parseInt(req.params.id as string);
+  const { amount } = req.body;
+
+  if (!amount || amount <= 0) {
+    return res.status(400).json({ error: "Valid amount required" });
+  }
+
+  const [account] = await db.select().from(shopAccounts)
+    .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
+  if (!account) return res.status(404).json({ error: "Account not found" });
+
+  const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
+  if (!shop) return res.status(404).json({ error: "Shop not found" });
+
+  const shopBalanceBefore = shop.balance;
+  const shopBalanceAfter = shopBalanceBefore + amount;
+
+  await db.update(shops).set({ balance: shopBalanceAfter }).where(eq(shops.id, shopId));
+
+  const [updated] = await db.update(shopAccounts).set({
+    balance: account.balance - amount,
+    redeemTotal: account.redeemTotal + amount,
+  }).where(eq(shopAccounts.id, accountId)).returning();
+
+  await db.insert(transactions).values({
+    shopId,
+    type: "redeem",
+    amount: -amount,
+    balanceBefore: shopBalanceBefore,
+    balanceAfter: shopBalanceAfter,
+    description: `Redeem of $${amount.toFixed(2)} from account ${account.accountNumber}`,
+    fromLogin: account.accountNumber,
+    toLogin: shopLogin,
+  });
+
+  return res.json(updated);
+});
+
+router.put("/accounts/:id/lock", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const accountId = parseInt(req.params.id as string);
+
+  const [account] = await db.select().from(shopAccounts)
+    .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
+  if (!account) return res.status(404).json({ error: "Account not found" });
+
+  const [updated] = await db.update(shopAccounts).set({
+    locked: !account.locked,
+  }).where(eq(shopAccounts.id, accountId)).returning();
+
+  return res.json(updated);
+});
+
+router.put("/accounts/:id/close", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const accountId = parseInt(req.params.id as string);
+
+  const [account] = await db.select().from(shopAccounts)
+    .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
+  if (!account) return res.status(404).json({ error: "Account not found" });
+
+  const [updated] = await db.update(shopAccounts).set({
+    closed: !account.closed,
+  }).where(eq(shopAccounts.id, accountId)).returning();
+
+  return res.json(updated);
+});
+
+router.put("/accounts/:id/password", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const accountId = parseInt(req.params.id as string);
+
+  const [account] = await db.select().from(shopAccounts)
+    .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
+  if (!account) return res.status(404).json({ error: "Account not found" });
+
+  return res.json({ success: true });
+});
+
+router.get("/transactions", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const from = req.query.from as string | undefined;
+  const until = req.query.until as string | undefined;
+
+  const conditions: any[] = [eq(transactions.shopId, shopId)];
+  if (from) {
+    conditions.push(gte(transactions.createdAt, new Date(from)));
+  }
+  if (until) {
+    conditions.push(lte(transactions.createdAt, new Date(until)));
+  }
+
+  const result = await db.select().from(transactions)
+    .where(and(...conditions))
+    .orderBy(desc(transactions.createdAt))
+    .limit(200);
+  return res.json(result);
+});
+
+router.get("/jackpots", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const from = req.query.from as string | undefined;
+  const until = req.query.until as string | undefined;
+
+  const conditions: any[] = [eq(jackpotsHistory.shopId, shopId)];
+  if (from) {
+    conditions.push(gte(jackpotsHistory.createdAt, new Date(from)));
+  }
+  if (until) {
+    conditions.push(lte(jackpotsHistory.createdAt, new Date(until)));
+  }
+
+  const result = await db.select().from(jackpotsHistory)
+    .where(and(...conditions))
+    .orderBy(desc(jackpotsHistory.createdAt));
+  return res.json(result);
+});
+
+export default router;

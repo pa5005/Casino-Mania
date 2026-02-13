@@ -97,6 +97,22 @@ export const jackpotsHistory = pgTable("jackpots_history", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const shopAccounts = pgTable("shop_accounts", {
+  id: serial("id").primaryKey(),
+  shopId: integer("shop_id").notNull(),
+  platform: varchar("platform", { length: 50 }).notNull().default("River"),
+  accountNumber: varchar("account_number", { length: 100 }).notNull(),
+  username: varchar("username", { length: 200 }),
+  balance: doublePrecision("balance").notNull().default(0),
+  purchaseTotal: doublePrecision("purchase_total").notNull().default(0),
+  redeemTotal: doublePrecision("redeem_total").notNull().default(0),
+  state: varchar("state", { length: 20 }).notNull().default("Offline"),
+  locked: boolean("locked").notNull().default(false),
+  closed: boolean("closed").notNull().default(false),
+  bounceback: boolean("bounceback").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const insertShopSchema = createInsertSchema(shops).pick({
   login: true,
   password: true,
@@ -108,3 +124,4 @@ export type Shop = typeof shops.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type SpinLog = typeof spinsLogs.$inferSelect;
 export type JackpotHistory = typeof jackpotsHistory.$inferSelect;
+export type ShopAccount = typeof shopAccounts.$inferSelect;

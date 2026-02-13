@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+
+const ShopDashboard = lazy(() => import("./ShopDashboard"));
 
 type Page = "shops" | "create" | "transactions" | "statistics" | "spins" | "jackpots" | "promotions" | "downloads";
 
@@ -245,7 +247,7 @@ const filterLabelStyle: React.CSSProperties = {
   marginBottom: "4px",
 };
 
-function LoginPage({ onLogin }: { onLogin: (token: string, username: string) => void }) {
+function LoginPage({ onLogin }: { onLogin: (token: string, username: string, role: string) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -261,9 +263,23 @@ function LoginPage({ onLogin }: { onLogin: (token: string, username: string) => 
         body: JSON.stringify({ username, password }),
       });
       localStorage.setItem("pos_token", data.token);
-      onLogin(data.token, data.username);
-    } catch (err: any) {
-      setError(err.message || "Login failed");
+      localStorage.setItem("pos_role", "admin");
+      onLogin(data.token, data.username, "admin");
+    } catch {
+      try {
+        const res = await fetch("/api/shop/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ login: username, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Invalid credentials");
+        localStorage.setItem("pos_token", data.token);
+        localStorage.setItem("pos_role", "shop");
+        onLogin(data.token, data.login, "shop");
+      } catch (err: any) {
+        setError(err.message || "Invalid credentials");
+      }
     } finally {
       setLoading(false);
     }
@@ -1865,6 +1881,7 @@ const pageLabels: Record<Page, string> = {
 
 export default function POSPanel() {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem("pos_token"));
+  const [role, setRole] = useState<string>(() => localStorage.getItem("pos_role") || "admin");
   const [username, setUsername] = useState("");
   const [page, setPage] = useState<Page>("shops");
   const [totalBalance, setTotalBalance] = useState(0);
@@ -1892,26 +1909,30 @@ export default function POSPanel() {
     } catch {
       setToken(null);
       localStorage.removeItem("pos_token");
+      localStorage.removeItem("pos_role");
     }
   }, []);
 
   useEffect(() => {
-    if (token) fetchMe();
-  }, [token, fetchMe]);
+    if (token && role === "admin") fetchMe();
+  }, [token, fetchMe, role]);
 
   useEffect(() => {
-    if (token) fetchMe();
+    if (token && role === "admin") fetchMe();
   }, [page]);
 
-  const handleLogin = (t: string, u: string) => {
+  const handleLogin = (t: string, u: string, r: string) => {
     setToken(t);
     setUsername(u);
+    setRole(r);
   };
 
   const handleLogout = () => {
     localStorage.removeItem("pos_token");
+    localStorage.removeItem("pos_role");
     setToken(null);
     setUsername("");
+    setRole("admin");
   };
 
   const navigateTo = (p: Page) => {
@@ -1922,6 +1943,14 @@ export default function POSPanel() {
 
   if (!token) {
     return <LoginPage onLogin={handleLogin} />;
+  }
+
+  if (role === "shop") {
+    return (
+      <Suspense fallback={<div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100vh", background: "#f5f5f5", fontFamily: "'Inter', sans-serif", color: "#666" }}>Loading...</div>}>
+        <ShopDashboard token={token} onLogout={handleLogout} />
+      </Suspense>
+    );
   }
 
   const pad = (n: number) => n.toString().padStart(2, "0");

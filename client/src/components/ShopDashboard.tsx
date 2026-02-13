@@ -1,0 +1,750 @@
+import { useState, useEffect, useCallback } from "react";
+
+type Page = "accounts" | "accounts_history" | "transactions" | "jackpots" | "cashiers" | "promotions" | "downloads";
+
+interface ShopAccount {
+  id: number;
+  shopId: number;
+  platform: string;
+  accountNumber: string;
+  username: string | null;
+  balance: number;
+  purchaseTotal: number;
+  redeemTotal: number;
+  state: string;
+  locked: boolean;
+  closed: boolean;
+  bounceback: boolean;
+  createdAt: string;
+}
+
+interface ShopInfo {
+  login: string;
+  type: string;
+  balance: number;
+}
+
+interface TransactionItem {
+  id: number;
+  shopId: number;
+  type: string;
+  amount: number;
+  balanceBefore: number;
+  balanceAfter: number;
+  description: string | null;
+  createdAt: string;
+  fromLogin?: string;
+  toLogin?: string;
+}
+
+interface JackpotItem {
+  id: number;
+  shopId: number | null;
+  jackpotType: string;
+  amount: number;
+  game: string | null;
+  createdAt: string;
+}
+
+const SHOP_API = "/api/shop";
+
+async function shopFetch(path: string, token: string, opts: RequestInit = {}) {
+  const headers: any = { ...opts.headers, "Authorization": `Bearer ${token}` };
+  if (opts.body && typeof opts.body === "string") headers["Content-Type"] = "application/json";
+  const res = await fetch(`${SHOP_API}${path}`, { ...opts, headers });
+  if (res.status === 401) throw new Error("SESSION_EXPIRED");
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+function formatDate(d: string | null): string {
+  if (!d) return "—";
+  const dt = new Date(d);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${pad(dt.getDate())}.${pad(dt.getMonth() + 1)}.${dt.getFullYear()} ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
+}
+
+function formatMoney(n: number): string {
+  return n.toFixed(2);
+}
+
+function getCurrentDateTime(): string {
+  const now = new Date();
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  const offset = -now.getTimezoneOffset();
+  const sign = offset >= 0 ? "+" : "-";
+  const absHours = Math.floor(Math.abs(offset) / 60);
+  return `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} GMT${sign}${absHours}`;
+}
+
+const BLUE = "#1976d2";
+const BLUE_DARK = "#1565c0";
+const ORANGE = "#ff9800";
+const ORANGE_DARK = "#f57c00";
+const GREEN = "#4caf50";
+const RED = "#f44336";
+
+const pageLabels: Record<Page, string> = {
+  accounts: "Accounts management",
+  accounts_history: "Accounts history",
+  transactions: "Transactions history",
+  jackpots: "Jackpots history",
+  cashiers: "Cashiers management",
+  promotions: "Promotions",
+  downloads: "Download materials",
+};
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div onClick={onClose} style={{
+      position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)",
+      display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000,
+      fontFamily: "'Inter', Arial, sans-serif",
+    }}>
+      <div onClick={(e) => e.stopPropagation()} style={{
+        background: "#fff", borderRadius: 12, padding: 24, width: "100%", maxWidth: 400,
+        boxShadow: "0 8px 32px rgba(0,0,0,0.2)",
+      }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <h3 style={{ margin: 0, color: "#333", fontSize: "1.1rem" }}>{title}</h3>
+          <button onClick={onClose} style={{
+            background: "#f5f5f5", border: "1px solid #ddd", borderRadius: 6,
+            padding: "4px 10px", cursor: "pointer", fontSize: "1rem", color: "#666",
+          }}>✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; onLogout: () => void; onRefreshBalance: () => void }) {
+  const [accounts, setAccounts] = useState<ShopAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [selectedPlatform, setSelectedPlatform] = useState("River");
+  const [purchaseAmount, setPurchaseAmount] = useState("0.00");
+  const [username, setUsername] = useState("");
+  const [bounceback, setBounceback] = useState(true);
+  const [purchaseModal, setPurchaseModal] = useState<ShopAccount | null>(null);
+  const [redeemModal, setRedeemModal] = useState<ShopAccount | null>(null);
+  const [modalAmount, setModalAmount] = useState("");
+
+  const handleErr = useCallback((err: any) => {
+    if (err?.message === "SESSION_EXPIRED") onLogout();
+  }, [onLogout]);
+
+  const fetchAccounts = useCallback(async (s?: string) => {
+    setLoading(true);
+    try {
+      const data = await shopFetch(`/accounts${s ? `?search=${encodeURIComponent(s)}` : ""}`, token);
+      setAccounts(data);
+    } catch (e) { handleErr(e); }
+    setLoading(false);
+  }, [token, handleErr]);
+
+  useEffect(() => { fetchAccounts(); }, [fetchAccounts]);
+
+  const handleSearch = () => fetchAccounts(search);
+
+  const handleCreateAccount = async () => {
+    try {
+      await shopFetch("/accounts", token, {
+        method: "POST",
+        body: JSON.stringify({
+          platform: selectedPlatform,
+          username: username || null,
+          purchaseAmount: parseFloat(purchaseAmount) || 0,
+          bounceback,
+        }),
+      });
+      setPurchaseAmount("0.00");
+      setUsername("");
+      fetchAccounts();
+      onRefreshBalance();
+    } catch (e) { handleErr(e); }
+  };
+
+  const handlePurchase = async () => {
+    if (!purchaseModal || !modalAmount) return;
+    const amt = parseFloat(modalAmount);
+    if (isNaN(amt) || amt <= 0) return;
+    try {
+      await shopFetch(`/accounts/${purchaseModal.id}/purchase`, token, {
+        method: "POST",
+        body: JSON.stringify({ amount: amt }),
+      });
+      setPurchaseModal(null);
+      setModalAmount("");
+      fetchAccounts();
+      onRefreshBalance();
+    } catch (e) { handleErr(e); }
+  };
+
+  const handleRedeem = async () => {
+    if (!redeemModal || !modalAmount) return;
+    const amt = parseFloat(modalAmount);
+    if (isNaN(amt) || amt <= 0) return;
+    try {
+      await shopFetch(`/accounts/${redeemModal.id}/redeem`, token, {
+        method: "POST",
+        body: JSON.stringify({ amount: amt }),
+      });
+      setRedeemModal(null);
+      setModalAmount("");
+      fetchAccounts();
+      onRefreshBalance();
+    } catch (e) { handleErr(e); }
+  };
+
+  const handleLock = async (account: ShopAccount) => {
+    try {
+      await shopFetch(`/accounts/${account.id}/lock`, token, { method: "PUT" });
+      fetchAccounts();
+    } catch (e) { handleErr(e); }
+  };
+
+  const handleClose = async (account: ShopAccount) => {
+    try {
+      await shopFetch(`/accounts/${account.id}/close`, token, { method: "PUT" });
+      fetchAccounts();
+    } catch (e) { handleErr(e); }
+  };
+
+  const handlePassword = async (account: ShopAccount) => {
+    try {
+      await shopFetch(`/accounts/${account.id}/password`, token, { method: "PUT" });
+      alert("Password reset successful");
+    } catch (e) { handleErr(e); }
+  };
+
+  const inputStyle: React.CSSProperties = {
+    border: "1px solid #ddd", borderRadius: 6, padding: "8px 12px",
+    fontSize: "0.85rem", outline: "none", boxSizing: "border-box",
+  };
+
+  const thStyle: React.CSSProperties = {
+    padding: "10px 8px", textAlign: "left", borderBottom: "2px solid #e0e0e0",
+    fontSize: "0.75rem", fontWeight: 700, color: "#666", whiteSpace: "nowrap",
+    textTransform: "uppercase",
+  };
+
+  const tdStyle: React.CSSProperties = {
+    padding: "8px 8px", borderBottom: "1px solid #eee", fontSize: "0.82rem",
+    whiteSpace: "nowrap", color: "#333",
+  };
+
+  const btnSmall = (bg: string, color: string = "#fff"): React.CSSProperties => ({
+    background: bg, color, border: bg === "#fff" || bg === "transparent" ? "1px solid #ccc" : "none",
+    borderRadius: 4, padding: "4px 10px", cursor: "pointer", fontSize: "0.75rem", fontWeight: 600,
+  });
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 16, marginBottom: 20, flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 400, background: "#fff", border: "1px solid #e0e0e0", borderRadius: 8, padding: 20 }}>
+          <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#333", marginBottom: 8 }}>Platform</div>
+          <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+            <button onClick={() => setSelectedPlatform("River")} style={{
+              flex: 1, padding: "16px 20px", borderRadius: 8, cursor: "pointer",
+              background: selectedPlatform === "River" ? `linear-gradient(135deg, ${BLUE}, ${BLUE_DARK})` : "#f5f5f5",
+              border: selectedPlatform === "River" ? "none" : "2px solid #ddd",
+              color: selectedPlatform === "River" ? "#fff" : "#333",
+              display: "flex", alignItems: "center", gap: 12, position: "relative",
+            }}>
+              <div style={{ textAlign: "left" }}>
+                <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>RIVER</div>
+                <div style={{ fontSize: "0.75rem", opacity: 0.8 }}>river777.com</div>
+              </div>
+              {selectedPlatform === "River" && (
+                <div style={{ position: "absolute", top: 6, right: 6, color: "#4caf50", fontSize: "1.2rem", textShadow: "0 0 2px rgba(0,0,0,0.3)" }}>✓</div>
+              )}
+            </button>
+            <button onClick={() => setSelectedPlatform("Thunder7")} style={{
+              flex: 1, padding: "16px 20px", borderRadius: 8, cursor: "pointer",
+              background: selectedPlatform === "Thunder7" ? `linear-gradient(135deg, ${ORANGE}, ${ORANGE_DARK})` : "#f5f5f5",
+              border: selectedPlatform === "Thunder7" ? "none" : "2px solid #ddd",
+              color: selectedPlatform === "Thunder7" ? "#fff" : "#333",
+              display: "flex", alignItems: "center", gap: 12, position: "relative",
+            }}>
+              <div style={{ textAlign: "left" }}>
+                <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>THUNDER7</div>
+                <div style={{ fontSize: "0.75rem", opacity: 0.8 }}>thunder7 app</div>
+              </div>
+              {selectedPlatform === "Thunder7" && (
+                <div style={{ position: "absolute", top: 6, right: 6, color: "#4caf50", fontSize: "1.2rem", textShadow: "0 0 2px rgba(0,0,0,0.3)" }}>✓</div>
+              )}
+            </button>
+          </div>
+          <div style={{ display: "flex", gap: 12, marginBottom: 12 }}>
+            <div style={{ flex: 1 }}>
+              <label style={{ fontSize: "0.75rem", color: "#666", marginBottom: 4, display: "block" }}>Purchase Amount *</label>
+              <input style={{ ...inputStyle, width: "100%" }} type="number" step="0.01" min="0" value={purchaseAmount} onChange={(e) => setPurchaseAmount(e.target.value)} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <label style={{ fontSize: "0.75rem", color: "#666", marginBottom: 4, display: "block" }}>Username/Notes</label>
+              <input style={{ ...inputStyle, width: "100%" }} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username or notes" />
+            </div>
+          </div>
+          <div style={{ marginBottom: 12 }}>
+            <label style={{ fontSize: "0.85rem", color: "#333", cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}>
+              <input type="checkbox" checked={bounceback} onChange={(e) => setBounceback(e.target.checked)} />
+              Bounceback ☑ Available
+            </label>
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={handleCreateAccount} style={{
+              background: BLUE, color: "#fff", border: "none", borderRadius: 6,
+              padding: "10px 24px", fontWeight: 600, cursor: "pointer", fontSize: "0.85rem",
+            }}>Create account</button>
+            <button onClick={() => { setPurchaseAmount("0.00"); setUsername(""); }} style={{
+              background: "#fff", color: "#333", border: "1px solid #ccc", borderRadius: 6,
+              padding: "10px 24px", fontWeight: 600, cursor: "pointer", fontSize: "0.85rem",
+            }}>Cancel</button>
+          </div>
+        </div>
+
+        <div style={{
+          width: 260, background: "linear-gradient(135deg, #1a237e, #283593)", borderRadius: 12,
+          padding: 20, color: "#fff", display: "flex", flexDirection: "column", alignItems: "center",
+          justifyContent: "center", gap: 12,
+        }}>
+          <div style={{ fontSize: "0.8rem", color: "#90caf9" }}>River offers</div>
+          <div style={{
+            width: 120, height: 120, borderRadius: "50%", border: "4px solid #ffd740",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            background: "conic-gradient(#f44336, #ff9800, #ffeb3b, #4caf50, #2196f3, #9c27b0, #f44336)",
+          }}>
+            <div style={{
+              width: 80, height: 80, borderRadius: "50%", background: "#1a237e",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "0.65rem", fontWeight: 700, textAlign: "center", lineHeight: 1.3,
+            }}>DAILY<br/>WHEEL</div>
+          </div>
+          <div style={{ fontSize: "0.75rem", textAlign: "center", lineHeight: 1.4 }}>
+            Up to <strong>12500</strong> entries<br/>every day
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 16, justifyContent: "flex-end" }}>
+        <input
+          style={{ ...inputStyle, width: 260 }}
+          placeholder="Account # or Username"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+        />
+        <button onClick={handleSearch} style={{
+          background: BLUE, color: "#fff", border: "none", borderRadius: 6,
+          padding: "8px 20px", fontWeight: 600, cursor: "pointer", fontSize: "0.85rem",
+        }}>Search</button>
+      </div>
+
+      <div style={{ background: "#fff", borderRadius: 8, border: "1px solid #e0e0e0", overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1200 }}>
+          <thead>
+            <tr style={{ background: "#fafafa" }}>
+              <th style={thStyle}>Platform</th>
+              <th style={thStyle}>Account #</th>
+              <th style={thStyle}>Username/Notes</th>
+              <th style={thStyle}>Created</th>
+              <th style={thStyle}>Balance</th>
+              <th style={thStyle}>State</th>
+              <th style={thStyle}>Purchase / Redeem</th>
+              <th style={thStyle}>Promo</th>
+              <th style={thStyle}>Reverse</th>
+              <th style={thStyle}>Lock</th>
+              <th style={thStyle}>PWD</th>
+              <th style={thStyle}>Close</th>
+              <th style={thStyle}>Hist</th>
+              <th style={thStyle}>Logs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={14} style={{ ...tdStyle, textAlign: "center", color: "#999", padding: 20 }}>Loading...</td></tr>
+            ) : accounts.length === 0 ? (
+              <tr><td colSpan={14} style={{ ...tdStyle, textAlign: "center", color: "#999", padding: 20 }}>No accounts found</td></tr>
+            ) : accounts.map((acc, i) => {
+              const isRiver = acc.platform === "River";
+              return (
+                <tr key={acc.id} style={{ background: i % 2 === 0 ? "#fff" : "#fafafa" }}>
+                  <td style={tdStyle}>
+                    <span style={{ fontWeight: 600, color: isRiver ? BLUE : ORANGE }}>{acc.platform}</span>
+                  </td>
+                  <td style={tdStyle}>
+                    <span style={{
+                      background: isRiver ? "#e3f2fd" : "#fff3e0",
+                      color: isRiver ? BLUE : ORANGE,
+                      padding: "3px 8px", borderRadius: 4, fontWeight: 600, fontSize: "0.8rem",
+                      fontFamily: "monospace",
+                    }}>{acc.accountNumber}</span>
+                  </td>
+                  <td style={tdStyle}>{acc.username || "—"}</td>
+                  <td style={{ ...tdStyle, color: "#888", fontSize: "0.8rem" }}>{formatDate(acc.createdAt)}</td>
+                  <td style={{ ...tdStyle, fontWeight: 700, color: acc.balance > 0 ? GREEN : "#333" }}>{formatMoney(acc.balance)} / 0.00</td>
+                  <td style={tdStyle}>
+                    {acc.closed ? (
+                      <span style={{ background: "#ffebee", color: RED, padding: "3px 8px", borderRadius: 10, fontSize: "0.75rem", fontWeight: 600 }}>Closed</span>
+                    ) : (
+                      <span style={{
+                        background: acc.state === "Online" ? "#e8f5e9" : "#ffebee",
+                        color: acc.state === "Online" ? GREEN : RED,
+                        padding: "3px 8px", borderRadius: 10, fontSize: "0.75rem", fontWeight: 600,
+                      }}>{acc.state || "Offline"}</span>
+                    )}
+                  </td>
+                  <td style={tdStyle}>
+                    <div style={{ display: "flex", gap: 4 }}>
+                      <button onClick={() => { setPurchaseModal(acc); setModalAmount(""); }} style={btnSmall(BLUE)}>Purchase</button>
+                      <button onClick={() => { setRedeemModal(acc); setModalAmount(""); }} style={btnSmall(ORANGE)}>Redeem</button>
+                    </div>
+                  </td>
+                  <td style={tdStyle}><button style={btnSmall(BLUE)}>Promo</button></td>
+                  <td style={tdStyle}><button style={btnSmall("#fff", "#333")}>Reverse</button></td>
+                  <td style={tdStyle}>
+                    <input type="checkbox" checked={acc.locked} onChange={() => handleLock(acc)} style={{ cursor: "pointer" }} />
+                  </td>
+                  <td style={tdStyle}>
+                    <button onClick={() => handlePassword(acc)} style={btnSmall("#fff", "#333")} title="Reset Password">🔑</button>
+                  </td>
+                  <td style={tdStyle}>
+                    <button onClick={() => handleClose(acc)} style={btnSmall("#fff", RED)} title="Close Account">
+                      {acc.closed ? "Open" : "Close"}
+                    </button>
+                  </td>
+                  <td style={tdStyle}><button style={btnSmall("#fff", "#333")} title="History">📋</button></td>
+                  <td style={tdStyle}><button style={btnSmall("#fff", "#333")} title="Logs">📊</button></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {purchaseModal && (
+        <Modal title={`Purchase for account ${purchaseModal.accountNumber}`} onClose={() => setPurchaseModal(null)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ color: "#666", fontSize: "0.85rem" }}>
+              Current balance: <strong style={{ color: GREEN }}>{formatMoney(purchaseModal.balance)}</strong>
+            </div>
+            <input
+              style={{ border: "1px solid #ddd", borderRadius: 6, padding: "10px 14px", fontSize: "0.9rem", outline: "none", width: "100%", boxSizing: "border-box" }}
+              type="number" step="0.01" min="0" placeholder="Amount"
+              value={modalAmount} onChange={(e) => setModalAmount(e.target.value)} autoFocus
+            />
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button onClick={() => setPurchaseModal(null)} style={{ background: "#f5f5f5", color: "#333", border: "1px solid #ccc", borderRadius: 6, padding: "8px 16px", cursor: "pointer", fontWeight: 600 }}>Cancel</button>
+              <button onClick={handlePurchase} style={{ background: GREEN, color: "#fff", border: "none", borderRadius: 6, padding: "8px 16px", cursor: "pointer", fontWeight: 600 }}>Confirm</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {redeemModal && (
+        <Modal title={`Redeem from account ${redeemModal.accountNumber}`} onClose={() => setRedeemModal(null)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ color: "#666", fontSize: "0.85rem" }}>
+              Current balance: <strong style={{ color: GREEN }}>{formatMoney(redeemModal.balance)}</strong>
+            </div>
+            <input
+              style={{ border: "1px solid #ddd", borderRadius: 6, padding: "10px 14px", fontSize: "0.9rem", outline: "none", width: "100%", boxSizing: "border-box" }}
+              type="number" step="0.01" min="0" placeholder="Amount"
+              value={modalAmount} onChange={(e) => setModalAmount(e.target.value)} autoFocus
+            />
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button onClick={() => setRedeemModal(null)} style={{ background: "#f5f5f5", color: "#333", border: "1px solid #ccc", borderRadius: 6, padding: "8px 16px", cursor: "pointer", fontWeight: 600 }}>Cancel</button>
+              <button onClick={handleRedeem} style={{ background: GREEN, color: "#fff", border: "none", borderRadius: 6, padding: "8px 16px", cursor: "pointer", fontWeight: 600 }}>Confirm</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function TransactionsPage({ token, onLogout }: { token: string; onLogout: () => void }) {
+  const [items, setItems] = useState<TransactionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    shopFetch("/transactions", token).then(setItems).catch((e) => {
+      if (e?.message === "SESSION_EXPIRED") onLogout();
+    }).finally(() => setLoading(false));
+  }, [token, onLogout]);
+
+  const thStyle: React.CSSProperties = {
+    padding: "10px 12px", textAlign: "left", borderBottom: "2px solid #e0e0e0",
+    fontSize: "0.75rem", fontWeight: 700, color: "#666", textTransform: "uppercase",
+  };
+  const tdStyle: React.CSSProperties = {
+    padding: "8px 12px", borderBottom: "1px solid #eee", fontSize: "0.85rem", color: "#333",
+  };
+
+  return (
+    <div>
+      <h2 style={{ margin: "0 0 16px", color: "#333", fontSize: "1.2rem" }}>Transactions History</h2>
+      <div style={{ background: "#fff", borderRadius: 8, border: "1px solid #e0e0e0", overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 800 }}>
+          <thead><tr style={{ background: "#fafafa" }}>
+            <th style={thStyle}>ID</th>
+            <th style={thStyle}>Type</th>
+            <th style={thStyle}>Amount</th>
+            <th style={thStyle}>Balance Before</th>
+            <th style={thStyle}>Balance After</th>
+            <th style={thStyle}>Description</th>
+            <th style={thStyle}>Date</th>
+          </tr></thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={7} style={{ ...tdStyle, textAlign: "center", color: "#999", padding: 20 }}>Loading...</td></tr>
+            ) : items.length === 0 ? (
+              <tr><td colSpan={7} style={{ ...tdStyle, textAlign: "center", color: "#999", padding: 20 }}>No transactions found</td></tr>
+            ) : items.map((t, i) => (
+              <tr key={t.id} style={{ background: i % 2 === 0 ? "#fff" : "#fafafa" }}>
+                <td style={tdStyle}>{t.id}</td>
+                <td style={tdStyle}>
+                  <span style={{
+                    background: t.type === "purchase" ? "#e3f2fd" : "#fff3e0",
+                    color: t.type === "purchase" ? BLUE : ORANGE,
+                    padding: "2px 8px", borderRadius: 4, fontWeight: 600, fontSize: "0.8rem",
+                  }}>{t.type}</span>
+                </td>
+                <td style={{ ...tdStyle, fontWeight: 700, color: t.amount >= 0 ? GREEN : RED }}>{formatMoney(t.amount)}</td>
+                <td style={tdStyle}>{formatMoney(t.balanceBefore)}</td>
+                <td style={tdStyle}>{formatMoney(t.balanceAfter)}</td>
+                <td style={tdStyle}>{t.description || "—"}</td>
+                <td style={{ ...tdStyle, color: "#888", fontSize: "0.8rem" }}>{formatDate(t.createdAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function JackpotsPage({ token, onLogout }: { token: string; onLogout: () => void }) {
+  const [items, setItems] = useState<JackpotItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    shopFetch("/jackpots", token).then(setItems).catch((e) => {
+      if (e?.message === "SESSION_EXPIRED") onLogout();
+    }).finally(() => setLoading(false));
+  }, [token, onLogout]);
+
+  const thStyle: React.CSSProperties = {
+    padding: "10px 12px", textAlign: "left", borderBottom: "2px solid #e0e0e0",
+    fontSize: "0.75rem", fontWeight: 700, color: "#666", textTransform: "uppercase",
+  };
+  const tdStyle: React.CSSProperties = {
+    padding: "8px 12px", borderBottom: "1px solid #eee", fontSize: "0.85rem", color: "#333",
+  };
+
+  return (
+    <div>
+      <h2 style={{ margin: "0 0 16px", color: "#333", fontSize: "1.2rem" }}>Jackpots History</h2>
+      <div style={{ background: "#fff", borderRadius: 8, border: "1px solid #e0e0e0", overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 600 }}>
+          <thead><tr style={{ background: "#fafafa" }}>
+            <th style={thStyle}>ID</th>
+            <th style={thStyle}>Type</th>
+            <th style={thStyle}>Amount</th>
+            <th style={thStyle}>Game</th>
+            <th style={thStyle}>Date</th>
+          </tr></thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={5} style={{ ...tdStyle, textAlign: "center", color: "#999", padding: 20 }}>Loading...</td></tr>
+            ) : items.length === 0 ? (
+              <tr><td colSpan={5} style={{ ...tdStyle, textAlign: "center", color: "#999", padding: 20 }}>No jackpots found</td></tr>
+            ) : items.map((j, i) => (
+              <tr key={j.id} style={{ background: i % 2 === 0 ? "#fff" : "#fafafa" }}>
+                <td style={tdStyle}>{j.id}</td>
+                <td style={tdStyle}>{j.jackpotType}</td>
+                <td style={{ ...tdStyle, fontWeight: 700, color: GREEN }}>{formatMoney(j.amount)}</td>
+                <td style={tdStyle}>{j.game || "—"}</td>
+                <td style={{ ...tdStyle, color: "#888", fontSize: "0.8rem" }}>{formatDate(j.createdAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function PlaceholderPage({ title }: { title: string }) {
+  return (
+    <div style={{ padding: 40, textAlign: "center" }}>
+      <h2 style={{ color: "#333", margin: "0 0 12px" }}>{title}</h2>
+      <p style={{ color: "#888" }}>This section is under development.</p>
+    </div>
+  );
+}
+
+export default function ShopDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
+  const [shopInfo, setShopInfo] = useState<ShopInfo | null>(null);
+  const [currentPage, setCurrentPage] = useState<Page>("accounts");
+  const [dateTime, setDateTime] = useState(getCurrentDateTime());
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const handleErr = useCallback((err: any) => {
+    if (err?.message === "SESSION_EXPIRED") onLogout();
+  }, [onLogout]);
+
+  useEffect(() => {
+    shopFetch("/me", token).then((data) => {
+      setShopInfo(data);
+    }).catch(handleErr);
+  }, [token, handleErr]);
+
+  useEffect(() => {
+    const interval = setInterval(() => setDateTime(getCurrentDateTime()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const refreshBalance = useCallback(() => {
+    shopFetch("/me", token).then((data) => setShopInfo(data)).catch(handleErr);
+  }, [token, handleErr]);
+
+  const navItems: { page: Page; label: string; bold?: boolean }[] = [
+    { page: "accounts", label: "Accounts management", bold: true },
+    { page: "accounts_history", label: "Accounts history" },
+    { page: "transactions", label: "Transactions history" },
+    { page: "jackpots", label: "Jackpots history" },
+    { page: "cashiers", label: "Cashiers management" },
+  ];
+
+  const navItems2: { page: Page; label: string }[] = [
+    { page: "promotions", label: "Promotions" },
+    { page: "downloads", label: "Download materials" },
+  ];
+
+  const navLinkStyle = (active: boolean, bold?: boolean): React.CSSProperties => ({
+    display: "block", padding: "7px 12px",
+    cursor: "pointer", fontSize: "0.82rem",
+    fontWeight: bold ? 700 : 400,
+    color: active ? BLUE : BLUE,
+    background: active ? "#e3f2fd" : "transparent",
+    textDecoration: "none", border: "none", width: "100%", textAlign: "left",
+    borderRadius: 4,
+  });
+
+  const sidebarStyle: React.CSSProperties = {
+    width: 220, minWidth: 220, background: "#fff", borderRight: "1px solid #e0e0e0",
+    display: "flex", flexDirection: "column", overflow: "auto",
+    position: "relative", zIndex: 100,
+  };
+
+  return (
+    <div style={{
+      width: "100vw", height: "100vh", display: "flex",
+      fontFamily: "'Inter', Arial, sans-serif", background: "#f5f5f5",
+    }}>
+      {sidebarOpen && (
+        <div onClick={() => setSidebarOpen(false)} style={{
+          position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 99,
+          display: "none",
+        }} className="shop-sidebar-overlay" />
+      )}
+
+      <style>{`
+        @media (max-width: 767px) {
+          .shop-sidebar { display: none !important; }
+          .shop-sidebar.open { display: flex !important; position: fixed !important; top: 0; left: 0; bottom: 0; z-index: 100; }
+          .shop-sidebar-overlay { display: block !important; }
+          .shop-hamburger { display: flex !important; }
+        }
+        @media (min-width: 768px) {
+          .shop-sidebar { display: flex !important; }
+          .shop-hamburger { display: none !important; }
+          .shop-sidebar-overlay { display: none !important; }
+        }
+      `}</style>
+
+      <div className={`shop-sidebar${sidebarOpen ? " open" : ""}`} style={sidebarStyle}>
+        <div style={{
+          background: "#e3f2fd", padding: "14px 16px", margin: 12, borderRadius: 8,
+          fontSize: "0.85rem", color: "#1565c0", fontWeight: 600,
+        }}>
+          Your balance: {formatMoney(shopInfo?.balance || 0)} usd
+        </div>
+
+        <div style={{ padding: "0 8px", flex: 1 }}>
+          {navItems.map((item) => (
+            <button key={item.page} onClick={() => { setCurrentPage(item.page); setSidebarOpen(false); }}
+              style={navLinkStyle(currentPage === item.page, item.bold)}>
+              {item.bold ? "▸ " : "  "}{item.label}
+            </button>
+          ))}
+
+          <div style={{ height: 1, background: "#eee", margin: "10px 12px" }} />
+
+          {navItems2.map((item) => (
+            <button key={item.page} onClick={() => { setCurrentPage(item.page); setSidebarOpen(false); }}
+              style={{ ...navLinkStyle(currentPage === item.page), color: currentPage === item.page ? GREEN : GREEN }}>
+              {"  "}{item.label}
+            </button>
+          ))}
+
+          <div style={{ height: 1, background: "#eee", margin: "10px 12px" }} />
+
+          <div style={{ padding: "4px 12px", fontSize: "0.7rem", color: "#999", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1 }}>
+            GET APP
+          </div>
+          <div style={{ padding: "4px 12px 2px" }}>
+            <span style={{ fontSize: "0.82rem", color: BLUE, cursor: "pointer" }}>▸ River</span>
+          </div>
+          <div style={{ padding: "2px 12px 8px" }}>
+            <span style={{ fontSize: "0.82rem", color: BLUE, cursor: "pointer" }}>▸ Thunder7 <span style={{ fontSize: "0.6rem", background: RED, color: "#fff", padding: "1px 5px", borderRadius: 3, fontWeight: 700, marginLeft: 4 }}>NEW</span></span>
+          </div>
+
+          <div style={{ height: 1, background: "#eee", margin: "10px 12px" }} />
+
+          <button onClick={onLogout} style={{
+            ...navLinkStyle(false), color: RED, fontWeight: 600,
+          }}>
+            {"  "}Logout
+          </button>
+        </div>
+
+        <div style={{
+          padding: "12px 16px", borderTop: "1px solid #eee",
+          fontSize: "0.7rem", color: "#999", textAlign: "center",
+        }}>
+          {dateTime}
+        </div>
+      </div>
+
+      <div style={{ flex: 1, overflow: "auto", display: "flex", flexDirection: "column" }}>
+        <div style={{
+          padding: "10px 20px", background: "#fff", borderBottom: "1px solid #e0e0e0",
+          display: "flex", alignItems: "center", gap: 12,
+        }}>
+          <button className="shop-hamburger" onClick={() => setSidebarOpen(!sidebarOpen)} style={{
+            display: "none", alignItems: "center", justifyContent: "center",
+            background: "none", border: "1px solid #ddd", borderRadius: 6,
+            padding: "6px 10px", cursor: "pointer", fontSize: "1.2rem", color: "#333",
+          }}>☰</button>
+          <div style={{ fontSize: "0.85rem", color: "#888" }}>
+            🏠 <span style={{ color: BLUE, cursor: "pointer" }} onClick={() => setCurrentPage("accounts")}>Home</span> / <span style={{ color: "#333" }}>{pageLabels[currentPage]}</span>
+          </div>
+        </div>
+
+        <div style={{ flex: 1, padding: 20, overflow: "auto" }}>
+          {currentPage === "accounts" && <AccountsPage token={token} onLogout={onLogout} onRefreshBalance={refreshBalance} />}
+          {currentPage === "transactions" && <TransactionsPage token={token} onLogout={onLogout} />}
+          {currentPage === "jackpots" && <JackpotsPage token={token} onLogout={onLogout} />}
+          {currentPage === "accounts_history" && <PlaceholderPage title="Accounts History" />}
+          {currentPage === "cashiers" && <PlaceholderPage title="Cashiers Management" />}
+          {currentPage === "promotions" && <PlaceholderPage title="Promotions" />}
+          {currentPage === "downloads" && <PlaceholderPage title="Download Materials" />}
+        </div>
+      </div>
+    </div>
+  );
+}
