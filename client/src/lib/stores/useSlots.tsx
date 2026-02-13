@@ -69,11 +69,11 @@ function generateReelStrip(): Symbol[] {
   return strip;
 }
 
-const BET_VALUES = [1, 2, 5, 10, 25, 50, 100];
+export const BET_VALUES = [0.10, 0.20, 0.50, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00];
 
 export const useSlots = create<SlotsState>((set, get) => ({
   balance: 1000,
-  bet: 10,
+  bet: 0.10,
   reels: [generateReelStrip(), generateReelStrip(), generateReelStrip()],
   visibleSymbols: [getRandomSymbol(), getRandomSymbol(), getRandomSymbol()],
   spinning: false,
@@ -120,16 +120,19 @@ export const useSlots = create<SlotsState>((set, get) => ({
 
   setBet: (bet: number) => {
     if (!get().spinning) {
-      set({ bet: Math.min(bet, get().balance) });
+      const clamped = Math.max(BET_VALUES[0], Math.min(bet, BET_VALUES[BET_VALUES.length - 1], get().balance));
+      const closest = BET_VALUES.reduce((prev, curr) => Math.abs(curr - clamped) < Math.abs(prev - clamped) ? curr : prev);
+      set({ bet: closest });
     }
   },
 
   increaseBet: () => {
     const state = get();
     if (state.spinning) return;
-    const currentIndex = BET_VALUES.indexOf(state.bet);
-    if (currentIndex < BET_VALUES.length - 1) {
-      const newBet = BET_VALUES[currentIndex + 1];
+    const currentIndex = BET_VALUES.findIndex(v => Math.abs(v - state.bet) < 0.001);
+    const idx = currentIndex === -1 ? 0 : currentIndex;
+    if (idx < BET_VALUES.length - 1) {
+      const newBet = BET_VALUES[idx + 1];
       if (newBet <= state.balance) {
         set({ bet: newBet });
       }
@@ -139,9 +142,10 @@ export const useSlots = create<SlotsState>((set, get) => ({
   decreaseBet: () => {
     const state = get();
     if (state.spinning) return;
-    const currentIndex = BET_VALUES.indexOf(state.bet);
-    if (currentIndex > 0) {
-      set({ bet: BET_VALUES[currentIndex - 1] });
+    const currentIndex = BET_VALUES.findIndex(v => Math.abs(v - state.bet) < 0.001);
+    const idx = currentIndex === -1 ? BET_VALUES.length - 1 : currentIndex;
+    if (idx > 0) {
+      set({ bet: BET_VALUES[idx - 1] });
     }
   },
 
