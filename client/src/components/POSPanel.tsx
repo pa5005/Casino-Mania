@@ -542,7 +542,11 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
               const rows: React.ReactNode[] = [];
               let rowIdx = 0;
 
-              const getChildren = (parentId: number) => shops.filter(s => s.createdBy === parentId);
+              const getChildren = (parentId: number) => {
+                const parent = shops.find(s => s.id === parentId);
+                if (!parent || parent.type !== "Distributor") return [];
+                return shops.filter(s => s.createdBy === parentId);
+              };
 
               const toggleBtnStyle = {
                 display: "inline-flex" as const,
