@@ -201,7 +201,8 @@ const GAME_IMAGES = [
   ...SYMBOL_IMAGES.map(s => s.src),
   "/images/slots/frame.png",
   "/images/slots/spin_button.png",
-  "/images/neon-dragon-bg.jpg",
+  "/images/neon-dragon-bg.webp",
+  "/images/slots/dragon-frame.webp",
 ];
 
 export default function SlotGame2D({ onBack }: { onBack: () => void }) {
@@ -808,7 +809,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       position: "relative",
       overflow: "hidden",
       background: "#050510",
-      backgroundImage: "url('/images/neon-dragon-bg.jpg')",
+      backgroundImage: "url('/images/neon-dragon-bg.webp')",
       backgroundSize: "cover",
       backgroundPosition: "center",
       fontFamily: "'Inter', sans-serif",
@@ -1006,123 +1007,37 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             position: "relative",
           }}>
             {(() => {
-              const bw = isRotatedMobile ? 3 : isMobile ? 4 : 6;
-              const cornerSize = isRotatedMobile ? 18 : isMobile ? 24 : 36;
+              const frameExtend = isRotatedMobile ? 14 : isMobile ? 18 : 28;
               const glowSize = isRotatedMobile ? 8 : isMobile ? 12 : 18;
               return (
                 <>
+                  <img
+                    src="/images/slots/dragon-frame.webp"
+                    alt=""
+                    draggable={false}
+                    style={{
+                      position: "absolute",
+                      top: `-${frameExtend}px`,
+                      left: `-${frameExtend}px`,
+                      width: `calc(100% + ${frameExtend * 2}px)`,
+                      height: `calc(100% + ${frameExtend * 2}px)`,
+                      pointerEvents: "none",
+                      zIndex: 14,
+                      objectFit: "fill",
+                      filter: `drop-shadow(0 0 ${glowSize}px rgba(255,215,0,0.4))`,
+                    }}
+                  />
                   <div style={{
                     position: "absolute",
-                    top: 0,
-                    left: 0,
-                    width: "100%",
-                    height: "100%",
+                    top: 0, left: 0, width: "100%", height: "100%",
                     pointerEvents: "none",
                     zIndex: 13,
                     borderRadius: isMobile ? "4px" : "6px",
-                    border: `${bw}px solid`,
-                    borderImage: "linear-gradient(180deg, #ffd700 0%, #b8860b 25%, #ffd700 50%, #daa520 75%, #ffd700 100%) 1",
                     boxShadow: `
-                      0 0 ${glowSize}px rgba(255,215,0,0.5),
-                      0 0 ${glowSize * 2}px rgba(255,215,0,0.15),
-                      inset 0 0 ${glowSize}px rgba(255,215,0,0.25),
-                      inset 0 0 ${glowSize * 2}px rgba(139,0,0,0.1)
+                      0 0 ${glowSize}px rgba(255,215,0,0.35),
+                      inset 0 0 ${glowSize}px rgba(255,215,0,0.15),
+                      inset 0 0 ${glowSize * 2}px rgba(139,0,0,0.08)
                     `,
-                  }} />
-                  <div style={{
-                    position: "absolute",
-                    top: `-${bw + 2}px`,
-                    left: `-${bw + 2}px`,
-                    width: `calc(100% + ${(bw + 2) * 2}px)`,
-                    height: `calc(100% + ${(bw + 2) * 2}px)`,
-                    pointerEvents: "none",
-                    zIndex: 14,
-                    borderRadius: isMobile ? "6px" : "8px",
-                    border: `1px solid rgba(255,215,0,0.25)`,
-                  }} />
-                  <div style={{
-                    position: "absolute",
-                    top: `${bw + 1}px`,
-                    left: `${bw + 1}px`,
-                    width: `calc(100% - ${(bw + 1) * 2}px)`,
-                    height: `calc(100% - ${(bw + 1) * 2}px)`,
-                    pointerEvents: "none",
-                    zIndex: 14,
-                    borderRadius: isMobile ? "2px" : "4px",
-                    border: `1px solid rgba(255,215,0,0.2)`,
-                  }} />
-                  {[
-                    { top: `-3px`, left: `-3px`, transform: "rotate(0deg)" },
-                    { top: `-3px`, right: `-3px`, transform: "rotate(90deg)" },
-                    { bottom: `-3px`, right: `-3px`, transform: "rotate(180deg)" },
-                    { bottom: `-3px`, left: `-3px`, transform: "rotate(270deg)" },
-                  ].map((pos, i) => (
-                    <div key={`corner-${i}`} style={{
-                      position: "absolute",
-                      ...pos,
-                      width: `${cornerSize}px`,
-                      height: `${cornerSize}px`,
-                      pointerEvents: "none",
-                      zIndex: 15,
-                    }}>
-                      <svg viewBox="0 0 40 40" width="100%" height="100%">
-                        <defs>
-                          <linearGradient id={`cg${i}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stopColor="#ffd700" />
-                            <stop offset="50%" stopColor="#ff8c00" />
-                            <stop offset="100%" stopColor="#ffd700" />
-                          </linearGradient>
-                        </defs>
-                        <path d="M0,0 L16,0 Q8,3 5,5 Q3,8 0,16 Z" fill={`url(#cg${i})`} opacity="0.85" />
-                        <circle cx="3" cy="3" r="2" fill="#fff" opacity="0.6">
-                          <animate attributeName="opacity" values="0.4;0.9;0.4" dur="2s" begin={`${i * 0.5}s`} repeatCount="indefinite" />
-                        </circle>
-                      </svg>
-                    </div>
-                  ))}
-                  <div style={{
-                    position: "absolute",
-                    top: 0,
-                    left: "10%",
-                    width: "80%",
-                    height: `${bw}px`,
-                    background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.4), rgba(255,215,0,0.8), rgba(255,255,255,0.4), transparent)",
-                    pointerEvents: "none",
-                    zIndex: 15,
-                    animation: "slot2d-frame-shimmer 3s ease-in-out infinite",
-                  }} />
-                  <div style={{
-                    position: "absolute",
-                    bottom: 0,
-                    left: "10%",
-                    width: "80%",
-                    height: `${bw}px`,
-                    background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.4), rgba(255,215,0,0.8), rgba(255,255,255,0.4), transparent)",
-                    pointerEvents: "none",
-                    zIndex: 15,
-                    animation: "slot2d-frame-shimmer 3s ease-in-out infinite 1.5s",
-                  }} />
-                  <div style={{
-                    position: "absolute",
-                    left: 0,
-                    top: "10%",
-                    height: "80%",
-                    width: `${bw}px`,
-                    background: "linear-gradient(180deg, transparent, rgba(255,255,255,0.3), rgba(255,215,0,0.7), rgba(255,255,255,0.3), transparent)",
-                    pointerEvents: "none",
-                    zIndex: 15,
-                    animation: "slot2d-frame-shimmer 3s ease-in-out infinite 0.75s",
-                  }} />
-                  <div style={{
-                    position: "absolute",
-                    right: 0,
-                    top: "10%",
-                    height: "80%",
-                    width: `${bw}px`,
-                    background: "linear-gradient(180deg, transparent, rgba(255,255,255,0.3), rgba(255,215,0,0.7), rgba(255,255,255,0.3), transparent)",
-                    pointerEvents: "none",
-                    zIndex: 15,
-                    animation: "slot2d-frame-shimmer 3s ease-in-out infinite 2.25s",
                   }} />
                 </>
               );
