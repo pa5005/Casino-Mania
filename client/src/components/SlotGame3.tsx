@@ -291,10 +291,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
           setWinPositions(posSet);
           setShowWin(true);
 
-          useSlots.setState(s => ({
-            balance: s.balance + tw2,
-            lastWin: tw2,
-          }));
+          useSlots.setState({ lastWin: tw2 });
           useSlots.getState().syncBalance(tw2, "Classic Gems", "win");
 
           const winMultiple = tw2 / bet;
@@ -321,10 +318,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
       setWinPositions(posSet);
       setShowWin(true);
 
-      useSlots.setState(s => ({
-        balance: s.balance + tw,
-        lastWin: tw,
-      }));
+      useSlots.setState({ lastWin: tw });
       useSlots.getState().syncBalance(tw, "Classic Gems", "win");
 
       const winMultiple = tw / bet;
@@ -532,7 +526,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
     if (spinning) return;
     if (balance < bet) return;
 
-    useSlots.setState(s => ({ balance: s.balance - bet, lastWin: 0 }));
+    useSlots.setState({ lastWin: 0 });
     useSlots.getState().syncBalance(bet, "Classic Gems", "bet");
 
     setShowWin(false);

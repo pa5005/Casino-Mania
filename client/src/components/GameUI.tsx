@@ -80,6 +80,7 @@ export default function GameUI() {
   useEffect(() => {
     if (lastWin > 0) {
       playSuccess();
+      useSlots.getState().syncBalance(lastWin, "Mega Slots 3D", "win");
     }
   }, [lastWin, playSuccess]);
 
@@ -88,6 +89,7 @@ export default function GameUI() {
     if (!spinning && balance >= bet) {
       spin();
       playHit();
+      useSlots.getState().syncBalance(bet, "Mega Slots 3D", "bet");
     }
   }, [spinning, balance, bet, spin, playHit]);
 
