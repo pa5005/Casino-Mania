@@ -40,11 +40,12 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
   const [showLoseFlash, setShowLoseFlash] = useState(false);
   const [animatedResult, setAnimatedResult] = useState<number | null>(null);
   const [history, setHistory] = useState<{ value: number; won: boolean }[]>([]);
+  const [shakeIntensity, setShakeIntensity] = useState(0);
   const animIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     return () => {
-      if (animIntervalRef.current) clearInterval(animIntervalRef.current);
+      if (animIntervalRef.current) clearTimeout(animIntervalRef.current as any);
     };
   }, []);
 
@@ -82,20 +83,46 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
     setResult(null);
     setWon(null);
     setAnimatedResult(null);
+    setShakeIntensity(0);
 
-    let animCount = 0;
     const localRollOver = rollOver;
     const localMultiplier = multiplier;
     const localBet = betAmount;
+    const finalResult = parseFloat((Math.random() * 99.99).toFixed(2));
 
-    animIntervalRef.current = setInterval(() => {
-      setAnimatedResult(parseFloat((Math.random() * 99.99).toFixed(2)));
-      animCount++;
-      if (animCount > 12) {
-        if (animIntervalRef.current) clearInterval(animIntervalRef.current);
-        animIntervalRef.current = null;
+    const totalSteps = 28;
+    let step = 0;
 
-        const finalResult = parseFloat((Math.random() * 99.99).toFixed(2));
+    const delays = Array.from({ length: totalSteps }, (_, i) => {
+      if (i < 8) return 40 + i * 5;
+      if (i < 16) return 80 + (i - 8) * 15;
+      if (i < 22) return 200 + (i - 16) * 40;
+      return 440 + (i - 22) * 80;
+    });
+
+    const runStep = () => {
+      step++;
+      const progress = step / totalSteps;
+
+      if (step < totalSteps) {
+        const nearFinal = progress > 0.7;
+        let randVal: number;
+        if (nearFinal) {
+          const jitter = (1 - progress) * 40;
+          randVal = finalResult + (Math.random() - 0.5) * jitter;
+          randVal = Math.max(0, Math.min(99.99, randVal));
+        } else {
+          randVal = Math.random() * 99.99;
+        }
+        setAnimatedResult(parseFloat(randVal.toFixed(2)));
+
+        if (progress > 0.5) {
+          setShakeIntensity(Math.min(6, (progress - 0.5) * 12));
+        }
+
+        animIntervalRef.current = setTimeout(runStep, delays[step]) as any;
+      } else {
+        setShakeIntensity(0);
         const isWin = finalResult > localRollOver;
         const winAmount = isWin ? localBet * localMultiplier : 0;
 
@@ -103,12 +130,12 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
           useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
           setProfit(winAmount - localBet);
           setShowWinFlash(true);
-          setTimeout(() => setShowWinFlash(false), 800);
+          setTimeout(() => setShowWinFlash(false), 1200);
           playSuccess();
         } else {
           setProfit(-localBet);
           setShowLoseFlash(true);
-          setTimeout(() => setShowLoseFlash(false), 800);
+          setTimeout(() => setShowLoseFlash(false), 1200);
           playHit();
         }
 
@@ -118,7 +145,9 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
         setRolling(false);
         setHistory(prev => [{ value: finalResult, won: isWin }, ...prev].slice(0, 20));
       }
-    }, 50);
+    };
+
+    animIntervalRef.current = setTimeout(runStep, delays[0]) as any;
   }, [rolling, betAmount, rollOver, multiplier, playHit, playSuccess]);
 
   const [vw, setVw] = useState(() => typeof window !== "undefined" ? window.innerWidth : 800);
@@ -448,9 +477,16 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
               background: "rgba(0,0,0,0.3)",
               borderRadius: isRotatedMobile ? "10px" : "16px",
               padding: isRotatedMobile ? "12px 10px" : isMobile ? "20px 16px" : "30px 24px",
-              border: "1px solid rgba(138,43,226,0.25)",
+              border: rolling ? "1px solid rgba(255,215,0,0.4)" : "1px solid rgba(138,43,226,0.25)",
               position: "relative",
               overflow: "hidden",
+              transform: shakeIntensity > 0
+                ? `translate(${(Math.random() - 0.5) * shakeIntensity}px, ${(Math.random() - 0.5) * shakeIntensity}px)`
+                : "none",
+              transition: shakeIntensity > 0 ? "none" : "border-color 0.3s ease",
+              boxShadow: rolling
+                ? `0 0 ${20 + shakeIntensity * 3}px rgba(138,43,226,${0.2 + shakeIntensity * 0.05}), inset 0 0 30px rgba(138,43,226,0.1)`
+                : "none",
             }}>
               {showWinFlash && (
                 <div style={{
@@ -473,27 +509,47 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
                 }} />
               )}
 
-              {result !== null && won !== null && (
+              {rolling && animatedResult !== null && (
                 <div style={{
                   textAlign: "center",
                   marginBottom: isRotatedMobile ? "6px" : "12px",
                 }}>
                   <div style={{
-                    fontSize: isRotatedMobile ? "24px" : isMobile ? "32px" : "42px",
+                    fontSize: isRotatedMobile ? "28px" : isMobile ? "38px" : "52px",
+                    fontWeight: "900",
+                    color: "#ffd700",
+                    textShadow: `0 0 ${15 + shakeIntensity * 4}px rgba(255,215,0,${0.4 + shakeIntensity * 0.08}), 0 0 ${30 + shakeIntensity * 6}px rgba(138,43,226,0.3)`,
+                    letterSpacing: "3px",
+                    animation: "dicePulseGlow 0.3s ease-in-out infinite alternate",
+                    transform: `scale(${1 + shakeIntensity * 0.02})`,
+                  }}>
+                    {animatedResult.toFixed(2)}
+                  </div>
+                </div>
+              )}
+
+              {!rolling && result !== null && won !== null && (
+                <div style={{
+                  textAlign: "center",
+                  marginBottom: isRotatedMobile ? "6px" : "12px",
+                }}>
+                  <div style={{
+                    fontSize: isRotatedMobile ? "28px" : isMobile ? "38px" : "52px",
                     fontWeight: "900",
                     color: won ? "#2ecc71" : "#e74c3c",
                     textShadow: won
-                      ? "0 0 20px rgba(46,204,113,0.6)"
-                      : "0 0 20px rgba(231,76,60,0.6)",
-                    animation: "diceResultPop 0.4s cubic-bezier(0.34,1.56,0.64,1)",
+                      ? "0 0 25px rgba(46,204,113,0.7), 0 0 50px rgba(46,204,113,0.3)"
+                      : "0 0 25px rgba(231,76,60,0.7), 0 0 50px rgba(231,76,60,0.3)",
+                    animation: "diceResultPop 0.5s cubic-bezier(0.34,1.56,0.64,1)",
                   }}>
                     {result.toFixed(2)}
                   </div>
                   <div style={{
-                    fontSize: isRotatedMobile ? "10px" : "13px",
+                    fontSize: isRotatedMobile ? "12px" : "15px",
                     color: won ? "#2ecc71" : "#e74c3c",
                     fontWeight: "bold",
-                    marginTop: "2px",
+                    marginTop: "4px",
+                    animation: "diceResultPop 0.5s cubic-bezier(0.34,1.56,0.64,1) 0.1s both",
                   }}>
                     {won ? `+$${(betAmount * multiplier - betAmount).toFixed(2)}` : `-$${betAmount.toFixed(2)}`}
                   </div>
@@ -549,20 +605,23 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
                       position: "absolute",
                       top: "50%",
                       left: `${sliderPercent}%`,
-                      transform: "translate(-50%, -50%)",
-                      width: isRotatedMobile ? "22px" : isMobile ? "28px" : "34px",
-                      height: isRotatedMobile ? "22px" : isMobile ? "28px" : "34px",
-                      borderRadius: "6px",
-                      background: won === null ? "linear-gradient(135deg, #6c5ce7, #a29bfe)"
+                      transform: `translate(-50%, -50%) scale(${rolling ? 1.2 + shakeIntensity * 0.05 : 1})`,
+                      width: isRotatedMobile ? "24px" : isMobile ? "30px" : "38px",
+                      height: isRotatedMobile ? "24px" : isMobile ? "30px" : "38px",
+                      borderRadius: "8px",
+                      background: rolling ? "linear-gradient(135deg, #ffd700, #ff8c00)"
+                        : won === null ? "linear-gradient(135deg, #6c5ce7, #a29bfe)"
                         : won ? "linear-gradient(135deg, #2ecc71, #27ae60)"
                         : "linear-gradient(135deg, #e74c3c, #c0392b)",
-                      border: "2px solid rgba(255,255,255,0.8)",
-                      boxShadow: `0 2px 10px rgba(0,0,0,0.5), 0 0 15px ${won ? "rgba(46,204,113,0.5)" : "rgba(231,76,60,0.5)"}`,
+                      border: rolling ? "2px solid rgba(255,215,0,0.9)" : "2px solid rgba(255,255,255,0.8)",
+                      boxShadow: rolling
+                        ? `0 0 ${15 + shakeIntensity * 5}px rgba(255,215,0,0.7), 0 0 ${30 + shakeIntensity * 8}px rgba(255,140,0,0.4)`
+                        : `0 2px 10px rgba(0,0,0,0.5), 0 0 15px ${won ? "rgba(46,204,113,0.5)" : "rgba(231,76,60,0.5)"}`,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
                       zIndex: 10,
-                      transition: rolling ? "none" : "left 0.3s ease",
+                      transition: rolling ? "none" : "left 0.3s ease, transform 0.3s ease",
                     }}>
                       <span style={{
                         color: "#fff",
@@ -683,10 +742,15 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
           0% { opacity: 1; }
           100% { opacity: 0; }
         }
+        @keyframes dicePulseGlow {
+          0% { opacity: 0.85; filter: brightness(1); }
+          100% { opacity: 1; filter: brightness(1.3); }
+        }
         @keyframes diceResultPop {
-          0% { transform: scale(0.5); opacity: 0; }
-          60% { transform: scale(1.15); }
-          100% { transform: scale(1); opacity: 1; }
+          0% { transform: scale(0.3) rotate(-5deg); opacity: 0; }
+          50% { transform: scale(1.25) rotate(2deg); }
+          70% { transform: scale(0.95) rotate(-1deg); }
+          100% { transform: scale(1) rotate(0deg); opacity: 1; }
         }
         @keyframes diceBtnShimmer {
           0% { background-position: 0% 50%; }
