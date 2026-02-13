@@ -780,6 +780,10 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       position: "relative",
       overflow: "hidden",
       background: "linear-gradient(135deg, #1a0533 0%, #2d1150 30%, #1e0a3a 60%, #0d0520 100%)",
+      backgroundImage: "url('/images/plinko-bg.webp')",
+      backgroundSize: "cover",
+      backgroundPosition: "center 40%",
+      backgroundRepeat: "no-repeat",
       fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
@@ -807,9 +811,11 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
-        background: "radial-gradient(ellipse at 50% 30%, rgba(138,43,226,0.1) 0%, transparent 60%)",
+        background: "radial-gradient(ellipse at 50% 40%, rgba(10,3,25,0.45) 0%, rgba(10,3,25,0.7) 60%, rgba(5,1,15,0.85) 100%)",
         pointerEvents: "none",
         zIndex: 0,
+        backdropFilter: "brightness(0.38) saturate(1.25)",
+        WebkitBackdropFilter: "brightness(0.38) saturate(1.25)",
       }} />
 
       {streakDisplay >= 3 && (
