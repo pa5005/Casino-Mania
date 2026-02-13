@@ -13,6 +13,7 @@ interface Shop {
   createdAt: string;
   lastLogin: string | null;
   active: boolean;
+  createdBy?: number | null;
 }
 
 interface TransactionItem {
@@ -433,6 +434,15 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const [editPassword, setEditPassword] = useState("");
   const [editType, setEditType] = useState("Shop");
   const [credentialsModal, setCredentialsModal] = useState<Shop | null>(null);
+  const [expandedDistributors, setExpandedDistributors] = useState<Set<number>>(new Set());
+
+  const toggleDistributor = (id: number) => {
+    setExpandedDistributors(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
 
   const fetchShops = useCallback(async (s?: string) => {
     setLoading(true);
@@ -526,54 +536,115 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
               <tr><td colSpan={9} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
             ) : shops.length === 0 ? (
               <tr><td colSpan={9} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No shops found</td></tr>
-            ) : shops.map((shop, i) => (
-              <tr key={shop.id} style={{
-                background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
-                transition: "background 0.15s",
-              }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
-                onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
-              >
-                <td style={{ ...tdStyle, color: "#fff", fontWeight: 600 }}>{shop.login}</td>
-                <td style={tdStyle}>
-                  <span style={{
-                    padding: "4px 10px",
-                    borderRadius: "12px",
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    background: shop.type === "Distributor" ? "rgba(243,156,18,0.2)" : "rgba(46,204,113,0.2)",
-                    color: shop.type === "Distributor" ? "#f39c12" : "#2ecc71",
-                  }}>
-                    {shop.type}
-                  </span>
-                </td>
-                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(shop.createdAt)}</td>
-                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(shop.lastLogin)}</td>
-                <td style={{ ...tdStyle, color: shop.balance > 0 ? "#2ecc71" : shop.balance < 0 ? "#e74c3c" : "#ffd700", fontWeight: 700 }}>
-                  ${formatMoney(shop.balance)}
-                </td>
-                <td style={tdStyle}>
-                  <button onClick={() => { setDepositModal(shop); setDepositAmount(""); }} style={btnOrange}>
-                    💰 Deposit
-                  </button>
-                </td>
-                <td style={tdStyle}>
-                  <div style={{ display: "flex", gap: "6px" }}>
-                    <button onClick={() => openEdit(shop)} style={btnDefault} title="Edit">✏️</button>
-                    <button onClick={() => {
-                      const newPass = prompt("Enter new password for " + shop.login);
-                      if (newPass) apiFetch(`/shops/${shop.id}`, { method: "PUT", body: JSON.stringify({ password: newPass }) }).then(() => fetchShops(search));
-                    }} style={btnDefault} title="Reset Password">🔑</button>
-                  </div>
-                </td>
-                <td style={tdStyle}>
-                  <button onClick={() => handleDelete(shop)} style={btnRed}>🗑️</button>
-                </td>
-                <td style={tdStyle}>
-                  <button onClick={() => setCredentialsModal(shop)} style={btnDefault} title="View credentials">👁️</button>
-                </td>
-              </tr>
-            ))}
+            ) : (() => {
+              const distributors = shops.filter(s => s.type === "Distributor");
+              const distributorIds = new Set(distributors.map(d => d.id));
+              const childShops = shops.filter(s => s.type !== "Distributor" && s.createdBy && distributorIds.has(s.createdBy));
+              const childShopIds = new Set(childShops.map(c => c.id));
+              const rootShops = shops.filter(s => s.type !== "Distributor" && !childShopIds.has(s.id));
+              const rows: React.ReactNode[] = [];
+              let rowIdx = 0;
+
+              const renderRow = (shop: Shop, indent: number) => {
+                const i = rowIdx++;
+                const isDistributor = shop.type === "Distributor";
+                const children = isDistributor ? shops.filter(s => s.type !== "Distributor" && s.createdBy === shop.id) : [];
+                const hasChildren = children.length > 0;
+                const isExpanded = expandedDistributors.has(shop.id);
+                return (
+                  <tr key={shop.id} style={{
+                    background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
+                    transition: "background 0.15s",
+                  }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
+                  >
+                    <td style={{ ...tdStyle, color: "#fff", fontWeight: 600, paddingLeft: `${14 + indent * 24}px` }}>
+                      {isDistributor ? (
+                        <span
+                          onClick={() => toggleDistributor(shop.id)}
+                          style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                        >
+                          <span style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            width: "18px",
+                            height: "18px",
+                            borderRadius: "3px",
+                            background: "rgba(255,255,255,0.1)",
+                            border: "1px solid rgba(255,255,255,0.2)",
+                            fontSize: "12px",
+                            fontWeight: 700,
+                            color: "rgba(255,255,255,0.7)",
+                            flexShrink: 0,
+                          }}>
+                            {isExpanded ? "−" : "+"}
+                          </span>
+                          {shop.login}
+                        </span>
+                      ) : (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                          {indent > 0 && <span style={{ color: "rgba(255,255,255,0.3)", fontSize: "12px" }}>├</span>}
+                          {shop.login}
+                        </span>
+                      )}
+                    </td>
+                    <td style={tdStyle}>
+                      <span style={{
+                        padding: "4px 10px",
+                        borderRadius: "12px",
+                        fontSize: "0.75rem",
+                        fontWeight: 700,
+                        background: shop.type === "Distributor" ? "rgba(243,156,18,0.2)" : "rgba(46,204,113,0.2)",
+                        color: shop.type === "Distributor" ? "#f39c12" : "#2ecc71",
+                      }}>
+                        {shop.type}
+                      </span>
+                    </td>
+                    <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(shop.createdAt)}</td>
+                    <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>{formatDate(shop.lastLogin)}</td>
+                    <td style={{ ...tdStyle, color: shop.balance > 0 ? "#2ecc71" : shop.balance < 0 ? "#e74c3c" : "#ffd700", fontWeight: 700 }}>
+                      ${formatMoney(shop.balance)}
+                    </td>
+                    <td style={tdStyle}>
+                      <button onClick={() => { setDepositModal(shop); setDepositAmount(""); }} style={btnOrange}>
+                        Deposit
+                      </button>
+                    </td>
+                    <td style={tdStyle}>
+                      <div style={{ display: "flex", gap: "6px" }}>
+                        <button onClick={() => openEdit(shop)} style={btnDefault} title="Edit">✏️</button>
+                        <button onClick={() => {
+                          const newPass = prompt("Enter new password for " + shop.login);
+                          if (newPass) apiFetch(`/shops/${shop.id}`, { method: "PUT", body: JSON.stringify({ password: newPass }) }).then(() => fetchShops(search));
+                        }} style={btnDefault} title="Reset Password">🔑</button>
+                      </div>
+                    </td>
+                    <td style={tdStyle}>
+                      <button onClick={() => handleDelete(shop)} style={btnRed}>Delete</button>
+                    </td>
+                    <td style={tdStyle}>
+                      <button onClick={() => setCredentialsModal(shop)} style={btnDefault} title="View credentials">👁️</button>
+                    </td>
+                  </tr>
+                );
+              };
+
+              for (const dist of distributors) {
+                rows.push(renderRow(dist, 0));
+                if (expandedDistributors.has(dist.id)) {
+                  const children = shops.filter(s => s.type !== "Distributor" && s.createdBy === dist.id);
+                  for (const child of children) {
+                    rows.push(renderRow(child, 1));
+                  }
+                }
+              }
+              for (const shop of rootShops) {
+                rows.push(renderRow(shop, 0));
+              }
+              return rows;
+            })()}
           </tbody>
         </table>
       </div>
