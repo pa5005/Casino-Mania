@@ -808,9 +808,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       position: "relative",
       overflow: "hidden",
       background: "#050510",
-      backgroundImage: "url('/images/neon-dragon-bg.webp')",
-      backgroundSize: "cover",
-      backgroundPosition: "center",
       fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
@@ -985,13 +982,42 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       {/* Middle Section - Reels */}
       <div style={{
         flex: 1,
-        overflow: "hidden",
+        overflow: "visible",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         position: "relative",
         zIndex: 10,
       }}>
+        {(() => {
+          const FRAME_W_RATIO = 0.30;
+          const FRAME_H_RATIO = 0.32;
+          const bgW = gridWidth / FRAME_W_RATIO;
+          const bgH = gridHeight / FRAME_H_RATIO;
+          const bgAspect = 1920 / 1048;
+          const finalW = Math.max(bgW, bgH * bgAspect);
+          const finalH = finalW / bgAspect;
+          return (
+            <img
+              src="/images/neon-dragon-bg.webp"
+              alt=""
+              draggable={false}
+              style={{
+                position: "absolute",
+                width: `${finalW}px`,
+                height: `${finalH}px`,
+                left: "50%",
+                top: "50%",
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "none",
+                zIndex: 0,
+                objectFit: "fill",
+                minWidth: "100%",
+                minHeight: "100%",
+              }}
+            />
+          );
+        })()}
         <div style={{
           position: "relative",
           display: "flex",
@@ -1005,21 +1031,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           <div className="slot2d-reel-frame" style={{
             position: "relative",
           }}>
-            {(() => {
-              const bw = isRotatedMobile ? 3 : isMobile ? 4 : 6;
-              const glowSize = isRotatedMobile ? 8 : isMobile ? 12 : 18;
-              return (
-                <div style={{
-                  position: "absolute",
-                  top: 0, left: 0, width: "100%", height: "100%",
-                  pointerEvents: "none", zIndex: 13,
-                  borderRadius: isMobile ? "4px" : "6px",
-                  border: `${bw}px solid`,
-                  borderImage: "linear-gradient(180deg, #ffd700 0%, #b8860b 25%, #ffd700 50%, #daa520 75%, #ffd700 100%) 1",
-                  boxShadow: `0 0 ${glowSize}px rgba(255,215,0,0.5), inset 0 0 ${glowSize}px rgba(255,215,0,0.2)`,
-                }} />
-              );
-            })()}
             <div style={{
               position: "relative",
               zIndex: 1,
