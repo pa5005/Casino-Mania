@@ -239,17 +239,19 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
           <button onClick={onBack} style={{
             background: "rgba(255,255,255,0.08)",
             border: "1px solid rgba(255,255,255,0.15)",
-            borderRadius: "8px",
+            borderRadius: "10px",
             color: "#fff",
-            padding: isRotatedMobile ? "4px 10px" : "6px 14px",
-            fontSize: isRotatedMobile ? "11px" : "13px",
+            padding: isMobile ? "10px 18px" : "8px 16px",
+            fontSize: isMobile ? "16px" : "14px",
             cursor: "pointer",
             display: "flex",
             alignItems: "center",
-            gap: "6px",
+            gap: "8px",
+            minHeight: isMobile ? "44px" : "auto",
+            minWidth: isMobile ? "44px" : "auto",
           }}>
-            <span style={{ fontSize: isRotatedMobile ? "14px" : "16px" }}>&#8592;</span>
-            Lobby
+            <span style={{ fontSize: isMobile ? "22px" : "18px", lineHeight: 1 }}>&#8592;</span>
+            <span style={{ fontWeight: 600 }}>Lobby</span>
           </button>
 
           <div style={{
