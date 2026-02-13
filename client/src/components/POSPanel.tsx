@@ -473,6 +473,22 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
     } catch { }
   };
 
+  const handleRedeem = async () => {
+    if (!depositModal || !depositAmount) return;
+    const amt = parseFloat(depositAmount);
+    if (isNaN(amt) || amt <= 0) return;
+    try {
+      await apiFetch(`/shops/${depositModal.id}/withdraw`, {
+        method: "POST",
+        body: JSON.stringify({ amount: amt }),
+      });
+      setDepositModal(null);
+      setDepositAmount("");
+      fetchShops(search);
+      onBalanceChange?.();
+    } catch { }
+  };
+
   const handleDelete = async (shop: Shop) => {
     if (!confirm(`Delete shop "${shop.login}"?`)) return;
     try {
@@ -652,7 +668,7 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
       </div>
 
       {depositModal && (
-        <Modal title={`Deposit to ${depositModal.login}`} onClose={() => setDepositModal(null)}>
+        <Modal title={`Balance: ${depositModal.login}`} onClose={() => setDepositModal(null)}>
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.85rem" }}>
               Current balance: <span style={{ color: "#ffd700", fontWeight: 700 }}>${formatMoney(depositModal.balance)}</span>
@@ -669,6 +685,7 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
             />
             <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
               <button onClick={() => setDepositModal(null)} style={btnDefault}>Cancel</button>
+              <button onClick={handleRedeem} style={btnRed}>Redeem</button>
               <button onClick={handleDeposit} style={btnGreen}>Deposit</button>
             </div>
           </div>
