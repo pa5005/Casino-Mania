@@ -491,7 +491,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
 
       <div style={{
         position: "absolute", inset: 0, zIndex: 0, pointerEvents: "none",
-        background: "radial-gradient(ellipse at 50% 45%, rgba(10,5,30,0.3) 0%, rgba(5,5,32,0.65) 60%, rgba(5,2,20,0.85) 100%)",
+        background: "radial-gradient(ellipse at 50% 42%, transparent 0%, rgba(5,3,20,0.15) 18%, rgba(5,3,20,0.5) 45%, rgba(5,2,20,0.75) 100%)",
       }} />
 
       {bgParticles.map((p, i) => (
