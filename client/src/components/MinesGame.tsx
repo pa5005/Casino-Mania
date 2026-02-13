@@ -43,6 +43,10 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   const [revealAll, setRevealAll] = useState(false);
   const [lastWin, setLastWin] = useState(0);
   const [showCashoutFlash, setShowCashoutFlash] = useState(false);
+  const [showWinOverlay, setShowWinOverlay] = useState(false);
+  const [showLossOverlay, setShowLossOverlay] = useState(false);
+  const [winDisplayAmount, setWinDisplayAmount] = useState(0);
+  const [lossDisplayAmount, setLossDisplayAmount] = useState(0);
   const minePositionsRef = useRef<Set<number>>(new Set());
   const betLockedRef = useRef(0);
 
@@ -117,6 +121,9 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       setGameOver(true);
       setGameActive(false);
       setProfit(-betLockedRef.current);
+      setLossDisplayAmount(betLockedRef.current);
+      setShowLossOverlay(true);
+      setTimeout(() => setShowLossOverlay(false), 2500);
       setTimeout(() => setRevealAll(true), 600);
     } else {
       playSuccess();
@@ -134,7 +141,10 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         setGameActive(false);
         setGameOver(true);
         setShowCashoutFlash(true);
+        setWinDisplayAmount(winAmount);
+        setShowWinOverlay(true);
         setTimeout(() => setShowCashoutFlash(false), 1500);
+        setTimeout(() => setShowWinOverlay(false), 3000);
       }
     }
   }, [gameActive, gameOver, tiles, safeRevealed, mineCount, playHit, playSuccess]);
@@ -150,7 +160,10 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     setProfit(winAmount - betLockedRef.current);
     playSuccess();
     setShowCashoutFlash(true);
+    setWinDisplayAmount(winAmount);
+    setShowWinOverlay(true);
     setTimeout(() => setShowCashoutFlash(false), 1500);
+    setTimeout(() => setShowWinOverlay(false), 3000);
   }, [gameActive, safeRevealed, currentMultiplier, playSuccess]);
 
   const handleRandomPick = useCallback(() => {
@@ -558,10 +571,11 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
                     width: "100%",
                     height: "100%",
                     objectFit: "contain",
-                    padding: isRotatedMobile ? "6px" : isMobile ? "8px" : "12px",
+                    padding: isRotatedMobile ? "2px" : isMobile ? "3px" : "4px",
                     opacity: showUnrevealed ? 0.3 : 1,
-                    transition: "opacity 0.3s ease",
-                    filter: showMine ? "drop-shadow(0 0 8px rgba(231,76,60,0.6))" : showSafe ? "drop-shadow(0 0 8px rgba(255,215,0,0.4))" : "none",
+                    transition: "opacity 0.3s ease, transform 0.3s ease",
+                    transform: (showSafe || showMine) ? "scale(1.05)" : "scale(1)",
+                    filter: showMine ? "drop-shadow(0 0 12px rgba(231,76,60,0.8))" : showSafe ? "drop-shadow(0 0 10px rgba(255,215,0,0.5))" : "drop-shadow(0 0 4px rgba(255,215,0,0.15))",
                   }}
                   draggable={false}
                 />
@@ -604,6 +618,129 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
+      {showWinOverlay && (
+        <div style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 60,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          pointerEvents: "none",
+          animation: "winOverlayIn 0.5s ease-out forwards",
+        }}>
+          <div style={{
+            position: "absolute",
+            inset: 0,
+            background: "radial-gradient(circle, rgba(39,174,96,0.25) 0%, rgba(0,0,0,0.4) 70%)",
+          }} />
+          <div style={{
+            position: "relative",
+            textAlign: "center",
+            animation: "winTextPop 0.6s ease-out forwards",
+          }}>
+            <div style={{
+              fontSize: isRotatedMobile ? "28px" : isMobile ? "36px" : "56px",
+              fontWeight: 900,
+              background: "linear-gradient(135deg, #FFD700, #27ae60, #FFD700)",
+              WebkitBackgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+              letterSpacing: "3px",
+              filter: "drop-shadow(0 0 30px rgba(39,174,96,0.6))",
+              textShadow: "0 0 40px rgba(255,215,0,0.5)",
+            }}>
+              YOU WIN!
+            </div>
+            <div style={{
+              fontSize: isRotatedMobile ? "22px" : isMobile ? "28px" : "42px",
+              fontWeight: 800,
+              color: "#FFD700",
+              marginTop: "8px",
+              filter: "drop-shadow(0 0 20px rgba(255,215,0,0.5))",
+              animation: "winAmountCount 1s ease-out forwards",
+            }}>
+              +{winDisplayAmount.toFixed(2)}
+            </div>
+            <div style={{
+              fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px",
+              color: "rgba(255,255,255,0.6)",
+              marginTop: "4px",
+              letterSpacing: "2px",
+            }}>
+              CREDITED TO BALANCE
+            </div>
+          </div>
+          {Array.from({ length: 20 }).map((_, i) => (
+            <div key={i} style={{
+              position: "absolute",
+              width: isRotatedMobile ? "4px" : "6px",
+              height: isRotatedMobile ? "4px" : "6px",
+              borderRadius: "50%",
+              background: i % 3 === 0 ? "#FFD700" : i % 3 === 1 ? "#27ae60" : "#FFA500",
+              left: `${10 + Math.random() * 80}%`,
+              top: `${10 + Math.random() * 80}%`,
+              animation: `winParticle ${1 + Math.random() * 2}s ease-out ${Math.random() * 0.5}s forwards`,
+              boxShadow: `0 0 8px ${i % 3 === 0 ? "#FFD700" : "#27ae60"}`,
+            }} />
+          ))}
+        </div>
+      )}
+
+      {showLossOverlay && (
+        <div style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 60,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          pointerEvents: "none",
+          animation: "lossOverlayIn 0.3s ease-out forwards",
+        }}>
+          <div style={{
+            position: "absolute",
+            inset: 0,
+            background: "radial-gradient(circle, rgba(231,76,60,0.3) 0%, rgba(0,0,0,0.5) 70%)",
+            animation: "lossRedFlash 0.6s ease-out",
+          }} />
+          <div style={{
+            position: "relative",
+            textAlign: "center",
+            animation: "lossShake 0.5s ease-out",
+          }}>
+            <div style={{
+              fontSize: isRotatedMobile ? "26px" : isMobile ? "32px" : "52px",
+              fontWeight: 900,
+              color: "#e74c3c",
+              letterSpacing: "3px",
+              filter: "drop-shadow(0 0 25px rgba(231,76,60,0.7))",
+              textShadow: "0 0 30px rgba(231,76,60,0.5)",
+            }}>
+              MINE HIT!
+            </div>
+            <div style={{
+              fontSize: isRotatedMobile ? "18px" : isMobile ? "22px" : "34px",
+              fontWeight: 800,
+              color: "#ff6b6b",
+              marginTop: "8px",
+              filter: "drop-shadow(0 0 15px rgba(231,76,60,0.5))",
+            }}>
+              -{lossDisplayAmount.toFixed(2)}
+            </div>
+            <div style={{
+              fontSize: isRotatedMobile ? "10px" : isMobile ? "12px" : "16px",
+              color: "rgba(255,255,255,0.5)",
+              marginTop: "4px",
+              letterSpacing: "2px",
+            }}>
+              BETTER LUCK NEXT TIME
+            </div>
+          </div>
+        </div>
+      )}
+
       <style>{`
         @keyframes sparkleAnim {
           0% { transform: scale(0.3) rotate(0deg); opacity: 0; }
@@ -618,6 +755,43 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         @keyframes cashoutFlash {
           0% { opacity: 0.8; }
           100% { opacity: 0; }
+        }
+        @keyframes winOverlayIn {
+          0% { opacity: 0; }
+          100% { opacity: 1; }
+        }
+        @keyframes winTextPop {
+          0% { transform: scale(0.3); opacity: 0; }
+          60% { transform: scale(1.15); }
+          100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes winAmountCount {
+          0% { transform: translateY(20px); opacity: 0; }
+          100% { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes winParticle {
+          0% { transform: translate(0, 0) scale(1); opacity: 1; }
+          100% { transform: translate(${Math.random() > 0.5 ? '' : '-'}${30 + Math.random() * 60}px, -${50 + Math.random() * 100}px) scale(0); opacity: 0; }
+        }
+        @keyframes lossOverlayIn {
+          0% { opacity: 0; }
+          100% { opacity: 1; }
+        }
+        @keyframes lossRedFlash {
+          0% { background: radial-gradient(circle, rgba(231,76,60,0.6) 0%, rgba(0,0,0,0.7) 70%); }
+          50% { background: radial-gradient(circle, rgba(231,76,60,0.15) 0%, rgba(0,0,0,0.3) 70%); }
+          100% { background: radial-gradient(circle, rgba(231,76,60,0.3) 0%, rgba(0,0,0,0.5) 70%); }
+        }
+        @keyframes lossShake {
+          0%, 100% { transform: translateX(0); }
+          10% { transform: translateX(-8px); }
+          20% { transform: translateX(8px); }
+          30% { transform: translateX(-6px); }
+          40% { transform: translateX(6px); }
+          50% { transform: translateX(-4px); }
+          60% { transform: translateX(4px); }
+          70% { transform: translateX(-2px); }
+          80% { transform: translateX(2px); }
         }
       `}</style>
     </div>
