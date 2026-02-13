@@ -241,25 +241,60 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
           Enter your PIN
         </div>
 
-        <div style={{
-          width: "100%",
-          background: "rgba(10,5,30,0.6)",
-          backdropFilter: "blur(12px)",
-          WebkitBackdropFilter: "blur(12px)",
-          border: "1.5px solid rgba(138,43,226,0.35)",
-          borderRadius: "14px",
-          padding: "clamp(12px, 2vh, 18px) 16px",
-          textAlign: "center",
-          fontSize: "clamp(16px, 3.5vw, 22px)",
-          fontWeight: 700,
-          fontFamily: "'Courier New', monospace",
-          color: "#FFD700",
-          letterSpacing: "2px",
-          boxShadow: "0 0 20px rgba(138,43,226,0.15), inset 0 0 25px rgba(138,43,226,0.05), 0 4px 20px rgba(0,0,0,0.4)",
-          textShadow: "0 0 12px rgba(255,215,0,0.5)",
-          animation: "pinDisplayGlow 3s ease-in-out infinite",
-        }}>
-          {formatPin(pin)}
+        <div
+          style={{
+            width: "100%",
+            background: "rgba(10,5,30,0.6)",
+            backdropFilter: "blur(12px)",
+            WebkitBackdropFilter: "blur(12px)",
+            border: "1.5px solid rgba(138,43,226,0.35)",
+            borderRadius: "14px",
+            padding: "0",
+            textAlign: "center",
+            boxShadow: "0 0 20px rgba(138,43,226,0.15), inset 0 0 25px rgba(138,43,226,0.05), 0 4px 20px rgba(0,0,0,0.4)",
+            animation: "pinDisplayGlow 3s ease-in-out infinite",
+            position: "relative",
+            cursor: "text",
+          }}
+          onClick={() => (document.getElementById("pin-input") as HTMLInputElement)?.focus()}
+        >
+          <input
+            id="pin-input"
+            type="text"
+            value={formatPin(pin)}
+            autoFocus
+            autoComplete="off"
+            onPaste={(e) => {
+              e.preventDefault();
+              const pasted = e.clipboardData.getData("text").toUpperCase().replace(/[^0-9A-F]/g, "");
+              if (pasted.length > 0) {
+                const newPin = pasted.slice(0, 12);
+                setPin(newPin);
+                setError("");
+                if (newPin.length === 12) {
+                  const formatted = newPin.match(/.{1,2}/g)!.join("-");
+                  doLogin(formatted);
+                }
+              }
+            }}
+            onChange={() => {}}
+            style={{
+              width: "100%",
+              background: "transparent",
+              border: "none",
+              outline: "none",
+              padding: "clamp(12px, 2vh, 18px) 16px",
+              textAlign: "center",
+              fontSize: "clamp(16px, 3.5vw, 22px)",
+              fontWeight: 700,
+              fontFamily: "'Courier New', monospace",
+              color: "#FFD700",
+              letterSpacing: "2px",
+              textShadow: "0 0 12px rgba(255,215,0,0.5)",
+              caretColor: "transparent",
+              boxSizing: "border-box",
+            }}
+          />
         </div>
 
         {error && (
