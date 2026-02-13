@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react"
 
 const ShopDashboard = lazy(() => import("./ShopDashboard"));
 
-type Page = "shops" | "create" | "transactions" | "statistics" | "spins" | "jackpots" | "promotions" | "downloads";
+type Page = "shops" | "create" | "accounts" | "transactions" | "statistics" | "spins" | "jackpots" | "promotions" | "downloads";
 
 interface Shop {
   id: number;
@@ -1928,9 +1928,144 @@ function DownloadsPage() {
   );
 }
 
+interface AccountItem {
+  id: number;
+  shopId: number;
+  shopLogin: string;
+  platform: string;
+  accountNumber: string;
+  username: string | null;
+  balance: number;
+  purchaseTotal: number;
+  redeemTotal: number;
+  state: string;
+  locked: boolean;
+  closed: boolean;
+  bounceback: boolean;
+  createdAt: string;
+}
+
+function AccountsPage() {
+  const [accounts, setAccounts] = useState<AccountItem[]>([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const fetchAccounts = useCallback(async (s?: string) => {
+    setLoading(true);
+    try {
+      const data = await apiFetch(`/accounts${s ? `?search=${encodeURIComponent(s)}` : ""}`);
+      setAccounts(data);
+    } catch { }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { fetchAccounts(); }, [fetchAccounts]);
+
+  const handleSearch = () => fetchAccounts(search);
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap" }}>
+        <input
+          style={{ ...inputStyle, flex: 1, minWidth: "200px" }}
+          placeholder="Search by account # or username..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+        />
+        <button onClick={handleSearch} style={btnGreen}>Search</button>
+      </div>
+
+      <div style={{ ...cardStyle, padding: 0, overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "1100px" }}>
+          <thead>
+            <tr style={tableHeaderStyle}>
+              <th style={thStyle}>Account #</th>
+              <th style={thStyle}>Username</th>
+              <th style={thStyle}>Shop</th>
+              <th style={thStyle}>Platform</th>
+              <th style={thStyle}>Balance</th>
+              <th style={thStyle}>Purchase</th>
+              <th style={thStyle}>Redeem</th>
+              <th style={thStyle}>State</th>
+              <th style={thStyle}>Locked</th>
+              <th style={thStyle}>Closed</th>
+              <th style={thStyle}>Bounceback</th>
+              <th style={thStyle}>Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={12} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>Loading...</td></tr>
+            ) : accounts.length === 0 ? (
+              <tr><td colSpan={12} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No accounts found</td></tr>
+            ) : accounts.map((acct, i) => (
+              <tr key={acct.id} style={{
+                background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent",
+                transition: "background 0.15s",
+              }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(138,43,226,0.1)")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
+              >
+                <td style={{ ...tdStyle, color: "#fff", fontWeight: 600, fontFamily: "monospace" }}>{acct.accountNumber}</td>
+                <td style={{ ...tdStyle, color: "#fff" }}>{acct.username || "—"}</td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.7)" }}>{acct.shopLogin}</td>
+                <td style={tdStyle}>
+                  <span style={{
+                    padding: "3px 8px",
+                    borderRadius: "10px",
+                    fontSize: "0.7rem",
+                    fontWeight: 700,
+                    background: acct.platform === "River" ? "rgba(52,152,219,0.2)" : "rgba(155,89,182,0.2)",
+                    color: acct.platform === "River" ? "#3498db" : "#9b59b6",
+                  }}>
+                    {acct.platform}
+                  </span>
+                </td>
+                <td style={{ ...tdStyle, color: acct.balance > 0 ? "#2ecc71" : "#ffd700", fontWeight: 700 }}>
+                  ${formatMoney(acct.balance)}
+                </td>
+                <td style={{ ...tdStyle, color: "#2ecc71" }}>${formatMoney(acct.purchaseTotal)}</td>
+                <td style={{ ...tdStyle, color: "#e74c3c" }}>${formatMoney(acct.redeemTotal)}</td>
+                <td style={tdStyle}>
+                  <span style={{
+                    padding: "3px 8px",
+                    borderRadius: "10px",
+                    fontSize: "0.7rem",
+                    fontWeight: 700,
+                    background: acct.state === "Online" ? "rgba(46,204,113,0.2)" : "rgba(255,255,255,0.1)",
+                    color: acct.state === "Online" ? "#2ecc71" : "rgba(255,255,255,0.5)",
+                  }}>
+                    {acct.state}
+                  </span>
+                </td>
+                <td style={{ ...tdStyle, color: acct.locked ? "#e74c3c" : "rgba(255,255,255,0.4)" }}>
+                  {acct.locked ? "Yes" : "No"}
+                </td>
+                <td style={{ ...tdStyle, color: acct.closed ? "#e74c3c" : "rgba(255,255,255,0.4)" }}>
+                  {acct.closed ? "Yes" : "No"}
+                </td>
+                <td style={{ ...tdStyle, color: acct.bounceback ? "#2ecc71" : "rgba(255,255,255,0.4)" }}>
+                  {acct.bounceback ? "On" : "Off"}
+                </td>
+                <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)", fontSize: "0.8rem" }}>{formatDate(acct.createdAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div style={{ marginTop: "12px", color: "rgba(255,255,255,0.4)", fontSize: "0.8rem" }}>
+        Total: {accounts.length} account{accounts.length !== 1 ? "s" : ""}
+      </div>
+    </div>
+  );
+}
+
 const navItems: { page: Page; icon: string; label: string }[] = [
   { page: "shops", icon: "👥", label: "Shops management" },
   { page: "create", icon: "➕", label: "Create shop" },
+  { page: "accounts", icon: "📇", label: "Accounts" },
   { page: "transactions", icon: "📋", label: "Transactions history" },
   { page: "statistics", icon: "📊", label: "Statistics" },
   { page: "spins", icon: "🎰", label: "Spins logs" },
@@ -1942,6 +2077,7 @@ const navItems: { page: Page; icon: string; label: string }[] = [
 const pageLabels: Record<Page, string> = {
   shops: "Shops Management",
   create: "Create Shop",
+  accounts: "Accounts",
   transactions: "Transactions History",
   statistics: "Statistics",
   spins: "Spins Logs",
@@ -2207,6 +2343,7 @@ export default function POSPanel() {
 
           {page === "shops" && <ShopsPage key={`shops-${refreshKey.current}`} onNavigate={navigateTo} />}
           {page === "create" && <CreateShopPage key={`create-${refreshKey.current}`} onCreated={fetchMe} />}
+          {page === "accounts" && <AccountsPage key={`accounts-${refreshKey.current}`} />}
           {page === "transactions" && <TransactionsPage key={`trans-${refreshKey.current}`} />}
           {page === "statistics" && <StatisticsPage key={`stats-${refreshKey.current}`} />}
           {page === "spins" && <SpinsPage key={`spins-${refreshKey.current}`} />}
