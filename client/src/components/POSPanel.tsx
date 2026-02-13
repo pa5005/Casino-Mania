@@ -258,28 +258,32 @@ function LoginPage({ onLogin }: { onLogin: (token: string, username: string, rol
     setError("");
     setLoading(true);
     try {
-      const data = await apiFetch("/login", {
+      const adminRes = await fetch("/api/pos/login", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
       });
-      localStorage.setItem("pos_token", data.token);
-      localStorage.setItem("pos_role", "admin");
-      onLogin(data.token, data.username, "admin");
-    } catch {
-      try {
-        const res = await fetch("/api/shop/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ login: username, password }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Invalid credentials");
-        localStorage.setItem("pos_token", data.token);
-        localStorage.setItem("pos_role", "shop");
-        onLogin(data.token, data.login, "shop");
-      } catch (err: any) {
-        setError(err.message || "Invalid credentials");
+      const adminData = await adminRes.json();
+      if (adminRes.ok && adminData.token) {
+        localStorage.setItem("pos_token", adminData.token);
+        localStorage.setItem("pos_role", "admin");
+        onLogin(adminData.token, adminData.username, "admin");
+        return;
       }
+    } catch {}
+    try {
+      const shopRes = await fetch("/api/shop/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login: username, password }),
+      });
+      const shopData = await shopRes.json();
+      if (!shopRes.ok) throw new Error(shopData.error || "Invalid credentials");
+      localStorage.setItem("pos_token", shopData.token);
+      localStorage.setItem("pos_role", "shop");
+      onLogin(shopData.token, shopData.login, "shop");
+    } catch (err: any) {
+      setError(err.message || "Invalid credentials");
     } finally {
       setLoading(false);
     }
