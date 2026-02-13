@@ -279,9 +279,10 @@ function LoginPage({ onLogin }: { onLogin: (token: string, username: string, rol
       });
       const shopData = await shopRes.json();
       if (!shopRes.ok) throw new Error(shopData.error || "Invalid credentials");
+      const role = shopData.type === "Shop" ? "shop" : "admin";
       localStorage.setItem("pos_token", shopData.token);
-      localStorage.setItem("pos_role", "shop");
-      onLogin(shopData.token, shopData.login, "shop");
+      localStorage.setItem("pos_role", role);
+      onLogin(shopData.token, shopData.login, role);
     } catch (err: any) {
       setError(err.message || "Invalid credentials");
     } finally {
