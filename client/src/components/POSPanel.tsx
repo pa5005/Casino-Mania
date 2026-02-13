@@ -645,6 +645,17 @@ function CreateShopPage({ onCreated }: { onCreated: () => void }) {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [finance, setFinance] = useState("0.00");
+  const [cashbackStatus, setCashbackStatus] = useState("Enabled");
+  const [bouncebackStatus, setBouncebackStatus] = useState("Enabled");
+  const [bouncebackLimit, setBouncebackLimit] = useState("1");
+  const [bbTier1, setBbTier1] = useState("2");
+  const [bbTier1Unit, setBbTier1Unit] = useState("USD");
+  const [bbTier2, setBbTier2] = useState("5");
+  const [bbTier2Unit, setBbTier2Unit] = useState("USD");
+  const [bbTier3, setBbTier3] = useState("10");
+  const [bbTier3Unit, setBbTier3Unit] = useState("USD");
+  const [bbTier4, setBbTier4] = useState("15");
+  const [bbTier4Unit, setBbTier4Unit] = useState("USD");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -719,6 +730,16 @@ function CreateShopPage({ onCreated }: { onCreated: () => void }) {
           email: email || undefined,
           phone: phone || undefined,
           finance: finance ? parseFloat(finance) : 0,
+          cashbackStatus, bouncebackStatus,
+          bouncebackLimit: parseInt(bouncebackLimit) || 1,
+          bouncebackTier1: parseFloat(bbTier1) || 2,
+          bouncebackTier1Unit: bbTier1Unit,
+          bouncebackTier2: parseFloat(bbTier2) || 5,
+          bouncebackTier2Unit: bbTier2Unit,
+          bouncebackTier3: parseFloat(bbTier3) || 10,
+          bouncebackTier3Unit: bbTier3Unit,
+          bouncebackTier4: parseFloat(bbTier4) || 15,
+          bouncebackTier4Unit: bbTier4Unit,
         }),
       });
       setSuccess(`Account "${login}" created successfully!`);
@@ -954,11 +975,106 @@ function CreateShopPage({ onCreated }: { onCreated: () => void }) {
           </div>
         </form>
       ) : (
-        <div style={cardStyle}>
-          <div style={{ color: "rgba(255,255,255,0.5)", textAlign: "center", padding: "40px 20px" }}>
-            <div style={{ fontSize: "2rem", marginBottom: "12px" }}>🎁</div>
-            <div style={{ fontSize: "0.95rem" }}>Bonus settings will be available after creating the account.</div>
-            <div style={{ fontSize: "0.8rem", marginTop: "8px", color: "rgba(255,255,255,0.35)" }}>Create the shop first, then configure bonuses from the shop management page.</div>
+        <div>
+          <div style={cardStyle}>
+            <div style={sectionTitleStyle}>CashBack</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Status</div>
+                <select value={cashbackStatus} onChange={(e) => setCashbackStatus(e.target.value)} style={selectStyle}>
+                  <option value="Enabled" style={{ background: "#1a1040" }}>Enabled</option>
+                  <option value="Disabled" style={{ background: "#1a1040" }}>Disabled</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ ...cardStyle, marginTop: "16px" }}>
+            <div style={sectionTitleStyle}>BounceBack</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>Status</div>
+                <select value={bouncebackStatus} onChange={(e) => setBouncebackStatus(e.target.value)} style={selectStyle}>
+                  <option value="Enabled" style={{ background: "#1a1040" }}>Enabled</option>
+                  <option value="Disabled" style={{ background: "#1a1040" }}>Disabled</option>
+                </select>
+              </div>
+              <div style={fieldRowStyle}>
+                <div style={fieldLabelStyle}>
+                  <div>Bounceback Limit</div>
+                  <div style={hintStyle}>per 24 hours</div>
+                </div>
+                <select value={bouncebackLimit} onChange={(e) => setBouncebackLimit(e.target.value)} style={selectStyle}>
+                  {[1,2,3,4,5,6,7,8,9,10].map(n => (
+                    <option key={n} value={n} style={{ background: "#1a1040" }}>{n}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ marginTop: "8px", borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: "12px" }}>
+                <div style={fieldRowStyle}>
+                  <div style={fieldLabelStyle}>
+                    <div style={{ color: "#e74c3c", fontWeight: 600, fontSize: "0.85rem" }}>5 ... 19.99</div>
+                    <div style={hintStyle}>max $2 or 20%</div>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flex: 1, maxWidth: "400px" }}>
+                    <input type="number" step="0.01" value={bbTier1} onChange={(e) => setBbTier1(e.target.value)} style={{ ...fieldInputStyle, maxWidth: "120px" }} />
+                    <select value={bbTier1Unit} onChange={(e) => setBbTier1Unit(e.target.value)} style={{ ...selectStyle, maxWidth: "100px" }}>
+                      <option value="USD" style={{ background: "#1a1040" }}>USD</option>
+                      <option value="%" style={{ background: "#1a1040" }}>%</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ ...fieldRowStyle, marginTop: "8px" }}>
+                  <div style={fieldLabelStyle}>
+                    <div style={{ color: "#e74c3c", fontWeight: 600, fontSize: "0.85rem" }}>20 ... 49.99</div>
+                    <div style={hintStyle}>max $5 or 25%</div>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flex: 1, maxWidth: "400px" }}>
+                    <input type="number" step="0.01" value={bbTier2} onChange={(e) => setBbTier2(e.target.value)} style={{ ...fieldInputStyle, maxWidth: "120px" }} />
+                    <select value={bbTier2Unit} onChange={(e) => setBbTier2Unit(e.target.value)} style={{ ...selectStyle, maxWidth: "100px" }}>
+                      <option value="USD" style={{ background: "#1a1040" }}>USD</option>
+                      <option value="%" style={{ background: "#1a1040" }}>%</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ ...fieldRowStyle, marginTop: "8px" }}>
+                  <div style={fieldLabelStyle}>
+                    <div style={{ color: "#e74c3c", fontWeight: 600, fontSize: "0.85rem" }}>50 ... 99.99</div>
+                    <div style={hintStyle}>max $10 or 25%</div>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flex: 1, maxWidth: "400px" }}>
+                    <input type="number" step="0.01" value={bbTier3} onChange={(e) => setBbTier3(e.target.value)} style={{ ...fieldInputStyle, maxWidth: "120px" }} />
+                    <select value={bbTier3Unit} onChange={(e) => setBbTier3Unit(e.target.value)} style={{ ...selectStyle, maxWidth: "100px" }}>
+                      <option value="USD" style={{ background: "#1a1040" }}>USD</option>
+                      <option value="%" style={{ background: "#1a1040" }}>%</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ ...fieldRowStyle, marginTop: "8px" }}>
+                  <div style={fieldLabelStyle}>
+                    <div style={{ color: "#e74c3c", fontWeight: 600, fontSize: "0.85rem" }}>100 ... INF</div>
+                    <div style={hintStyle}>max $15 or 25%<br/>but not more than 90$</div>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flex: 1, maxWidth: "400px" }}>
+                    <input type="number" step="0.01" value={bbTier4} onChange={(e) => setBbTier4(e.target.value)} style={{ ...fieldInputStyle, maxWidth: "120px" }} />
+                    <select value={bbTier4Unit} onChange={(e) => setBbTier4Unit(e.target.value)} style={{ ...selectStyle, maxWidth: "100px" }}>
+                      <option value="USD" style={{ background: "#1a1040" }}>USD</option>
+                      <option value="%" style={{ background: "#1a1040" }}>%</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", justifyContent: "center", marginTop: "20px" }}>
+            <button onClick={() => setActiveTab("general")} style={{ ...btnGreen, padding: "10px 24px" }}>
+              Save Changes
+            </button>
           </div>
         </div>
       )}

@@ -86,7 +86,10 @@ router.get("/shops", requireAuth, async (req: Request, res: Response) => {
 });
 
 router.post("/shops", requireAuth, async (req: Request, res: Response) => {
-  const { login, password, type, mode, allowedIp, status, balance, language, timezone, country, city, contactName, email, phone, finance } = req.body;
+  const { login, password, type, mode, allowedIp, status, balance, language, timezone, country, city, contactName, email, phone, finance,
+    cashbackStatus, bouncebackStatus, bouncebackLimit,
+    bouncebackTier1, bouncebackTier1Unit, bouncebackTier2, bouncebackTier2Unit,
+    bouncebackTier3, bouncebackTier3Unit, bouncebackTier4, bouncebackTier4Unit } = req.body;
   if (!login || !password) {
     return res.status(400).json({ error: "Login and password required" });
   }
@@ -115,13 +118,27 @@ router.post("/shops", requireAuth, async (req: Request, res: Response) => {
   if (email) values.email = email;
   if (phone) values.phone = phone;
   if (finance !== undefined && !isNaN(parseFloat(finance))) values.finance = parseFloat(finance);
+  if (cashbackStatus) values.cashbackStatus = cashbackStatus;
+  if (bouncebackStatus) values.bouncebackStatus = bouncebackStatus;
+  if (bouncebackLimit !== undefined) values.bouncebackLimit = parseInt(bouncebackLimit) || 1;
+  if (bouncebackTier1 !== undefined) values.bouncebackTier1 = parseFloat(bouncebackTier1) || 2;
+  if (bouncebackTier1Unit) values.bouncebackTier1Unit = bouncebackTier1Unit;
+  if (bouncebackTier2 !== undefined) values.bouncebackTier2 = parseFloat(bouncebackTier2) || 5;
+  if (bouncebackTier2Unit) values.bouncebackTier2Unit = bouncebackTier2Unit;
+  if (bouncebackTier3 !== undefined) values.bouncebackTier3 = parseFloat(bouncebackTier3) || 10;
+  if (bouncebackTier3Unit) values.bouncebackTier3Unit = bouncebackTier3Unit;
+  if (bouncebackTier4 !== undefined) values.bouncebackTier4 = parseFloat(bouncebackTier4) || 15;
+  if (bouncebackTier4Unit) values.bouncebackTier4Unit = bouncebackTier4Unit;
   const [shop] = await db.insert(shops).values(values).returning();
   return res.json(shop);
 });
 
 router.put("/shops/:id", requireAuth, async (req: Request, res: Response) => {
   const id = parseInt(req.params.id as string);
-  const { login, password, type, active, mode, allowedIp, status, language, timezone, country, city, contactName, email, phone, finance } = req.body;
+  const { login, password, type, active, mode, allowedIp, status, language, timezone, country, city, contactName, email, phone, finance,
+    cashbackStatus, bouncebackStatus, bouncebackLimit,
+    bouncebackTier1, bouncebackTier1Unit, bouncebackTier2, bouncebackTier2Unit,
+    bouncebackTier3, bouncebackTier3Unit, bouncebackTier4, bouncebackTier4Unit } = req.body;
   const updates: any = {};
   if (login !== undefined) updates.login = login;
   if (password !== undefined) updates.password = password;
@@ -138,6 +155,17 @@ router.put("/shops/:id", requireAuth, async (req: Request, res: Response) => {
   if (email !== undefined) updates.email = email;
   if (phone !== undefined) updates.phone = phone;
   if (finance !== undefined) updates.finance = finance;
+  if (cashbackStatus !== undefined) updates.cashbackStatus = cashbackStatus;
+  if (bouncebackStatus !== undefined) updates.bouncebackStatus = bouncebackStatus;
+  if (bouncebackLimit !== undefined) updates.bouncebackLimit = parseInt(bouncebackLimit) || 1;
+  if (bouncebackTier1 !== undefined) updates.bouncebackTier1 = parseFloat(bouncebackTier1) || 0;
+  if (bouncebackTier1Unit !== undefined) updates.bouncebackTier1Unit = bouncebackTier1Unit;
+  if (bouncebackTier2 !== undefined) updates.bouncebackTier2 = parseFloat(bouncebackTier2) || 0;
+  if (bouncebackTier2Unit !== undefined) updates.bouncebackTier2Unit = bouncebackTier2Unit;
+  if (bouncebackTier3 !== undefined) updates.bouncebackTier3 = parseFloat(bouncebackTier3) || 0;
+  if (bouncebackTier3Unit !== undefined) updates.bouncebackTier3Unit = bouncebackTier3Unit;
+  if (bouncebackTier4 !== undefined) updates.bouncebackTier4 = parseFloat(bouncebackTier4) || 0;
+  if (bouncebackTier4Unit !== undefined) updates.bouncebackTier4Unit = bouncebackTier4Unit;
 
   const [updated] = await db.update(shops).set(updates).where(eq(shops.id, id)).returning();
   if (!updated) return res.status(404).json({ error: "Shop not found" });
