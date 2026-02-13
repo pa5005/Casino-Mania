@@ -643,13 +643,16 @@ function App() {
   return (
     <>
     <MobileSwipeOverlay onBarHidden={(hidden) => setMobileBarHidden(hidden)} />
-    <div style={{
+    <div
+      className={needsRotation ? "app-safe-rotated" : "app-safe-normal"}
+      style={{
       width: needsRotation ? "100vh" : "100vw",
       height: needsRotation ? "100vw" : "100dvh",
       position: "relative",
       overflow: "hidden",
       display: "flex",
       flexDirection: "column",
+      boxSizing: "border-box",
       ...(needsRotation ? {
         transform: "rotate(90deg)",
         transformOrigin: "top left",
