@@ -99,9 +99,18 @@ router.get("/me", requireAuth, async (req: Request, res: Response) => {
 
 router.get("/shops", requireAuth, async (req: Request, res: Response) => {
   const search = req.query.search as string | undefined;
-  let query = db.select().from(shops);
+  const authRole = (req as any).authRole;
+  const adminId = (req as any).adminId;
+  const conditions: any[] = [];
+  if (authRole === "distributor") {
+    conditions.push(eq(shops.createdBy, adminId));
+  }
   if (search) {
-    query = query.where(like(shops.login, `%${search}%`)) as any;
+    conditions.push(like(shops.login, `%${search}%`));
+  }
+  let query = db.select().from(shops);
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
   }
   const result = await (query as any).orderBy(desc(shops.createdAt));
   return res.json(result);
@@ -196,7 +205,11 @@ router.put("/shops/:id", requireAuth, async (req: Request, res: Response) => {
 
 router.delete("/shops/:id", requireAuth, async (req: Request, res: Response) => {
   const id = parseInt(req.params.id as string);
-  const [deleted] = await db.delete(shops).where(eq(shops.id, id)).returning();
+  const authRole = (req as any).authRole;
+  const adminId = (req as any).adminId;
+  const conditions: any[] = [eq(shops.id, id)];
+  if (authRole === "distributor") conditions.push(eq(shops.createdBy, adminId));
+  const [deleted] = await db.delete(shops).where(and(...conditions)).returning();
   if (!deleted) return res.status(404).json({ error: "Shop not found" });
   return res.json({ success: true });
 });
@@ -263,9 +276,14 @@ router.get("/transactions", requireAuth, async (req: Request, res: Response) => 
   const from = req.query.from as string | undefined;
   const until = req.query.until as string | undefined;
   const login = req.query.login as string | undefined;
+  const authRole = (req as any).authRole;
+  const adminId = (req as any).adminId;
 
   const conditions: any[] = [];
 
+  if (authRole === "distributor") {
+    conditions.push(eq(shops.createdBy, adminId));
+  }
   if (shopId) {
     conditions.push(eq(transactions.shopId, shopId));
   }
@@ -309,8 +327,13 @@ router.get("/statistics", requireAuth, async (req: Request, res: Response) => {
   const from = req.query.from as string | undefined;
   const until = req.query.until as string | undefined;
   const login = req.query.login as string | undefined;
+  const authRole = (req as any).authRole;
+  const adminId = (req as any).adminId;
 
   const shopConditions: any[] = [];
+  if (authRole === "distributor") {
+    shopConditions.push(eq(shops.createdBy, adminId));
+  }
   if (login) {
     shopConditions.push(like(shops.login, `%${login}%`));
   }
@@ -365,12 +388,24 @@ router.get("/statistics", requireAuth, async (req: Request, res: Response) => {
 router.get("/spins", requireAuth, async (req: Request, res: Response) => {
   const account = req.query.account as string | undefined;
   const days = req.query.days ? parseInt(req.query.days as string) : 5;
+  const authRole = (req as any).authRole;
+  const adminId = (req as any).adminId;
 
   const conditions: any[] = [];
 
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - days);
   conditions.push(gte(spinsLogs.createdAt, cutoffDate));
+
+  if (authRole === "distributor") {
+    const ownedShops = await db.select({ id: shops.id }).from(shops).where(eq(shops.createdBy, adminId));
+    const ownedIds = ownedShops.map(s => s.id);
+    if (ownedIds.length > 0) {
+      conditions.push(sql`${spinsLogs.shopId} IN (${sql.join(ownedIds.map(id => sql`${id}`), sql`, `)})`);
+    } else {
+      return res.json([]);
+    }
+  }
 
   if (account) {
     conditions.push(like(spinsLogs.accountLogin, `%${account}%`));
@@ -405,8 +440,20 @@ router.get("/jackpots", requireAuth, async (req: Request, res: Response) => {
   const jackpotType = req.query.jackpotType as string | undefined;
   const typeParam = req.query.type as string | undefined;
   const account = req.query.account as string | undefined;
+  const authRole = (req as any).authRole;
+  const adminId = (req as any).adminId;
 
   const conditions: any[] = [];
+
+  if (authRole === "distributor") {
+    const ownedShops = await db.select({ id: shops.id }).from(shops).where(eq(shops.createdBy, adminId));
+    const ownedIds = ownedShops.map(s => s.id);
+    if (ownedIds.length > 0) {
+      conditions.push(sql`${jackpotsHistory.shopId} IN (${sql.join(ownedIds.map(id => sql`${id}`), sql`, `)})`);
+    } else {
+      return res.json([]);
+    }
+  }
 
   if (from) {
     conditions.push(gte(jackpotsHistory.createdAt, new Date(from)));
