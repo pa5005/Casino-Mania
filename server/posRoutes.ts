@@ -2,7 +2,7 @@ import { Router, Request, Response } from "express";
 import { createHmac } from "crypto";
 import { db } from "./db";
 import { posAdmins, shops, transactions, spinsLogs, jackpotsHistory } from "@shared/schema";
-import { eq, desc, sql, like, and } from "drizzle-orm";
+import { eq, desc, sql, like, and, gte, lte } from "drizzle-orm";
 
 const router = Router();
 const TOKEN_SECRET = process.env.SESSION_SECRET || "pos-fallback-secret-key";
@@ -135,6 +135,7 @@ router.post("/shops/:id/deposit", requireAuth, async (req: Request, res: Respons
 
   const balanceBefore = shop.balance;
   const balanceAfter = balanceBefore + amount;
+  const adminUsername = (req as any).adminUsername;
 
   await db.update(shops).set({ balance: balanceAfter }).where(eq(shops.id, id));
   await db.insert(transactions).values({
@@ -144,6 +145,8 @@ router.post("/shops/:id/deposit", requireAuth, async (req: Request, res: Respons
     balanceBefore,
     balanceAfter,
     description: `Deposit of $${amount.toFixed(2)}`,
+    fromLogin: adminUsername,
+    toLogin: shop.login,
     createdBy: (req as any).adminId,
   });
   return res.json({ balance: balanceAfter });
@@ -161,6 +164,7 @@ router.post("/shops/:id/withdraw", requireAuth, async (req: Request, res: Respon
 
   const balanceBefore = shop.balance;
   const balanceAfter = balanceBefore - amount;
+  const adminUsername = (req as any).adminUsername;
 
   await db.update(shops).set({ balance: balanceAfter }).where(eq(shops.id, id));
   await db.insert(transactions).values({
@@ -170,6 +174,8 @@ router.post("/shops/:id/withdraw", requireAuth, async (req: Request, res: Respon
     balanceBefore,
     balanceAfter,
     description: `Withdrawal of $${amount.toFixed(2)}`,
+    fromLogin: shop.login,
+    toLogin: adminUsername,
     createdBy: (req as any).adminId,
   });
   return res.json({ balance: balanceAfter });
@@ -177,6 +183,25 @@ router.post("/shops/:id/withdraw", requireAuth, async (req: Request, res: Respon
 
 router.get("/transactions", requireAuth, async (req: Request, res: Response) => {
   const shopId = req.query.shopId ? parseInt(req.query.shopId as string) : undefined;
+  const from = req.query.from as string | undefined;
+  const until = req.query.until as string | undefined;
+  const login = req.query.login as string | undefined;
+
+  const conditions: any[] = [];
+
+  if (shopId) {
+    conditions.push(eq(transactions.shopId, shopId));
+  }
+  if (from) {
+    conditions.push(gte(transactions.createdAt, new Date(from)));
+  }
+  if (until) {
+    conditions.push(lte(transactions.createdAt, new Date(until)));
+  }
+  if (login) {
+    conditions.push(like(shops.login, `%${login}%`));
+  }
+
   let query = db.select({
     id: transactions.id,
     shopId: transactions.shopId,
@@ -185,47 +210,159 @@ router.get("/transactions", requireAuth, async (req: Request, res: Response) => 
     balanceBefore: transactions.balanceBefore,
     balanceAfter: transactions.balanceAfter,
     description: transactions.description,
+    fromLogin: transactions.fromLogin,
+    toLogin: transactions.toLogin,
     createdAt: transactions.createdAt,
     shopLogin: shops.login,
   }).from(transactions).leftJoin(shops, eq(transactions.shopId, shops.id));
 
-  if (shopId) {
-    query = query.where(eq(transactions.shopId, shopId)) as any;
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
   }
+
   const result = await (query as any).orderBy(desc(transactions.createdAt)).limit(200);
   return res.json(result);
 });
 
 router.get("/statistics", requireAuth, async (req: Request, res: Response) => {
-  const [shopCount] = await db.select({ count: sql<number>`COUNT(*)` }).from(shops);
-  const [activeShops] = await db.select({ count: sql<number>`COUNT(*)` }).from(shops).where(eq(shops.active, true));
-  const [totalBalance] = await db.select({ total: sql<number>`COALESCE(SUM(balance), 0)` }).from(shops);
-  const [totalDeposits] = await db.select({ total: sql<number>`COALESCE(SUM(amount), 0)` }).from(transactions).where(eq(transactions.type, "deposit"));
-  const [totalWithdrawals] = await db.select({ total: sql<number>`COALESCE(ABS(SUM(amount)), 0)` }).from(transactions).where(eq(transactions.type, "withdraw"));
-  const [totalSpins] = await db.select({ count: sql<number>`COUNT(*)` }).from(spinsLogs);
-  const [totalBets] = await db.select({ total: sql<number>`COALESCE(SUM(bet_amount), 0)` }).from(spinsLogs);
-  const [totalWins] = await db.select({ total: sql<number>`COALESCE(SUM(win_amount), 0)` }).from(spinsLogs);
+  const from = req.query.from as string | undefined;
+  const until = req.query.until as string | undefined;
+  const login = req.query.login as string | undefined;
 
-  return res.json({
-    totalShops: shopCount?.count || 0,
-    activeShops: activeShops?.count || 0,
-    totalBalance: totalBalance?.total || 0,
-    totalDeposits: totalDeposits?.total || 0,
-    totalWithdrawals: totalWithdrawals?.total || 0,
-    totalSpins: totalSpins?.count || 0,
-    totalBets: totalBets?.total || 0,
-    totalWins: totalWins?.total || 0,
-    houseProfit: (totalBets?.total || 0) - (totalWins?.total || 0),
-  });
+  const shopConditions: any[] = [];
+  if (login) {
+    shopConditions.push(like(shops.login, `%${login}%`));
+  }
+
+  let shopsQuery = db.select().from(shops);
+  if (shopConditions.length > 0) {
+    shopsQuery = shopsQuery.where(and(...shopConditions)) as any;
+  }
+  const allShops = await shopsQuery;
+
+  const stats = [];
+
+  for (const shop of allShops) {
+    const txConditions: any[] = [eq(transactions.shopId, shop.id)];
+    if (from) {
+      txConditions.push(gte(transactions.createdAt, new Date(from)));
+    }
+    if (until) {
+      txConditions.push(lte(transactions.createdAt, new Date(until)));
+    }
+
+    const [depositResult] = await db.select({
+      total: sql<number>`COALESCE(SUM(amount), 0)`,
+    }).from(transactions).where(and(...txConditions, eq(transactions.type, "deposit")));
+
+    const [withdrawResult] = await db.select({
+      total: sql<number>`COALESCE(ABS(SUM(amount)), 0)`,
+    }).from(transactions).where(and(...txConditions, eq(transactions.type, "withdraw")));
+
+    const purchases = Number(depositResult?.total) || 0;
+    const redeems = Number(withdrawResult?.total) || 0;
+    const profit = purchases - redeems;
+    const payoutPercent = purchases > 0 ? (redeems / purchases) * 100 : 0;
+
+    stats.push({
+      login: shop.login,
+      type: shop.type,
+      balance: shop.balance,
+      purchases,
+      bounceback: 0,
+      bouncebackPercent: 0,
+      freeEntry: 0,
+      redeems,
+      profit,
+      payoutPercent: Math.round(payoutPercent * 100) / 100,
+    });
+  }
+
+  return res.json(stats);
 });
 
 router.get("/spins", requireAuth, async (req: Request, res: Response) => {
-  const result = await db.select().from(spinsLogs).orderBy(desc(spinsLogs.createdAt)).limit(200);
+  const account = req.query.account as string | undefined;
+  const days = req.query.days ? parseInt(req.query.days as string) : 5;
+
+  const conditions: any[] = [];
+
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - days);
+  conditions.push(gte(spinsLogs.createdAt, cutoffDate));
+
+  if (account) {
+    conditions.push(like(spinsLogs.accountLogin, `%${account}%`));
+  }
+
+  let query = db.select({
+    id: spinsLogs.id,
+    shopId: spinsLogs.shopId,
+    accountLogin: spinsLogs.accountLogin,
+    game: spinsLogs.game,
+    betAmount: spinsLogs.betAmount,
+    lines: spinsLogs.lines,
+    event: spinsLogs.event,
+    winAmount: spinsLogs.winAmount,
+    multiplier: spinsLogs.multiplier,
+    balanceAfter: spinsLogs.balanceAfter,
+    createdAt: spinsLogs.createdAt,
+  }).from(spinsLogs);
+
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+
+  const result = await (query as any).orderBy(desc(spinsLogs.createdAt)).limit(200);
   return res.json(result);
 });
 
 router.get("/jackpots", requireAuth, async (req: Request, res: Response) => {
-  const result = await db.select().from(jackpotsHistory).orderBy(desc(jackpotsHistory.createdAt)).limit(200);
+  const from = req.query.from as string | undefined;
+  const until = req.query.until as string | undefined;
+  const shopParam = req.query.shop as string | undefined;
+  const jackpotType = req.query.jackpotType as string | undefined;
+  const account = req.query.account as string | undefined;
+
+  const conditions: any[] = [];
+
+  if (from) {
+    conditions.push(gte(jackpotsHistory.createdAt, new Date(from)));
+  }
+  if (until) {
+    conditions.push(lte(jackpotsHistory.createdAt, new Date(until)));
+  }
+  if (shopParam) {
+    const shopIdNum = parseInt(shopParam);
+    if (!isNaN(shopIdNum)) {
+      conditions.push(eq(jackpotsHistory.shopId, shopIdNum));
+    } else {
+      conditions.push(like(jackpotsHistory.shopLogin, `%${shopParam}%`));
+    }
+  }
+  if (jackpotType) {
+    conditions.push(eq(jackpotsHistory.jackpotType, jackpotType));
+  }
+  if (account) {
+    conditions.push(like(jackpotsHistory.accountNumber, `%${account}%`));
+  }
+
+  let query = db.select({
+    id: jackpotsHistory.id,
+    shopId: jackpotsHistory.shopId,
+    shopLogin: jackpotsHistory.shopLogin,
+    accountNumber: jackpotsHistory.accountNumber,
+    jackpotType: jackpotsHistory.jackpotType,
+    amount: jackpotsHistory.amount,
+    game: jackpotsHistory.game,
+    createdAt: jackpotsHistory.createdAt,
+  }).from(jackpotsHistory);
+
+  if (conditions.length > 0) {
+    query = query.where(and(...conditions)) as any;
+  }
+
+  const result = await (query as any).orderBy(desc(jackpotsHistory.createdAt)).limit(200);
   return res.json(result);
 });
 

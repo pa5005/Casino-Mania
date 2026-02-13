@@ -43,6 +43,8 @@ export const transactions = pgTable("transactions", {
   balanceBefore: doublePrecision("balance_before").notNull(),
   balanceAfter: doublePrecision("balance_after").notNull(),
   description: text("description"),
+  fromLogin: varchar("from_login", { length: 100 }),
+  toLogin: varchar("to_login", { length: 100 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   createdBy: integer("created_by"),
 });
@@ -50,16 +52,22 @@ export const transactions = pgTable("transactions", {
 export const spinsLogs = pgTable("spins_logs", {
   id: serial("id").primaryKey(),
   shopId: integer("shop_id"),
+  accountLogin: varchar("account_login", { length: 100 }),
   game: varchar("game", { length: 100 }).notNull(),
   betAmount: doublePrecision("bet_amount").notNull(),
+  lines: integer("lines"),
+  event: varchar("event", { length: 50 }),
   winAmount: doublePrecision("win_amount").notNull(),
   multiplier: doublePrecision("multiplier"),
+  balanceAfter: doublePrecision("balance_after"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const jackpotsHistory = pgTable("jackpots_history", {
   id: serial("id").primaryKey(),
   shopId: integer("shop_id"),
+  shopLogin: varchar("shop_login", { length: 100 }),
+  accountNumber: varchar("account_number", { length: 100 }),
   jackpotType: varchar("jackpot_type", { length: 50 }).notNull(),
   amount: doublePrecision("amount").notNull(),
   game: varchar("game", { length: 100 }),
