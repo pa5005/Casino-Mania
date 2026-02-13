@@ -5,13 +5,13 @@ import { useAudio } from "../lib/stores/useAudio";
 type GameState = "idle" | "spinning" | "success" | "failure" | "cashed_out";
 
 const DEG_TO_RAD = Math.PI / 180;
-const INITIAL_SAFE_ZONE = 65;
-const MIN_SAFE_ZONE = 12;
-const INITIAL_SPEED = 200;
-const MULTIPLIER_GROWTH = 1.40;
-const SAFE_ZONE_SHRINK = 0.82;
-const SPEED_GROWTH = 1.15;
-const NEAR_MISS_DEG = 8;
+const INITIAL_SAFE_ZONE = 72;
+const MIN_SAFE_ZONE = 10;
+const INITIAL_SPEED = 420;
+const MULTIPLIER_GROWTH = 1.45;
+const SAFE_ZONE_SHRINK = 0.78;
+const SPEED_GROWTH = 1.18;
+const NEAR_MISS_DEG = 12;
 const CX = 150;
 const CY = 150;
 const TRACK_OUTER = 115;
@@ -68,6 +68,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const [showNearMiss, setShowNearMiss] = useState(false);
   const [showWinFlash, setShowWinFlash] = useState(false);
   const [showFailFlash, setShowFailFlash] = useState(false);
+  const [nearMiss, setNearMiss] = useState(false);
   const [shaking, setShaking] = useState(false);
   const [multiplierHistory, setMultiplierHistory] = useState<number[]>([]);
   const [lastWinAmount, setLastWinAmount] = useState(0);
@@ -157,9 +158,9 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   }, []);
 
   const generateSafeZoneStart = useCallback((round: number, currentAngle: number) => {
-    if (round > 0 && Math.random() < 0.3) {
-      const fastZone = (currentAngle + 90 + Math.random() * 60) % 360;
-      return fastZone;
+    if (round > 0 && Math.random() < 0.45) {
+      const offset = 120 + Math.random() * 100;
+      return (currentAngle + offset) % 360;
     }
     return Math.random() * 360;
   }, []);
@@ -209,7 +210,9 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       const dt = Math.min((timestamp - lastTimeRef.current) / 1000, 0.05);
       lastTimeRef.current = timestamp;
 
-      const speedVariance = roundRef.current > 0 ? 1 + (Math.random() - 0.5) * 0.1 : 1;
+      const r = roundRef.current;
+      const jitter = r > 2 ? 0.18 : r > 0 ? 0.1 : 0;
+      const speedVariance = 1 + (Math.random() - 0.5) * jitter;
       const newAngle = (indicatorRef.current + speedRef.current * speedVariance * dt) % 360;
       indicatorRef.current = newAngle;
 
@@ -251,9 +254,17 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     let inside = isInsideSafeZone(angle, effectiveSzStart, effectiveSzAngle);
 
     const round = roundRef.current;
-    const rtpFactor = Math.max(0.08, (szAngle / 360) * 0.96 * Math.max(0.3, 1 - round * 0.025));
-    if (inside && Math.random() > (rtpFactor / (szAngle / 360))) {
+    const baseChance = szAngle / 360;
+    const rtpTarget = 0.45;
+    const roundPenalty = Math.max(0.2, 1 - round * 0.06);
+    const effectiveWinRate = Math.max(0.05, baseChance * rtpTarget * roundPenalty);
+    if (inside && Math.random() > (effectiveWinRate / baseChance)) {
       inside = false;
+    }
+
+    if (!inside && angleDiff(angle, effectiveSzStart + effectiveSzAngle / 2) < NEAR_MISS_DEG * 1.5) {
+      setNearMiss(true);
+      setTimeout(() => setNearMiss(false), 600);
     }
 
     if (inside) {
@@ -268,7 +279,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       const newSzAngle = Math.max(MIN_SAFE_ZONE, szAngle * SAFE_ZONE_SHRINK);
       const newSpeed = speedRef.current * SPEED_GROWTH;
       const newSzStart = generateSafeZoneStart(nextRound, angle);
-      phantomShrinkRef.current = Math.random() < 0.15 ? (3 + Math.random() * 2) : 0;
+      phantomShrinkRef.current = Math.random() < 0.25 ? (4 + Math.random() * 4) : 0;
 
       safeZoneAngleRef.current = newSzAngle;
       speedRef.current = newSpeed;
@@ -475,13 +486,13 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
         background: "radial-gradient(circle, rgba(231,76,60,0.35) 0%, rgba(231,76,60,0.1) 50%, transparent 70%)",
       }} />}
 
-      {showNearMiss && <div style={{
+      {(showNearMiss || nearMiss) && <div style={{
         position: "absolute", top: "28%", left: "50%", zIndex: 55, pointerEvents: "none",
         color: "#ff6b6b", fontSize: isRotatedMobile ? "1.2rem" : "2rem",
         fontWeight: 900, letterSpacing: "3px",
         textShadow: "0 0 20px rgba(255,107,107,0.8), 0 0 40px rgba(255,107,107,0.4)",
         animation: "crNearMiss 1.5s ease-out forwards",
-      }}>ALMOST!</div>}
+      }}>SO CLOSE!</div>}
 
       {showLost && <div style={{
         position: "absolute", top: "35%", left: "50%", transform: "translateX(-50%)", zIndex: 55,
