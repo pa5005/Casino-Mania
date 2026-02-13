@@ -434,7 +434,7 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const [editPassword, setEditPassword] = useState("");
   const [editType, setEditType] = useState("Shop");
   const [credentialsModal, setCredentialsModal] = useState<Shop | null>(null);
-  const [expandedDistributors, setExpandedDistributors] = useState<Set<number>>(new Set());
+  const [expandedDistributors, setExpandedDistributors] = useState<Set<number>>(new Set([-1]));
 
   const toggleDistributor = (id: number) => {
     setExpandedDistributors(prev => {
