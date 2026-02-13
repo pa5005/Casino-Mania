@@ -1908,25 +1908,15 @@ export default function POSPanel() {
 
   const fetchMe = useCallback(async () => {
     try {
-      if (role === "distributor") {
-        const res = await fetch("/api/shop/me", {
-          headers: { "Authorization": `Bearer ${token}` },
-        });
-        if (!res.ok) throw new Error("Unauthorized");
-        const data = await res.json();
-        setUsername(data.login);
-        setTotalBalance(data.balance || 0);
-      } else {
-        const data = await apiFetch("/me");
-        setUsername(data.username);
-        setTotalBalance(data.totalBalance);
-      }
+      const data = await apiFetch("/me");
+      setUsername(data.username);
+      setTotalBalance(data.totalBalance);
     } catch {
       setToken(null);
       localStorage.removeItem("pos_token");
       localStorage.removeItem("pos_role");
     }
-  }, [role, token]);
+  }, []);
 
   useEffect(() => {
     if (token && (role === "admin" || role === "distributor")) fetchMe();

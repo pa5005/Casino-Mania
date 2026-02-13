@@ -13,7 +13,7 @@ function signToken(payload: { id: number; username: string }): string {
   return `${data}.${sig}`;
 }
 
-function verifyToken(token: string): { id: number; username: string } | null {
+function verifyToken(token: string): Record<string, any> | null {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [data, sig] = parts;
@@ -41,15 +41,28 @@ async function requireAuth(req: Request, res: Response, next: Function) {
   }
   const token = authHeader.split(" ")[1];
   const decoded = verifyToken(token);
-  if (!decoded || !decoded.id || !decoded.username) {
+  if (!decoded || !decoded.id) {
     return res.status(401).json({ error: "Invalid token" });
   }
-  const [admin] = await db.select().from(posAdmins).where(eq(posAdmins.id, decoded.id));
-  if (!admin) {
-    return res.status(401).json({ error: "Admin not found" });
+  if (decoded.username) {
+    const [admin] = await db.select().from(posAdmins).where(eq(posAdmins.id, decoded.id));
+    if (!admin) {
+      return res.status(401).json({ error: "Admin not found" });
+    }
+    (req as any).adminId = decoded.id;
+    (req as any).adminUsername = decoded.username;
+    (req as any).authRole = "admin";
+  } else if (decoded.login && decoded.type === "Distributor") {
+    const [shop] = await db.select().from(shops).where(eq(shops.id, decoded.id));
+    if (!shop || shop.type !== "Distributor") {
+      return res.status(401).json({ error: "Distributor not found" });
+    }
+    (req as any).adminId = decoded.id;
+    (req as any).adminUsername = decoded.login;
+    (req as any).authRole = "distributor";
+  } else {
+    return res.status(401).json({ error: "Invalid token" });
   }
-  (req as any).adminId = decoded.id;
-  (req as any).adminUsername = decoded.username;
   next();
 }
 
@@ -68,6 +81,15 @@ router.post("/login", async (req: Request, res: Response) => {
 
 router.get("/me", requireAuth, async (req: Request, res: Response) => {
   const adminId = (req as any).adminId;
+  const authRole = (req as any).authRole;
+
+  if (authRole === "distributor") {
+    const [shop] = await db.select().from(shops).where(eq(shops.id, adminId));
+    if (!shop) return res.status(404).json({ error: "Distributor not found" });
+    const [balanceResult] = await db.select({ total: sql<number>`COALESCE(SUM(balance), 0)` }).from(shops).where(eq(shops.createdBy, adminId));
+    return res.json({ username: shop.login, totalBalance: balanceResult?.total || 0 });
+  }
+
   const [admin] = await db.select().from(posAdmins).where(eq(posAdmins.id, adminId));
   if (!admin) return res.status(404).json({ error: "Admin not found" });
 
