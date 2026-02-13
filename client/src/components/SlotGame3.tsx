@@ -156,8 +156,8 @@ const STOP_STAGGER = 350;
 
 const GAME_IMAGES = [
   ...SYMBOLS.map(s => s.src),
-  "/images/slots3/frame.png",
   "/images/slots/spin_button.png",
+  "/images/classic-gems-bg.webp",
 ];
 
 export default function SlotGame3({ onBack }: { onBack: () => void }) {
@@ -231,8 +231,6 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
       const img = new Image();
       img.src = sym.src;
     });
-    const frameImg = new Image();
-    frameImg.src = "/images/slots3/frame.png";
   }, []);
 
   const reelGap = isMobile ? 2 : REEL_GAP;
@@ -710,45 +708,74 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
       <div style={{
         flex: 1,
-        overflow: "hidden",
+        overflow: "visible",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
+        position: "relative",
+        zIndex: 10,
       }}>
+        {(() => {
+          const FRAME_W_RATIO = 0.30;
+          const FRAME_H_RATIO = 0.32;
+          const bgW = gridWidth / FRAME_W_RATIO;
+          const bgH = gridHeight / FRAME_H_RATIO;
+          const bgAspect = 1920 / 1048;
+          const finalW = Math.max(bgW, bgH * bgAspect);
+          const finalH = finalW / bgAspect;
+          return (
+            <img
+              src="/images/classic-gems-bg.webp"
+              alt=""
+              draggable={false}
+              style={{
+                position: "absolute",
+                width: `${finalW}px`,
+                height: `${finalH}px`,
+                left: "50%",
+                top: "50%",
+                transform: "translate(-50%, -50%)",
+                pointerEvents: "none",
+                zIndex: 0,
+                objectFit: "fill",
+                minWidth: "100%",
+                minHeight: "100%",
+              }}
+            />
+          );
+        })()}
 
       <div style={{
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         position: "relative",
+        zIndex: 1,
       }}>
         <div style={{
           position: "relative",
-          width: `${gridWidth + (isRotatedMobile ? 16 : isMobile ? 20 : 60)}px`,
-          height: `${gridHeight + (isRotatedMobile ? 16 : isMobile ? 20 : 60)}px`,
         }}>
-          <img
-            src="/images/slots3/frame.png"
-            alt="Slot Frame"
-            style={{
-              position: "absolute",
-              inset: "-10px",
-              width: "calc(100% + 20px)",
-              height: "calc(100% + 20px)",
-              objectFit: "fill",
-              zIndex: 2,
-              pointerEvents: "none",
-              filter: "drop-shadow(0 0 20px rgba(255,215,0,0.3))",
-            }}
-          />
-
+          {(() => {
+            const bw = isRotatedMobile ? 3 : isMobile ? 4 : 5;
+            const glowSize = isRotatedMobile ? 6 : isMobile ? 10 : 16;
+            return (
+              <div style={{
+                position: "absolute",
+                top: `-${bw}px`, left: `-${bw}px`,
+                width: `calc(100% + ${bw * 2}px)`,
+                height: `calc(100% + ${bw * 2}px)`,
+                pointerEvents: "none", zIndex: 13,
+                borderRadius: isMobile ? "6px" : "8px",
+                border: `${bw}px solid`,
+                borderImage: "linear-gradient(180deg, #00e5ff 0%, #006080 25%, #00bcd4 50%, #004060 75%, #00e5ff 100%) 1",
+                boxShadow: `0 0 ${glowSize}px rgba(0,229,255,0.4), inset 0 0 ${glowSize}px rgba(0,229,255,0.15)`,
+              }} />
+            );
+          })()}
           <div style={{
             position: "relative",
             width: `${gridWidth}px`,
             height: `${gridHeight}px`,
-            margin: "auto",
-            marginTop: isRotatedMobile ? "8px" : isMobile ? "10px" : "30px",
-            marginLeft: isRotatedMobile ? "8px" : isMobile ? "10px" : "30px",
             display: "flex",
             gap: `${reelGap}px`,
             zIndex: 3,
