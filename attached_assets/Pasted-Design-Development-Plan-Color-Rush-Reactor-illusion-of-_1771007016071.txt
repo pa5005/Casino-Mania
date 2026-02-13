@@ -1,0 +1,333 @@
+Design & Development Plan — Color Rush Reactor (illusion-of-control mechanic)
+1 — Goals (summary)
+
+Player experiences tight skill-like interaction (timing, tapping), high engagement and perceived control.
+
+Casino retains mathematical control: configured RTP, house edge, variance, long-term profit.
+
+Implementation is secure, auditable, and tunable.
+
+Visual and audio feedback produce "near-miss", “progression”, and “reward” sensations while final outcome is decided by server RNG + controlled probability mapping.
+
+2 — Core Concepts (high-level)
+
+Client shows skill UI: rotating ring, visible safe-zone, indicator. Player taps when they think they’re in zone.
+
+Server is authoritative: the server ultimately determines WIN/LOSS for each round. The client receives the final outcome and animates to it using carefully designed timing & transitions to preserve the illusion of control.
+
+Probability mapping layer: the server maps a target probability (P_win) to outcomes, and maps P_win to displayed visual properties (visible safe-zone angle, indicator speed) but not 1:1 — the UI exaggerates control.
+
+House edge & RTP: enforced via multiplier vs probability relationship and dynamic adjustments.
+
+Anti-exploit & telemetry: rate limits, bet caps, monitoring of win streaks, and realtime overrides.
+
+3 — Mathematical Engine (how RTP / multiplier / probability tie together)
+Basic formulas
+
+Let P = probability of win on this stage (0 < P < 1)
+
+multiplier M is the payout multiplier if the player wins that tap
+
+For house edge: ensure P * M < 1. Define target expected value:
+
+EV = P * M
+RTP (per-action) = EV (as fraction of bet returned on average)
+House edge per action = 1 - EV
+
+
+Example target global RTP: 0.96 (96%). For a stage where P=0.55, set M = 0.96 / 0.55 ≈ 1.745 (rounded to user-friendly 1.7 or 1.74 depending on UI).
+
+Progressive stage model
+
+Each successful tap moves the player to next stage with new P and M:
+
+stage0: P0, M0
+stage1: P1, M1
+...
+
+
+Tune so EV_stage < 1 for each stage; cumulative cashout option multiplies across successes.
+
+Sample values (example safe/tunable)
+
+Stage 0: P=0.55, M=1.72 (EV=0.946)
+
+Stage 1: P=0.40, M=2.20 (EV=0.88)
+
+Stage 2: P=0.28, M=3.00 (EV=0.84)
+These EVs ensure house edge and rising thrill.
+
+Dynamic adjustments by stake (anti-farm)
+
+If bet >= big_threshold, reduce P or M slightly:
+
+effectiveP = baseP * (1 - stakeFactor * min(1, bet / stakeCap))
+
+
+This discourages farming the first easy stage with high stakes.
+
+4 — UX: Illusion of Control (how to make it feel skillful while server controls result)
+
+Principles:
+
+Always show a visible safe-zone and an indicator; keep animations tight and responsive to taps.
+
+Decouple displayed safe-zone size from real win probability: i.e., make safe-zone appear larger than actual P by visual smoothing / easing. For example:
+
+displayedAngle = baseAngle * (1 + visualPadding)
+
+
+Use near-miss mechanics: when a server outcome is LOSS but close, animate indicator to skim the safe-zone edge and show micro-feedback (sound + slow motion) to drive “one-more-time” behaviour.
+
+Use persistence cues: streak bar, multiplier, progress pulse, and satisfying micro-animations on success (particles, pop, sound).
+
+Animation timing:
+
+Client receives server result but must animate convincingly:
+
+On player tap, client immediately shows a responsive tap animation (scale, sound).
+
+Query server result in parallel (websocket or HTTP).
+
+Use fakeDelay = clamp(random(100..350ms), 100, 350) to avoid perceptible instant outcomes.
+
+Animate indicator to align with final outcome using easing; if server result is WIN, animate indicator into safe-zone; if LOSS, animate it just outside (near-miss if flagged).
+
+Important: Do not lie about numbers shown (e.g., multiplier text, balance updates) — those should reflect real math. The visual exaggeration is purely in representation of safe-zone/indicator — not in balance arithmetic.
+
+5 — Architecture & APIs
+Components
+
+Frontend (React / Vanilla): UI, animations, client-side pre-validation, socket connection.
+
+Game API (stateless): receives startRound, playerTap, computes server outcome, returns result.
+
+RNG Service: secure PRNG (server-salt; HMAC provably fair optional).
+
+Odds Engine Service: returns P and M for given stage and bet; applies stake adjustments & limits.
+
+Session DB: stores round state, audits, ledger.
+
+Telemetry & Anti-cheat: aggregates metrics & triggers actions.
+
+Round flow (API)
+
+POST /api/round/start
+body: { playerId, bet, seed? }
+returns: { roundId, stage:0, displayedProps: { safeAngle, spinSpeed }, serverSeedHash }
+
+Client begins visual spin using displayedProps.
+
+Player taps → POST /api/round/tap
+body: { roundId, timestampClient, clientTapAngle }
+server:
+
+computes outcome using RNG + oddsEngine + stake controls,
+
+writes ledger entry,
+
+returns { outcome: "WIN" | "LOSS", payout, newStage, newDisplayedProps, serverProof? }
+
+Client animates to outcome and updates UI and balance.
+
+Note: Keep server authoritative; ignore clientTapAngle except for logging and fraud detection. You can use it to determine whether client was actually in the displayed safe-zone (for anti-cheat analytics), but server outcome is authoritative.
+
+Example pseudocode: server tap handler
+def handle_tap(roundId, playerId, bet):
+    round = db.get(roundId)
+    config = get_config()
+    # Determine current logical stage
+    stage = round.stage
+    # Get base probability and multiplier
+    P, M = odds_engine.get(stage, bet)
+    # Apply stake-based throttles
+    P = dynamic_adjust(P, bet)
+    # RNG decision
+    r = rng.next_float()  # 0..1
+    win = (r < P)
+    payout = bet * M if win else 0
+    # Update ledger + refund/cashout logic
+    db.update_round(roundId, win, payout, stage+1 if win else None)
+    # Return result (plus displayedProps for animation)
+    displayedProps = ui_mapper.map(P, stage, bet)  # produces safeAngle, spinSpeed, nearMissHint
+    return { "win": win, "payout": payout, "displayedProps": displayedProps }
+
+6 — UI-to-server mapping (how to produce safeAngle / spinSpeed but keep server control)
+
+ui_mapper.map(P, stage, bet) returns:
+
+safeAngleDisplay: angle shown to player (e.g., 70°) — choose safeAngleDisplay ≈ P * 360 * (1 + visualPadding)
+
+spinSpeedDisplay: baseSpeed * stageSpeedMultiplier
+
+nearMissHint: a flag to create more intense near miss animation for near-outcomes (if server wants to increase perceived tension)
+
+The server can send an extra property animDirective:
+
+animDirective: "forceNearMiss" or animDirective: "celebrateQuick"
+
+Client honors the directive with polished animation; this keeps the server in control of perceived outcome.
+
+7 — Anti-exploit, Limits & Safety
+
+Bet limits per player & per round. Example: maxBetPerFirstStage = $1000.
+
+Stake throttling: if many consecutive small-risk plays are done with big stakes, throttle or raise house edge for that session.
+
+Rate limiting: max rounds / minute to avoid rapid farming.
+
+Session variance caps: prevent long profitable runs by limiting max wins per timeframe and adjusting probability slightly for those sessions (logged & reviewed).
+
+Audit logs: every RNG value, round id, seed, result, and ledger write stored immutably (append-only).
+
+Provably fair optional: publish HMAC(serverSeed) at round start and reveal seed later — but note: provably fair reduces ability to "adjust" outcomes after show; implement only if business/legal requires transparency.
+
+8 — Telemetry, Metrics & A/B testing
+
+Track these in real time:
+
+RTP_actual (global & per-player cohort)
+
+winRate_perStage
+
+cashoutRate (percentage who cashout after n successes)
+
+avgRoundDuration
+
+ARPU, ARPPU, churn
+
+nearMissRate and its correlation with subsequent bets
+
+A/B test:
+
+UI variants (safeAngle display vs padding)
+
+Near-miss intensity
+
+Dynamic stake throttle vs fixed house edge
+
+Different multiplier curves
+
+9 — Responsible Gambling & Compliance
+
+Display clear T&Cs and RTP in legal pages.
+
+Limit max bet / deposit. Provide self-exclusion and daily loss limits.
+
+Provide “cooldown” if a player shows problem behaviour (rapid betting, increased session time).
+
+Keep logs for auditing to comply with gambling regulations.
+
+10 — Implementation details & sample config
+Config example (json)
+{
+  "globalRTPTarget": 0.96,
+  "stages": [
+    { "baseP": 0.55, "multiplier": 1.72 },
+    { "baseP": 0.40, "multiplier": 2.20 },
+    { "baseP": 0.28, "multiplier": 3.00 }
+  ],
+  "visualPadding": 0.18,
+  "stakeFactor": 0.15,
+  "stakeCap": 1000,
+  "maxBet": 10000
+}
+
+Multipliers tuning helper (server)
+
+Compute multipliers by solving for M = targetEV / P where targetEV is chosen so cumulative long-term RTP meets business requirements. Use small rounding to produce friendly UI numbers (1.5x, 2.0x etc).
+
+11 — Client animation & UX rules (developer notes)
+
+Immediate tactile feedback: On tap, instant micro-scale, sound — otherwise game feels laggy.
+
+Controlled reveal:
+
+After server response arrives, animate indicator quickly but smoothly to the server-designated final angle.
+
+Add short slow-motion near-miss (0.2–0.4s) on losses that are within a threshold epsilon < 3°.
+
+Gradual difficulty curve: visually communicate shrinking safe zone & rising multiplier.
+
+Satisfying success: confetti, glow ramp, short audio jingle; accelerate particle animations when multiplier is higher.
+
+Input lock while outcome animation runs to prevent out-of-sync calls.
+
+12 — Security & Integrity
+
+All gambling logic done server-side; client untrusted.
+
+Use secure authentication, signed requests, and TLS.
+
+Rate limit endpoints and detect bots or automated tapping patterns (impossible human cadence).
+
+Use tamper-evident logs; consider signed ledger entries for financial audit.
+
+13 — Testing plan
+
+Simulated players: run millions of rounds offline to measure RTP & variance.
+
+Edge case tests: max bet, slow network, reconnect, duplicated requests.
+
+A/B tests: measure engagement uplift vs revenue impact.
+
+Penetration tests: to ensure client cannot fabricate outcomes.
+
+14 — Example server pseudocode for Round lifecycle
+# start round
+POST /start -> createRound(playerId, bet)
+  roundId = db.insert({playerId, bet, stage:0, state:'running'})
+  displayed = ui.map(stage=0, bet)
+  return {roundId, displayed}
+
+# tap
+POST /tap -> handleTap(roundId, playerId):
+  round = db.get(roundId)
+  # compute server result
+  P, M = oddsEngine.get(round.stage, round.bet)
+  P = dynamicAdjust(P, round.bet, playerId)
+  r = rng.next()
+  win = r < P
+  payout = round.bet * M if win else 0
+  db.updateRound(roundId, win, payout)
+  # compute displayedProps to animate toward (safeAngle, nearMissHint)
+  displayedNext = ui.mapForOutcome(win, r, P)
+  return {win, payout, displayedNext}
+
+15 — Behavioral tricks (ethical note)
+
+These are proven UX patterns that increase engagement; use responsibly:
+
+Near-miss: animate loss to appear almost-win (sparingly).
+
+Variable ratio reward: unpredictable reward magnitudes encourage repeated plays.
+
+Micro-wins: small immediate positive feedback even for low payouts (e.g., small sparkles) helps retention.
+
+Important: include responsible-gaming features and avoid predatory settings.
+
+16 — Deliverables for your developer
+
+Backend:
+
+Odds engine, RNG service, ledger, admin dashboard, telemetry collector.
+
+Frontend:
+
+Pixel-perfect CSS/HTML design (conic/radial gradients + CSS animations), audio engine, websockets code for round flow.
+
+Ops:
+
+Monitoring, RT metrics, A/B test harness, config toggle for RTP.
+
+Docs:
+
+Unit tests for odds engine; simulation harness to verify RTP across millions of rounds.
+
+17 — Example configuration to produce ~96% RTP
+
+Stage EVs: [0.946, 0.88, 0.84] (these produce a favorable long-run house edge when multiplied by stage entrance probabilities and cashout behavior)
+
+Visual padding: 15–25% (safeAngleDisplayed > real P)
+
+StakeFactor: 0.12 (reduces P by up to 12% for big bets)

@@ -48,8 +48,20 @@ Preferred communication style: Simple, everyday language.
 - **Production Start**: `npm start` runs `node dist/index.cjs`
 - **Type Checking**: `npm run check` runs `tsc`
 
+### Color Rush Reactor — Server-Authoritative Architecture
+- **Server-side game engine**: `server/reactor-engine.ts` controls all outcomes via RNG + probability mapping
+- **Odds Engine**: 8 progressive stages with configured P (win probability) and M (multiplier): Stage 0 P=0.55/M=1.72 through Stage 7 P=0.08/M=10.00
+- **RTP**: Global target 96%, enforced via P*M < 1 at each stage
+- **Stake adjustment**: Probability reduced for big bets via `effectiveP = baseP * (1 - stakeFactor * min(1, bet/stakeCap))`
+- **Visual illusion**: Safe zone displayed with 18% visual padding (appears larger than actual probability)
+- **API endpoints**: POST /api/reactor/start, /api/reactor/tap, /api/reactor/cashout
+- **Near-miss**: Server detects near-misses using client angle proximity to safe zone edges
+- **Rate limiting**: In-memory per-session rate limiter (30 taps/min)
+- **In-memory round store**: Active rounds stored in Map with 10-minute cleanup
+- **Database schema**: `reactorRounds` table in PostgreSQL for audit/persistence (not yet wired for writes)
+
 ### Key Design Decisions
-1. **Client-side game logic**: All slot machine logic (RNG, payout calculations, balance management) runs in the browser via Zustand stores. There's no server-side game validation — this is a demo/entertainment app, not a real gambling platform.
+1. **Hybrid game logic**: Most games run client-side (slots, mines, dice, plinko). Color Rush Reactor uses server-authoritative outcomes to enforce house edge and RTP.
 2. **Shared schema directory**: The `shared/` directory contains code used by both client and server, primarily the database schema and types.
 3. **In-memory storage default**: The app starts with `MemStorage` to work without a database. When a database is needed, implement `DatabaseStorage` using Drizzle ORM and swap the export in `server/storage.ts`.
 4. **Component library**: Uses the shadcn/ui pattern where UI components are copied into `client/src/components/ui/` and can be customized directly.
