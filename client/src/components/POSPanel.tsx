@@ -562,25 +562,27 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
                     <td style={{ ...tdStyle, color: "#fff", fontWeight: 600, paddingLeft: `${14 + indent * 24}px` }}>
                       {isDistributor ? (
                         <span
-                          onClick={() => toggleDistributor(shop.id)}
-                          style={{ cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                          onClick={() => hasChildren && toggleDistributor(shop.id)}
+                          style={{ cursor: hasChildren ? "pointer" : "default", display: "inline-flex", alignItems: "center", gap: "6px" }}
                         >
-                          <span style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            width: "18px",
-                            height: "18px",
-                            borderRadius: "3px",
-                            background: "rgba(255,255,255,0.1)",
-                            border: "1px solid rgba(255,255,255,0.2)",
-                            fontSize: "12px",
-                            fontWeight: 700,
-                            color: "rgba(255,255,255,0.7)",
-                            flexShrink: 0,
-                          }}>
-                            {isExpanded ? "−" : "+"}
-                          </span>
+                          {hasChildren && (
+                            <span style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              width: "18px",
+                              height: "18px",
+                              borderRadius: "3px",
+                              background: "rgba(255,255,255,0.1)",
+                              border: "1px solid rgba(255,255,255,0.2)",
+                              fontSize: "12px",
+                              fontWeight: 700,
+                              color: "rgba(255,255,255,0.7)",
+                              flexShrink: 0,
+                            }}>
+                              {isExpanded ? "−" : "+"}
+                            </span>
+                          )}
                           {shop.login}
                         </span>
                       ) : (
