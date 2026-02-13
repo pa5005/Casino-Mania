@@ -90,14 +90,13 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
     const localBet = betAmount;
     const finalResult = parseFloat((Math.random() * 99.99).toFixed(2));
 
-    const totalSteps = 28;
+    const totalSteps = 16;
     let step = 0;
 
     const delays = Array.from({ length: totalSteps }, (_, i) => {
-      if (i < 8) return 40 + i * 5;
-      if (i < 16) return 80 + (i - 8) * 15;
-      if (i < 22) return 200 + (i - 16) * 40;
-      return 440 + (i - 22) * 80;
+      if (i < 6) return 50;
+      if (i < 10) return 70 + (i - 6) * 20;
+      return 150 + (i - 10) * 50;
     });
 
     const runStep = () => {
