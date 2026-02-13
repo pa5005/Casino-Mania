@@ -736,8 +736,8 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
 
   const topBarHeight = isRotatedMobile ? 16 : isMobile ? 18 : 50;
   const bottomControlsHeight = isRotatedMobile ? 30 : isMobile ? 34 : 90;
-  const frameBorderSpace = isRotatedMobile ? 18 : isMobile ? 22 : 50;
-  const framePadding = isRotatedMobile ? 28 : isMobile ? 34 : 50;
+  const frameBorderSpace = isRotatedMobile ? 12 : isMobile ? 16 : 30;
+  const framePadding = isRotatedMobile ? 22 : isMobile ? 28 : 40;
   const availableHeight = vh - topBarHeight - bottomControlsHeight - framePadding - frameBorderSpace;
   const maxSymFromHeight = Math.floor(availableHeight / ROW_COUNT);
 
@@ -1008,20 +1008,111 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           <div className="slot2d-reel-frame" style={{
             position: "relative",
           }}>
-            <img
-              src="/images/slots/custom-frame.png"
-              alt=""
-              style={{
-                position: "absolute",
-                top: isRotatedMobile ? "-18px" : isMobile ? "-22px" : "-44px",
-                left: isRotatedMobile ? "-20px" : isMobile ? "-24px" : "-48px",
-                width: `calc(100% + ${isRotatedMobile ? 40 : isMobile ? 48 : 96}px)`,
-                height: `calc(100% + ${isRotatedMobile ? 36 : isMobile ? 44 : 88}px)`,
-                objectFit: "fill",
-                pointerEvents: "none",
-                zIndex: 13,
-              }}
-            />
+            {(() => {
+              const fw = isRotatedMobile ? 10 : isMobile ? 12 : 20;
+              const cornerSize = isRotatedMobile ? 20 : isMobile ? 26 : 42;
+              return (
+                <>
+                  <div style={{
+                    position: "absolute",
+                    top: `-${fw}px`,
+                    left: `-${fw}px`,
+                    width: `calc(100% + ${fw * 2}px)`,
+                    height: `calc(100% + ${fw * 2}px)`,
+                    pointerEvents: "none",
+                    zIndex: 13,
+                    borderRadius: isRotatedMobile ? "6px" : isMobile ? "8px" : "12px",
+                    border: `${isRotatedMobile ? 2 : isMobile ? 3 : 4}px solid transparent`,
+                    borderImage: "linear-gradient(135deg, #ffd700, #b8860b, #ffd700, #daa520, #ffd700, #b8860b, #ffd700) 1",
+                    boxShadow: `
+                      0 0 ${fw}px rgba(255,215,0,0.4),
+                      0 0 ${fw * 2}px rgba(255,215,0,0.15),
+                      inset 0 0 ${fw}px rgba(255,215,0,0.2),
+                      inset 0 0 ${fw * 2}px rgba(139,0,0,0.15)
+                    `,
+                  }} />
+                  <div style={{
+                    position: "absolute",
+                    top: `-${fw + 1}px`,
+                    left: `-${fw + 1}px`,
+                    width: `calc(100% + ${(fw + 1) * 2}px)`,
+                    height: `calc(100% + ${(fw + 1) * 2}px)`,
+                    pointerEvents: "none",
+                    zIndex: 14,
+                    borderRadius: isRotatedMobile ? "7px" : isMobile ? "9px" : "13px",
+                    border: `${isRotatedMobile ? 1 : 2}px solid rgba(255,215,0,0.3)`,
+                  }} />
+                  <div style={{
+                    position: "absolute",
+                    top: `-${fw - 2}px`,
+                    left: `-${fw - 2}px`,
+                    width: `calc(100% + ${(fw - 2) * 2}px)`,
+                    height: `calc(100% + ${(fw - 2) * 2}px)`,
+                    pointerEvents: "none",
+                    zIndex: 14,
+                    borderRadius: isRotatedMobile ? "5px" : isMobile ? "7px" : "11px",
+                    border: `${isRotatedMobile ? 1 : 2}px solid rgba(255,215,0,0.2)`,
+                  }} />
+                  {[
+                    { top: `-${fw + 2}px`, left: `-${fw + 2}px`, transform: "rotate(0deg)" },
+                    { top: `-${fw + 2}px`, right: `-${fw + 2}px`, transform: "rotate(90deg)" },
+                    { bottom: `-${fw + 2}px`, right: `-${fw + 2}px`, transform: "rotate(180deg)" },
+                    { bottom: `-${fw + 2}px`, left: `-${fw + 2}px`, transform: "rotate(270deg)" },
+                  ].map((pos, i) => (
+                    <div key={`corner-${i}`} style={{
+                      position: "absolute",
+                      ...pos,
+                      width: `${cornerSize}px`,
+                      height: `${cornerSize}px`,
+                      pointerEvents: "none",
+                      zIndex: 15,
+                    }}>
+                      <svg viewBox="0 0 40 40" width="100%" height="100%">
+                        <defs>
+                          <linearGradient id={`cornerGrad${i}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor="#ffd700" />
+                            <stop offset="40%" stopColor="#b8860b" />
+                            <stop offset="60%" stopColor="#ffd700" />
+                            <stop offset="100%" stopColor="#daa520" />
+                          </linearGradient>
+                        </defs>
+                        <path d="M2,2 L14,2 Q8,4 6,6 Q4,8 2,14 Z" fill={`url(#cornerGrad${i})`} opacity="0.9" />
+                        <path d="M0,0 L18,0 Q10,3 7,7 Q3,10 0,18 Z" fill="none" stroke="#ffd700" strokeWidth="0.8" opacity="0.5" />
+                        <circle cx="4" cy="4" r="1.5" fill="#ffd700" opacity="0.7">
+                          <animate attributeName="opacity" values="0.5;1;0.5" dur="2s" begin={`${i * 0.5}s`} repeatCount="indefinite" />
+                        </circle>
+                      </svg>
+                    </div>
+                  ))}
+                  <div style={{
+                    position: "absolute",
+                    top: `-${fw}px`,
+                    left: "15%",
+                    width: "70%",
+                    height: `${isRotatedMobile ? 2 : isMobile ? 3 : 4}px`,
+                    background: "linear-gradient(90deg, transparent, rgba(255,215,0,0.6), rgba(255,180,0,0.9), rgba(255,215,0,0.6), transparent)",
+                    pointerEvents: "none",
+                    zIndex: 15,
+                    animation: "slot2d-frame-shimmer 3s ease-in-out infinite",
+                    borderRadius: "2px",
+                    boxShadow: "0 0 8px rgba(255,215,0,0.5)",
+                  }} />
+                  <div style={{
+                    position: "absolute",
+                    bottom: `-${fw}px`,
+                    left: "15%",
+                    width: "70%",
+                    height: `${isRotatedMobile ? 2 : isMobile ? 3 : 4}px`,
+                    background: "linear-gradient(90deg, transparent, rgba(255,215,0,0.6), rgba(255,180,0,0.9), rgba(255,215,0,0.6), transparent)",
+                    pointerEvents: "none",
+                    zIndex: 15,
+                    animation: "slot2d-frame-shimmer 3s ease-in-out infinite 1.5s",
+                    borderRadius: "2px",
+                    boxShadow: "0 0 8px rgba(255,215,0,0.5)",
+                  }} />
+                </>
+              );
+            })()}
             <div style={{
               position: "relative",
               zIndex: 1,
@@ -1779,6 +1870,10 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
           50% { opacity: 0.5; }
           90% { opacity: 0.3; }
           100% { transform: translateY(-110vh) rotate(360deg); opacity: 0; }
+        }
+        @keyframes slot2d-frame-shimmer {
+          0%, 100% { opacity: 0.3; transform: scaleX(0.6); }
+          50% { opacity: 1; transform: scaleX(1); }
         }
         @keyframes slot2d-shake {
           0%, 100% { transform: translate(0, 0); }
