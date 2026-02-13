@@ -1117,7 +1117,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   if (rm) {
     return (
       <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", fontFamily: "'Inter', sans-serif", transform: "translateZ(0)" }}>
-        <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.45)" }} />
+        <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.webp)", backgroundSize: "cover", backgroundPosition: "center top", filter: "brightness(0.4)" }} />
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.4) 50%, rgba(0,0,0,0.2) 100%)" }} />
         {renderBgEffects()}
         {showCashoutFlash && <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 70%)", zIndex: 40, pointerEvents: "none", animation: "cashoutFlash 1.5s ease-out forwards" }} />}
@@ -1138,7 +1138,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
 
   return (
     <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", fontFamily: "'Inter', sans-serif", transform: "translateZ(0)" }}>
-      <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.45)" }} />
+      <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.webp)", backgroundSize: "cover", backgroundPosition: "center top", filter: "brightness(0.4)" }} />
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.4) 50%, rgba(0,0,0,0.2) 100%)" }} />
       {renderBgEffects()}
       {showCashoutFlash && <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 70%)", zIndex: 40, pointerEvents: "none", animation: "cashoutFlash 1.5s ease-out forwards" }} />}
