@@ -4,6 +4,7 @@ import SoundManager from "./components/SoundManager";
 import Lobby from "./components/Lobby";
 import JackpotBar from "./components/JackpotBar";
 import { useAudio } from "./lib/stores/useAudio";
+import PinLogin from "./components/PinLogin";
 
 const SlotGame3DWrapper = lazy(() => import("./components/SlotGame3DWrapper"));
 const SlotGame2D = lazy(() => import("./components/SlotGame2D"));
@@ -496,6 +497,7 @@ function preloadGameAssets(
 }
 
 function App() {
+  const [casinoAccount, setCasinoAccount] = useState<{id: number; accountNumber: string; balance: number; username: string | null} | null>(null);
   const [screen, setScreen] = useState<Screen>("lobby");
   const [fadeOut, setFadeOut] = useState(false);
   const [fadeIn, setFadeIn] = useState(false);
@@ -606,6 +608,10 @@ function App() {
   }, []);
 
   const needsRotation = isMobileDevice && isPortraitMode;
+
+  if (!casinoAccount) {
+    return <PinLogin onLogin={setCasinoAccount} />;
+  }
 
   return (
     <>
