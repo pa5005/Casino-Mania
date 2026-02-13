@@ -61,15 +61,34 @@ interface SlotFlash {
   time: number;
 }
 
+interface FloatingWin {
+  id: number;
+  mult: number;
+  color: string;
+  startTime: number;
+}
+
+interface WinToast {
+  id: number;
+  amount: number;
+  isWin: boolean;
+  startTime: number;
+}
+
 const ROW_DURATION = 150;
 const SETTLE_DURATION = 250;
 const PEG_GLOW_DURATION = 300;
-const SLOT_FLASH_DURATION = 600;
+const SLOT_FLASH_DURATION = 1000;
 const TRAIL_LENGTH = 5;
+
+type AutoSpeed = "normal" | "fast" | "turbo";
+const AUTO_SPEEDS: Record<AutoSpeed, number> = { normal: 1000, fast: 500, turbo: 250 };
 
 export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
-  const { playHit, playSuccess, playWhoosh, playImpact, playWin, playBigWin, playCoinExplosion, playBetChange, playPegTick } = useAudio();
+  const isMuted = useAudio(s => s.isMuted);
+  const { playHit, playSuccess, playImpact, playWin, playBigWin, playCoinExplosion, playBetChange, playPegTick } = useAudio();
+  const playWhooshVariant = useAudio(s => s.playWhooshVariant);
 
   const [betAmount, setBetAmount] = useState(10);
   const [rows, setRows] = useState(16);
@@ -78,6 +97,16 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const [lastMult, setLastMult] = useState<number | null>(null);
   const [history, setHistory] = useState<{ mult: number; won: boolean }[]>([]);
   const [showWinFlash, setShowWinFlash] = useState(false);
+  const [shaking, setShaking] = useState(false);
+  const [floatingWins, setFloatingWins] = useState<FloatingWin[]>([]);
+  const [winToasts, setWinToasts] = useState<WinToast[]>([]);
+  const [nearMiss, setNearMiss] = useState(false);
+  const [streakDisplay, setStreakDisplay] = useState(0);
+  const [balancePulse, setBalancePulse] = useState(false);
+  const [mode, setMode] = useState<"Manual" | "Auto">("Manual");
+  const [autoSpeed, setAutoSpeed] = useState<AutoSpeed>("normal");
+  const [autoRunning, setAutoRunning] = useState(false);
+
   const ballIdRef = useRef(0);
   const animFrameRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -93,6 +122,11 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const pegSoundsPlayedRef = useRef<Set<string>>(new Set());
   const lastTickTimeRef = useRef(0);
   const particlesRef = useRef<Array<{x: number; y: number; vx: number; vy: number; life: number; maxLife: number; color: string; size: number}>>([]);
+  const streakRef = useRef(0);
+  const floatingIdRef = useRef(0);
+  const toastIdRef = useRef(0);
+  const autoIntervalRef = useRef<number | null>(null);
+  const hasUnmutedRef = useRef(false);
 
   const multipliers = useMemo(() => {
     return MULTIPLIER_TABLES[difficulty][rows] || MULTIPLIER_TABLES[difficulty][16];
@@ -147,15 +181,31 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       mountedRef.current = false;
       timeoutsRef.current.forEach(t => clearTimeout(t));
       timeoutsRef.current = [];
+      if (autoIntervalRef.current) clearInterval(autoIntervalRef.current);
     };
+  }, []);
+
+  const checkNearMiss = useCallback((finalSlot: number, mults: number[]) => {
+    const neighbors = [finalSlot - 1, finalSlot + 1];
+    for (const n of neighbors) {
+      if (n >= 0 && n < mults.length && mults[n] >= 10 && mults[finalSlot] < 10) {
+        return true;
+      }
+    }
+    return false;
   }, []);
 
   const dropBall = useCallback(() => {
     const currentBalance = useSlots.getState().balance;
     if (betAmount > currentBalance || betAmount <= 0) return;
 
+    if (!hasUnmutedRef.current && useAudio.getState().isMuted) {
+      useAudio.getState().toggleMute();
+      hasUnmutedRef.current = true;
+    }
+
     useSlots.setState(s => ({ balance: s.balance - betAmount }));
-    playWhoosh();
+    playWhooshVariant();
 
     const { path, finalSlot } = generatePath();
     const w = canvasSize.w;
@@ -195,13 +245,51 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       if (!mountedRef.current) return;
       useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
       playImpact();
+
+      if (mult >= 1) {
+        streakRef.current += 1;
+      } else {
+        streakRef.current = 0;
+      }
+      setStreakDisplay(streakRef.current);
+
+      const isNearMiss = checkNearMiss(finalSlot, multipliers);
+      if (isNearMiss) {
+        setNearMiss(true);
+        const nmTid = window.setTimeout(() => { if (mountedRef.current) setNearMiss(false); }, 1500);
+        timeoutsRef.current.push(nmTid);
+      }
+
+      const fId = floatingIdRef.current++;
+      setFloatingWins(prev => [...prev, { id: fId, mult, color: getMultiplierColor(mult), startTime: Date.now() }]);
+      const fTid = window.setTimeout(() => {
+        if (mountedRef.current) setFloatingWins(prev => prev.filter(f => f.id !== fId));
+      }, 1800);
+      timeoutsRef.current.push(fTid);
+
+      const tId = toastIdRef.current++;
+      const profit = winAmount - betAmount;
+      setWinToasts(prev => [...prev, { id: tId, amount: profit, isWin: profit >= 0, startTime: Date.now() }]);
+      const tTid = window.setTimeout(() => {
+        if (mountedRef.current) setWinToasts(prev => prev.filter(t => t.id !== tId));
+      }, 2000);
+      timeoutsRef.current.push(tTid);
+
+      if (profit >= 0) {
+        setBalancePulse(true);
+        const bTid = window.setTimeout(() => { if (mountedRef.current) setBalancePulse(false); }, 600);
+        timeoutsRef.current.push(bTid);
+      }
+
       if (mult >= 10) {
         const t1 = window.setTimeout(() => { if (mountedRef.current) { playCoinExplosion(); } }, 200);
         const t2 = window.setTimeout(() => { if (mountedRef.current) { playBigWin(); } }, 400);
         timeoutsRef.current.push(t1, t2);
         setShowWinFlash(true);
+        setShaking(true);
         const tid2 = window.setTimeout(() => { if (mountedRef.current) setShowWinFlash(false); }, 1500);
-        timeoutsRef.current.push(tid2);
+        const tid3 = window.setTimeout(() => { if (mountedRef.current) setShaking(false); }, 300);
+        timeoutsRef.current.push(tid2, tid3);
         for (let p = 0; p < 30; p++) {
           const angle = (Math.PI * 2 * p) / 30;
           const speed = 2 + Math.random() * 4;
@@ -233,6 +321,17 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         }
       } else if (mult >= 1) {
         playSuccess();
+        for (let p = 0; p < 5; p++) {
+          const angle = (Math.PI * 2 * p) / 5;
+          const speed = 1 + Math.random() * 2;
+          particlesRef.current.push({
+            x: newBall.landingX, y: newBall.landingY,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 1.5,
+            life: 30 + Math.random() * 15, maxLife: 30 + Math.random() * 15,
+            color: ["#ffd700", "#4caf50"][Math.floor(Math.random() * 2)],
+            size: 1.5 + Math.random() * 1.5,
+          });
+        }
       } else {
         playHit();
       }
@@ -252,7 +351,29 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       keysToRemove.forEach(k => pegSoundsPlayedRef.current.delete(k));
     }, totalDelay);
     timeoutsRef.current.push(tid);
-  }, [betAmount, rows, multipliers, generatePath, playHit, playSuccess, playWhoosh, playImpact, playWin, playBigWin, playCoinExplosion, canvasSize]);
+  }, [betAmount, rows, multipliers, generatePath, playHit, playSuccess, playWhooshVariant, playImpact, playWin, playBigWin, playCoinExplosion, canvasSize, checkNearMiss]);
+
+  useEffect(() => {
+    if (mode === "Auto" && autoRunning) {
+      const interval = AUTO_SPEEDS[autoSpeed];
+      autoIntervalRef.current = window.setInterval(() => {
+        const currentBalance = useSlots.getState().balance;
+        if (betAmount > currentBalance || betAmount <= 0) {
+          setAutoRunning(false);
+          return;
+        }
+        dropBall();
+      }, interval);
+      return () => {
+        if (autoIntervalRef.current) clearInterval(autoIntervalRef.current);
+      };
+    } else {
+      if (autoIntervalRef.current) {
+        clearInterval(autoIntervalRef.current);
+        autoIntervalRef.current = null;
+      }
+    }
+  }, [mode, autoRunning, autoSpeed, betAmount, dropBall]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -295,6 +416,18 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
 
       pegHitsRef.current = pegHitsRef.current.filter(ph => timestamp - ph.time < PEG_GLOW_DURATION);
       slotFlashesRef.current = slotFlashesRef.current.filter(sf => timestamp - sf.time < SLOT_FLASH_DURATION);
+
+      if (streakRef.current >= 5) {
+        if (Math.random() < 0.3) {
+          particlesRef.current.push({
+            x: Math.random() * w, y: -5,
+            vx: (Math.random() - 0.5) * 0.5, vy: 1 + Math.random() * 2,
+            life: 80 + Math.random() * 40, maxLife: 80 + Math.random() * 40,
+            color: ["#ffd700", "#ff6b35", "#e040fb", "#00e676"][Math.floor(Math.random() * 4)],
+            size: 1.5 + Math.random() * 2,
+          });
+        }
+      }
 
       const pegRadius = Math.max(3, Math.min(5, w / 120));
       const hitMap = new Map<string, number>();
@@ -385,7 +518,6 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         let bx = startX;
         let by = startY;
 
-        let currentRow = 0;
         let rowElapsed = clampedElapsed;
 
         for (let r = 0; r < totalRows; r++) {
@@ -413,11 +545,9 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
               bx += Math.sin(bounceT * Math.PI * 2) * 1.5 * (ball.path[r] === 0 ? -1 : 1);
             }
 
-            currentRow = r;
             break;
           }
           rowElapsed -= thisDur;
-          currentRow = r + 1;
         }
 
         if (clampedElapsed >= totalAnimTime) {
@@ -444,7 +574,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
             if (!pegSoundsPlayedRef.current.has(soundKey) && timestamp - lastTickTimeRef.current > 40) {
               pegSoundsPlayedRef.current.add(soundKey);
               lastTickTimeRef.current = timestamp;
-              playPegTick(completedRow - 1, ballRows);
+              playPegTick(completedRow - 1, ballRows, streakRef.current);
             }
           }
         }
@@ -538,7 +668,15 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         ctx.save();
         if (isFlashing && flashFade > 0) {
           ctx.shadowColor = color;
-          ctx.shadowBlur = 12 * flashFade;
+          ctx.shadowBlur = 25 * flashFade;
+
+          const pulseScale = 1 + Math.sin(flashFade * Math.PI * 3) * 0.15 * flashFade;
+          const outerGlow = ctx.createRadialGradient(centerX, slotY + slotH / 2, 0, centerX, slotY + slotH / 2, slotW);
+          outerGlow.addColorStop(0, `${color}${Math.floor(flashFade * 60).toString(16).padStart(2, '0')}`);
+          outerGlow.addColorStop(1, "transparent");
+          ctx.fillStyle = outerGlow;
+          ctx.fillRect(sx - 10, slotY - 10, slotW + 20, slotH + 20);
+          void pulseScale;
         }
 
         const radius = 3;
@@ -563,7 +701,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
           const r2 = parseInt(color.slice(1, 3), 16);
           const g = parseInt(color.slice(3, 5), 16);
           const b = parseInt(color.slice(5, 7), 16);
-          const brighten = Math.floor(flashFade * 80);
+          const brighten = Math.floor(flashFade * 120);
           fillColor = `rgb(${Math.min(255, r2 + brighten)}, ${Math.min(255, g + brighten)}, ${Math.min(255, b + brighten)})`;
         }
         ctx.fillStyle = fillColor;
@@ -591,7 +729,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         ctx.shadowColor = p.color;
         ctx.shadowBlur = 6;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, Math.max(0.1, p.size * alpha), 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
         ctx.restore();
@@ -616,8 +754,8 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     return () => window.removeEventListener("resize", handle);
   }, []);
 
-  const isMobile = vw < 768;
-  const isRotatedMobile = isMobile && vw > vh;
+  const isMobileView = vw < 768;
+  const isRotatedMobile = isMobileView && vw > vh;
 
   const bgParticles = useMemo(() => Array.from({ length: 15 }).map(() => ({
     left: Math.random() * 100,
@@ -627,6 +765,10 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     driftX: -20 + Math.random() * 40,
     color: ["#ffd700", "#ff69b4", "#8a2be2", "#4a9eff"][Math.floor(Math.random() * 4)],
   })), []);
+
+  const toggleSound = useCallback(() => {
+    useAudio.getState().toggleMute();
+  }, []);
 
   return (
     <div style={{
@@ -638,6 +780,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
+      animation: shaking ? "plinkoShake 0.3s ease-out" : "none",
     }}>
       {bgParticles.map((p, i) => (
         <div key={i} style={{
@@ -665,18 +808,124 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         zIndex: 0,
       }} />
 
+      {streakDisplay >= 3 && (
+        <div style={{
+          position: "absolute",
+          top: "50%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
+          zIndex: 30,
+          pointerEvents: "none",
+          animation: "plinkoStreakPulse 1s ease-in-out infinite",
+          textAlign: "center",
+        }}>
+          <div style={{
+            fontSize: streakDisplay >= 5 ? "32px" : "24px",
+            fontWeight: 900,
+            color: streakDisplay >= 5 ? "#ff4444" : "#ff8800",
+            textShadow: streakDisplay >= 5
+              ? "0 0 30px #ff4444, 0 0 60px #ff0000, 0 0 90px #ff4444"
+              : "0 0 20px #ff8800, 0 0 40px #ff6600",
+            letterSpacing: "2px",
+          }}>
+            {streakDisplay >= 5 ? "🔥🔥 ON FIRE!" : "🔥 HOT STREAK!"}
+          </div>
+          <div style={{
+            fontSize: "16px",
+            fontWeight: 700,
+            color: "#ffd700",
+            marginTop: "4px",
+            textShadow: "0 0 10px rgba(255,215,0,0.5)",
+          }}>
+            {streakDisplay}× Streak
+          </div>
+        </div>
+      )}
+
+      {nearMiss && (
+        <div style={{
+          position: "absolute",
+          top: "40%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
+          zIndex: 30,
+          pointerEvents: "none",
+          animation: "plinkoNearMiss 1.5s ease-out forwards",
+        }}>
+          <div style={{
+            fontSize: "28px",
+            fontWeight: 900,
+            color: "#ff9800",
+            textShadow: "0 0 20px rgba(255,152,0,0.8), 0 0 40px rgba(255,152,0,0.4)",
+            letterSpacing: "3px",
+          }}>
+            SO CLOSE!
+          </div>
+        </div>
+      )}
+
+      {floatingWins.map(fw => (
+        <div key={fw.id} style={{
+          position: "absolute",
+          top: "45%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
+          zIndex: 25,
+          pointerEvents: "none",
+          animation: fw.mult >= 10 ? "plinkoFloatBig 1.8s ease-out forwards" : "plinkoFloat 1.8s ease-out forwards",
+        }}>
+          <div style={{
+            fontSize: fw.mult >= 10 ? "56px" : "36px",
+            fontWeight: 900,
+            color: fw.color,
+            textShadow: fw.mult >= 10
+              ? `0 0 30px ${fw.color}, 0 0 60px ${fw.color}, 0 0 90px ${fw.color}`
+              : `0 0 15px ${fw.color}`,
+          }}>
+            {fw.mult}×!
+          </div>
+        </div>
+      ))}
+
+      <div style={{
+        position: "fixed",
+        bottom: "20px",
+        right: "20px",
+        zIndex: 50,
+        display: "flex",
+        flexDirection: "column",
+        gap: "6px",
+        pointerEvents: "none",
+      }}>
+        {winToasts.map(toast => (
+          <div key={toast.id} style={{
+            animation: "plinkoToastSlide 2s ease-out forwards",
+            padding: toast.isWin ? "8px 16px" : "6px 12px",
+            borderRadius: "10px",
+            background: toast.isWin ? "rgba(46,204,113,0.9)" : "rgba(231,76,60,0.5)",
+            color: "#fff",
+            fontWeight: 800,
+            fontSize: toast.isWin ? "16px" : "12px",
+            boxShadow: toast.isWin ? "0 4px 20px rgba(46,204,113,0.4)" : "none",
+            whiteSpace: "nowrap",
+          }}>
+            {toast.amount >= 0 ? "+" : "-"}${Math.abs(toast.amount).toFixed(2)}
+          </div>
+        ))}
+      </div>
+
       <div style={{
         position: "relative",
         zIndex: 10,
         flex: 1,
         display: "flex",
-        flexDirection: isRotatedMobile ? "row" : isMobile ? "column" : "row",
-        padding: isRotatedMobile ? "6px" : isMobile ? "8px" : "16px",
-        gap: isRotatedMobile ? "6px" : isMobile ? "8px" : "16px",
+        flexDirection: isRotatedMobile ? "row" : isMobileView ? "column" : "row",
+        padding: isRotatedMobile ? "6px" : isMobileView ? "8px" : "16px",
+        gap: isRotatedMobile ? "6px" : isMobileView ? "8px" : "16px",
         minHeight: 0,
       }}>
         <div style={{
-          width: isRotatedMobile ? "220px" : isMobile ? "100%" : "260px",
+          width: isRotatedMobile ? "220px" : isMobileView ? "100%" : "260px",
           flexShrink: 0,
           display: "flex",
           flexDirection: "column",
@@ -693,35 +942,66 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
               border: "1px solid rgba(255,255,255,0.15)",
               borderRadius: "10px",
               color: "#fff",
-              padding: isMobile ? "10px 18px" : "8px 16px",
-              fontSize: isMobile ? "16px" : "14px",
+              padding: isMobileView ? "10px 18px" : "8px 16px",
+              fontSize: isMobileView ? "16px" : "14px",
               cursor: "pointer",
               display: "flex",
               alignItems: "center",
               gap: "8px",
-              minHeight: isMobile ? "44px" : "auto",
+              minHeight: isMobileView ? "44px" : "auto",
             }}>
-              <span style={{ fontSize: isMobile ? "22px" : "18px", lineHeight: 1 }}>&#8592;</span>
+              <span style={{ fontSize: isMobileView ? "22px" : "18px", lineHeight: 1 }}>&#8592;</span>
               <span style={{ fontWeight: 600 }}>Lobby</span>
             </button>
 
-            <div style={{
-              background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
-              border: "1px solid rgba(255,215,0,0.4)",
-              borderRadius: "20px",
-              padding: "6px 14px",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
-            }}>
-              <span style={{ fontSize: "14px" }}>💰</span>
-              <span style={{
-                color: "#ffd700",
-                fontWeight: 700,
-                fontSize: isRotatedMobile ? "12px" : "14px",
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <button onClick={toggleSound} style={{
+                background: "rgba(255,255,255,0.08)",
+                border: "1px solid rgba(255,255,255,0.15)",
+                borderRadius: "10px",
+                color: "#fff",
+                padding: "6px 10px",
+                fontSize: "18px",
+                cursor: "pointer",
+                lineHeight: 1,
               }}>
-                ${balance.toFixed(2)}
-              </span>
+                {isMuted ? "🔇" : "🔊"}
+              </button>
+
+              {streakDisplay >= 2 && (
+                <div style={{
+                  background: streakDisplay >= 5 ? "rgba(255,68,68,0.3)" : "rgba(255,136,0,0.2)",
+                  border: streakDisplay >= 5 ? "1px solid rgba(255,68,68,0.6)" : "1px solid rgba(255,136,0,0.4)",
+                  borderRadius: "12px",
+                  padding: "4px 10px",
+                  fontSize: "12px",
+                  fontWeight: 800,
+                  color: streakDisplay >= 5 ? "#ff4444" : "#ff8800",
+                  animation: streakDisplay >= 3 ? "plinkoStreakBadge 0.5s ease-in-out infinite alternate" : "none",
+                }}>
+                  🔥 {streakDisplay}
+                </div>
+              )}
+
+              <div style={{
+                background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
+                border: "1px solid rgba(255,215,0,0.4)",
+                borderRadius: "20px",
+                padding: "6px 14px",
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                animation: balancePulse ? "plinkoBalancePulse 0.6s ease-out" : "none",
+              }}>
+                <span style={{ fontSize: "14px" }}>💰</span>
+                <span style={{
+                  color: "#ffd700",
+                  fontWeight: 700,
+                  fontSize: isRotatedMobile ? "12px" : "14px",
+                }}>
+                  ${balance.toFixed(2)}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -743,8 +1023,8 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
               padding: "3px",
               border: "1px solid rgba(138,43,226,0.2)",
             }}>
-              {(["Manual", "Auto"] as const).map(mode => (
-                <button key={mode} style={{
+              {(["Manual", "Auto"] as const).map(m => (
+                <button key={m} onClick={() => { setMode(m); if (m === "Manual") setAutoRunning(false); }} style={{
                   flex: 1,
                   padding: "8px",
                   borderRadius: "6px",
@@ -752,14 +1032,40 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                   fontSize: "12px",
                   fontWeight: 700,
                   cursor: "pointer",
-                  color: mode === "Manual" ? "#fff" : "rgba(255,255,255,0.5)",
-                  background: mode === "Manual" ? "linear-gradient(135deg, #8a2be2, #6c3ce7)" : "transparent",
+                  color: mode === m ? "#fff" : "rgba(255,255,255,0.5)",
+                  background: mode === m ? "linear-gradient(135deg, #8a2be2, #6c3ce7)" : "transparent",
                   transition: "all 0.2s ease",
                 }}>
-                  {mode}
+                  {m}
                 </button>
               ))}
             </div>
+
+            {mode === "Auto" && (
+              <div>
+                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "11px", marginBottom: "4px", fontWeight: 600 }}>
+                  Speed
+                </div>
+                <div style={{ display: "flex", gap: "4px" }}>
+                  {(["normal", "fast", "turbo"] as AutoSpeed[]).map(sp => (
+                    <button key={sp} onClick={() => setAutoSpeed(sp)} style={{
+                      flex: 1,
+                      padding: "6px",
+                      borderRadius: "6px",
+                      border: autoSpeed === sp ? "1px solid rgba(255,215,0,0.5)" : "1px solid rgba(138,43,226,0.2)",
+                      background: autoSpeed === sp ? "rgba(255,215,0,0.15)" : "rgba(0,0,0,0.3)",
+                      color: autoSpeed === sp ? "#ffd700" : "rgba(255,255,255,0.6)",
+                      fontSize: "10px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      textTransform: "capitalize",
+                    }}>
+                      {sp}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div>
               <div style={{ color: "rgba(255,255,255,0.5)", fontSize: "11px", marginBottom: "4px", fontWeight: 600 }}>
@@ -852,28 +1158,55 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
               </div>
             </div>
 
-            <button onClick={dropBall} disabled={betAmount > balance || betAmount <= 0} style={{
-              width: "100%",
-              padding: isRotatedMobile ? "12px" : "14px",
-              borderRadius: "10px",
-              border: "none",
-              backgroundImage: betAmount > balance
-                ? "none"
-                : "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)",
-              backgroundColor: betAmount > balance ? "rgba(100,100,100,0.3)" : undefined,
-              backgroundSize: "200% 100%",
-              animation: betAmount <= balance ? "plinkoBtnShimmer 3s linear infinite" : "none",
-              color: betAmount > balance ? "rgba(255,255,255,0.4)" : "#1a0533",
-              fontSize: "16px",
-              fontWeight: 900,
-              cursor: betAmount > balance ? "not-allowed" : "pointer",
-              letterSpacing: "1px",
-              textTransform: "uppercase",
-              boxShadow: betAmount <= balance ? "0 4px 20px rgba(255,215,0,0.3)" : "none",
-              transition: "all 0.3s ease",
-            }}>
-              🎱 Drop Ball
-            </button>
+            {mode === "Manual" ? (
+              <button onClick={dropBall} disabled={betAmount > balance || betAmount <= 0} className="plinko-drop-btn" style={{
+                width: "100%",
+                padding: isRotatedMobile ? "12px" : "14px",
+                borderRadius: "10px",
+                border: "none",
+                backgroundImage: betAmount > balance
+                  ? "none"
+                  : "linear-gradient(135deg, #ffd700, #ff8c00, #ffd700)",
+                backgroundColor: betAmount > balance ? "rgba(100,100,100,0.3)" : undefined,
+                backgroundSize: "200% 100%",
+                animation: betAmount <= balance ? "plinkoBtnShimmer 3s linear infinite" : "none",
+                color: betAmount > balance ? "rgba(255,255,255,0.4)" : "#1a0533",
+                fontSize: "16px",
+                fontWeight: 900,
+                cursor: betAmount > balance ? "not-allowed" : "pointer",
+                letterSpacing: "1px",
+                textTransform: "uppercase",
+                boxShadow: betAmount <= balance ? "0 4px 20px rgba(255,215,0,0.3)" : "none",
+                transition: "transform 0.1s ease, box-shadow 0.1s ease",
+              }}>
+                🎱 Drop Ball
+              </button>
+            ) : (
+              <button onClick={() => setAutoRunning(!autoRunning)} className="plinko-drop-btn" style={{
+                width: "100%",
+                padding: isRotatedMobile ? "12px" : "14px",
+                borderRadius: "10px",
+                border: "none",
+                backgroundImage: autoRunning
+                  ? "linear-gradient(135deg, #e74c3c, #c0392b, #e74c3c)"
+                  : betAmount > balance
+                    ? "none"
+                    : "linear-gradient(135deg, #2ecc71, #27ae60, #2ecc71)",
+                backgroundColor: (!autoRunning && betAmount > balance) ? "rgba(100,100,100,0.3)" : undefined,
+                backgroundSize: "200% 100%",
+                animation: !autoRunning && betAmount <= balance ? "plinkoBtnShimmer 3s linear infinite" : "none",
+                color: autoRunning ? "#fff" : (betAmount > balance ? "rgba(255,255,255,0.4)" : "#1a0533"),
+                fontSize: "16px",
+                fontWeight: 900,
+                cursor: (!autoRunning && betAmount > balance) ? "not-allowed" : "pointer",
+                letterSpacing: "1px",
+                textTransform: "uppercase",
+                boxShadow: autoRunning ? "0 4px 20px rgba(231,76,60,0.3)" : "0 4px 20px rgba(46,204,113,0.3)",
+                transition: "transform 0.1s ease, box-shadow 0.1s ease",
+              }}>
+                {autoRunning ? "⏹ STOP" : "▶ START AUTO"}
+              </button>
+            )}
 
             {lastMult !== null && (
               <div style={{
@@ -978,6 +1311,58 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         @keyframes plinkoBtnShimmer {
           0% { background-position: 0% 50%; }
           100% { background-position: 200% 50%; }
+        }
+        @keyframes plinkoShake {
+          0% { transform: translate(0, 0); }
+          15% { transform: translate(-6px, 3px); }
+          30% { transform: translate(5px, -4px); }
+          45% { transform: translate(-4px, 2px); }
+          60% { transform: translate(3px, -2px); }
+          75% { transform: translate(-2px, 1px); }
+          100% { transform: translate(0, 0); }
+        }
+        @keyframes plinkoStreakPulse {
+          0%, 100% { opacity: 0.7; transform: translate(-50%, -50%) scale(1); }
+          50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+        }
+        @keyframes plinkoStreakBadge {
+          0% { transform: scale(1); }
+          100% { transform: scale(1.1); }
+        }
+        @keyframes plinkoNearMiss {
+          0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+          20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+          40% { transform: translate(-50%, -50%) scale(1); }
+          80% { opacity: 1; }
+          100% { opacity: 0; transform: translate(-50%, -60%) scale(0.8); }
+        }
+        @keyframes plinkoFloat {
+          0% { opacity: 0; transform: translate(-50%, -50%) scale(0); }
+          15% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+          30% { transform: translate(-50%, -50%) scale(1); }
+          70% { opacity: 1; }
+          100% { opacity: 0; transform: translate(-50%, -120%) scale(0.6); }
+        }
+        @keyframes plinkoFloatBig {
+          0% { opacity: 0; transform: translate(-50%, -50%) scale(0); }
+          10% { opacity: 1; transform: translate(-50%, -50%) scale(1.4); }
+          25% { transform: translate(-50%, -50%) scale(1); }
+          60% { opacity: 1; }
+          100% { opacity: 0; transform: translate(-50%, -150%) scale(0.5); }
+        }
+        @keyframes plinkoToastSlide {
+          0% { opacity: 0; transform: translateY(20px); }
+          15% { opacity: 1; transform: translateY(0); }
+          80% { opacity: 1; transform: translateY(0); }
+          100% { opacity: 0; transform: translateY(-10px); }
+        }
+        @keyframes plinkoBalancePulse {
+          0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,215,0,0.4); }
+          50% { transform: scale(1.08); box-shadow: 0 0 15px 3px rgba(255,215,0,0.3); }
+          100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,215,0,0); }
+        }
+        .plinko-drop-btn:active {
+          transform: scale(0.95) !important;
         }
         input[type="number"]::-webkit-inner-spin-button,
         input[type="number"]::-webkit-outer-spin-button {

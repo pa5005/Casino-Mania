@@ -103,7 +103,8 @@ interface AudioState {
   playBetChange: () => void;
   playWhoosh: () => void;
   playCoinExplosion: () => void;
-  playPegTick: (row: number, totalRows: number) => void;
+  playPegTick: (row: number, totalRows: number, streakCount?: number) => void;
+  playWhooshVariant: () => void;
 }
 
 export const useAudio = create<AudioState>((set, get) => ({
@@ -209,23 +210,75 @@ export const useAudio = create<AudioState>((set, get) => ({
     playBuffer(SOUNDS.coinExplosion, 0.6, isMuted);
   },
 
-  playPegTick: (row: number, totalRows: number) => {
+  playPegTick: (row: number, totalRows: number, streakCount?: number) => {
     const { isMuted } = get();
     if (isMuted) return;
     try {
       const ctx = getAudioContext();
-      const osc = ctx.createOscillator();
+      const streakBonus = (streakCount && streakCount >= 3) ? (streakCount - 2) * 50 : 0;
+      const baseFreq = 800 + (row / totalRows) * 1200 + streakBonus;
+      const variation = 1 + (Math.random() - 0.5) * 0.08;
+      const freq = baseFreq * variation;
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
       const gain = ctx.createGain();
-      const baseFreq = 800 + (row / totalRows) * 1200;
-      osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, ctx.currentTime + 0.03);
-      osc.type = "sine";
-      gain.gain.setValueAtTime(0.08, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
-      osc.connect(gain);
+
+      osc1.type = "sine";
+      osc1.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc1.frequency.exponentialRampToValueAtTime(freq * 0.7, ctx.currentTime + 0.12);
+
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(freq * 4, ctx.currentTime);
+      osc2.frequency.exponentialRampToValueAtTime(freq * 2, ctx.currentTime + 0.04);
+
+      const gain2 = ctx.createGain();
+      gain2.gain.setValueAtTime(0.03, ctx.currentTime);
+      gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+      osc1.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(ctx.currentTime);
-      osc.stop(ctx.currentTime + 0.06);
+
+      osc1.start(ctx.currentTime);
+      osc1.stop(ctx.currentTime + 0.12);
+      osc2.start(ctx.currentTime);
+      osc2.stop(ctx.currentTime + 0.04);
     } catch {}
+  },
+
+  playWhooshVariant: () => {
+    const { isMuted } = get();
+    if (isMuted) return;
+    const rate = 0.9 + Math.random() * 0.2;
+    const buf = bufferCache.get(SOUNDS.whoosh);
+    if (!buf) {
+      loadBuffer(SOUNDS.whoosh).then(loaded => {
+        if (loaded) {
+          const ctx = getAudioContext();
+          const source = ctx.createBufferSource();
+          source.buffer = loaded;
+          source.playbackRate.value = rate;
+          const g = ctx.createGain();
+          g.gain.value = 0.5;
+          source.connect(g);
+          g.connect(ctx.destination);
+          source.start(0);
+        }
+      });
+      return;
+    }
+    const ctx = getAudioContext();
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    source.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = 0.5;
+    source.connect(g);
+    g.connect(ctx.destination);
+    source.start(0);
   },
 }));
