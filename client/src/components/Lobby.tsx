@@ -43,9 +43,19 @@ const BOTTOM_FEATURES = [
   { icon: "🍀", label: "LUCKY STREAK" },
 ];
 
-function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => void; index: number }) {
+function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; onPlay: () => void; index: number; playerCount: number }) {
   const [hover, setHover] = useState(false);
   const [visible, setVisible] = useState(false);
+
+  const sparkles = useMemo(() => {
+    return Array.from({ length: 4 }, (_, i) => ({
+      top: `${10 + Math.random() * 80}%`,
+      left: `${10 + Math.random() * 80}%`,
+      size: 3 + Math.random() * 3,
+      delay: i * 0.3,
+      duration: 0.8 + Math.random() * 0.6,
+    }));
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setVisible(true), 100 + index * 80);
@@ -95,6 +105,22 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
             backgroundSize: "200% 200%",
           }} />
         )}
+
+        {hover && game.playable && sparkles.map((sp, i) => (
+          <div key={i} style={{
+            position: "absolute",
+            top: sp.top,
+            left: sp.left,
+            width: `${sp.size}px`,
+            height: `${sp.size}px`,
+            background: "radial-gradient(circle, #fff, #FFD700)",
+            borderRadius: "50%",
+            boxShadow: "0 0 6px #FFD700, 0 0 12px rgba(255,215,0,0.5)",
+            animation: `cardSparkle ${sp.duration}s ease-in-out ${sp.delay}s infinite`,
+            pointerEvents: "none",
+            zIndex: 5,
+          }} />
+        ))}
 
         {game.tag && (
           <div style={{
@@ -152,6 +178,25 @@ function GameCardItem({ game, onPlay, index }: { game: GameCard; onPlay: () => v
             {game.title}
           </div>
         </div>
+
+        <div style={{
+          position: "absolute",
+          bottom: "6px",
+          left: "6px",
+          display: "flex",
+          alignItems: "center",
+          gap: "3px",
+          background: "rgba(0,0,0,0.6)",
+          backdropFilter: "blur(4px)",
+          borderRadius: "10px",
+          padding: "2px 7px",
+          border: "1px solid rgba(255,140,0,0.2)",
+          zIndex: 3,
+        }}>
+          <span style={{ fontSize: "8px" }}>🔥</span>
+          <span style={{ color: "#FFD700", fontSize: "8px", fontWeight: "bold" }}>{playerCount}</span>
+          <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "7px" }}>playing</span>
+        </div>
       </div>
     </div>
   );
@@ -166,6 +211,87 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
   const [canScrollRight, setCanScrollRight] = useState(true);
   const [musicMuted, setMusicMuted] = useState(false);
   const [topBarReady, setTopBarReady] = useState(false);
+
+  const [onlinePlayers, setOnlinePlayers] = useState(() => Math.floor(2500 + Math.random() * 1000));
+  const [toastWin, setToastWin] = useState<{ player: string; amount: string; game: string; visible: boolean } | null>(null);
+
+  const particles = useMemo(() => {
+    const colors = ["#FFD700", "#8a2be2", "#00bfff", "#ff00ff", "#FFD700", "#00bfff"];
+    return Array.from({ length: 28 }, () => ({
+      left: Math.random() * 100,
+      size: 2 + Math.random() * 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      duration: 8 + Math.random() * 12,
+      delay: Math.random() * 10,
+      drift: -20 + Math.random() * 40,
+      opacity: 0.3 + Math.random() * 0.5,
+    }));
+  }, []);
+
+  const lightRays = useMemo(() => [
+    { left: "15%", width: "1.5%", color: "rgba(138,43,226,0.06)", skew: -8, duration: 6, delay: 0 },
+    { left: "35%", width: "2%", color: "rgba(0,191,255,0.05)", skew: 5, duration: 8, delay: 1.5 },
+    { left: "55%", width: "1%", color: "rgba(255,215,0,0.04)", skew: -3, duration: 7, delay: 3 },
+    { left: "75%", width: "2.5%", color: "rgba(255,105,180,0.05)", skew: 6, duration: 9, delay: 2 },
+    { left: "90%", width: "1.5%", color: "rgba(138,43,226,0.04)", skew: -5, duration: 10, delay: 4 },
+  ], []);
+
+  const glowOrbs = useMemo(() => [
+    { size: 350, color: "rgba(138,43,226,0.06)", x: 20, y: 30, duration: 20 },
+    { size: 280, color: "rgba(0,191,255,0.04)", x: 70, y: 60, duration: 25 },
+    { size: 220, color: "rgba(255,0,255,0.03)", x: 50, y: 20, duration: 18 },
+  ], []);
+
+  const gameNames = useMemo(() => GAMES.map(g => g.title), []);
+
+  const winTickerEntries = useMemo(() => {
+    return Array.from({ length: 18 }, () => {
+      const playerNum = String(Math.floor(1000 + Math.random() * 9000));
+      const amount = (1.5 + Math.random() * 498.5).toFixed(2);
+      const gameName = gameNames[Math.floor(Math.random() * gameNames.length)];
+      return `🎉 Player_${playerNum} won $${amount} on ${gameName}`;
+    });
+  }, [gameNames]);
+
+  const playerCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    GAMES.forEach(g => {
+      counts[g.id] = g.playable
+        ? Math.floor(50 + Math.random() * 150)
+        : Math.floor(15 + Math.random() * 25);
+    });
+    return counts;
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setOnlinePlayers(prev => {
+        const change = Math.floor(-5 + Math.random() * 11);
+        return Math.max(2400, Math.min(3600, prev + change));
+      });
+    }, 3000 + Math.random() * 2000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const scheduleToast = () => {
+      const delay = 8000 + Math.random() * 7000;
+      return setTimeout(() => {
+        const playerNum = String(Math.floor(1000 + Math.random() * 9000));
+        const amount = (10 + Math.random() * 490).toFixed(2);
+        const gameName = gameNames[Math.floor(Math.random() * gameNames.length)];
+        setToastWin({ player: `Player_${playerNum}`, amount, game: gameName, visible: true });
+        setTimeout(() => {
+          setToastWin(prev => prev ? { ...prev, visible: false } : null);
+          setTimeout(() => setToastWin(null), 500);
+        }, 4000);
+        const next = scheduleToast();
+        timerRef = next;
+      }, delay);
+    };
+    let timerRef = scheduleToast();
+    return () => clearTimeout(timerRef);
+  }, [gameNames]);
 
   useEffect(() => {
     const audio = new Audio("/sounds/lobby-music.mp3");
@@ -233,13 +359,17 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
     return `${activeCategory} GAMES`;
   }, [activeCategory]);
 
+  const tickerText = useMemo(() => {
+    return winTickerEntries.join("   ✦   ");
+  }, [winTickerEntries]);
+
   return (
     <div style={{
       width: "100%",
       height: "100%",
       position: "relative",
       overflow: "hidden",
-      background: "linear-gradient(135deg, #050510 0%, #0a0a2e 50%, #0d0520 100%)",
+      background: "#050510",
       fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
@@ -247,9 +377,70 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
+        background: "linear-gradient(135deg, #050510 0%, #0a0a2e 50%, #0d0520 100%)",
+        animation: "bgShift 12s ease-in-out infinite alternate",
+        backgroundSize: "400% 400%",
+        pointerEvents: "none",
+        zIndex: 0,
+      }} />
+
+      <div style={{
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
         background: "radial-gradient(ellipse at 30% 20%, rgba(138,43,226,0.08) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(0,191,255,0.05) 0%, transparent 50%)",
         pointerEvents: "none",
+        zIndex: 1,
       }} />
+
+      {particles.map((p, i) => (
+        <div key={`particle-${i}`} style={{
+          position: "absolute",
+          bottom: "-10px",
+          left: `${p.left}%`,
+          width: `${p.size}px`,
+          height: `${p.size}px`,
+          borderRadius: "50%",
+          background: p.color,
+          opacity: p.opacity,
+          boxShadow: `0 0 ${p.size * 2}px ${p.color}`,
+          animation: `particleFloat ${p.duration}s linear ${p.delay}s infinite`,
+          zIndex: 2,
+          pointerEvents: "none",
+          ["--drift" as string]: `${p.drift}px`,
+        }} />
+      ))}
+
+      {lightRays.map((ray, i) => (
+        <div key={`ray-${i}`} style={{
+          position: "absolute",
+          top: 0,
+          left: ray.left,
+          width: ray.width,
+          height: "100%",
+          background: `linear-gradient(180deg, transparent 0%, ${ray.color} 30%, ${ray.color} 70%, transparent 100%)`,
+          transform: `skewX(${ray.skew}deg)`,
+          animation: `lightRayPulse ${ray.duration}s ease-in-out ${ray.delay}s infinite`,
+          zIndex: 2,
+          pointerEvents: "none",
+        }} />
+      ))}
+
+      {glowOrbs.map((orb, i) => (
+        <div key={`orb-${i}`} style={{
+          position: "absolute",
+          left: `${orb.x}%`,
+          top: `${orb.y}%`,
+          width: `${orb.size}px`,
+          height: `${orb.size}px`,
+          borderRadius: "50%",
+          background: orb.color,
+          filter: `blur(${orb.size / 3}px)`,
+          animation: `orbFloat${i} ${orb.duration}s ease-in-out infinite alternate`,
+          zIndex: 2,
+          pointerEvents: "none",
+          transform: "translate(-50%, -50%)",
+        }} />
+      ))}
 
       <div style={{
         position: "absolute",
@@ -260,7 +451,18 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
         background: "linear-gradient(90deg, transparent, #ff00ff, #8a2be2, #ff00ff, transparent)",
         boxShadow: "0 0 10px #ff00ff, 0 0 20px rgba(255,0,255,0.4)",
         zIndex: 50,
-      }} />
+        overflow: "hidden",
+      }}>
+        <div style={{
+          position: "absolute",
+          top: 0,
+          left: "-20%",
+          width: "20%",
+          height: "100%",
+          background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.9), transparent)",
+          animation: "neonShimmer 3s linear infinite",
+        }} />
+      </div>
 
       <div style={{
         position: "relative",
@@ -337,6 +539,31 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
               <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "7px", fontWeight: "bold", letterSpacing: "1px" }}>ENTRIES</span>
               <span style={{ color: "#FFD700", fontSize: "12px", fontWeight: "bold" }}>1,000</span>
+            </div>
+          </div>
+
+          <div style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "5px",
+            background: "rgba(46,204,113,0.08)",
+            border: "1px solid rgba(46,204,113,0.2)",
+            borderRadius: "16px",
+            padding: "4px 10px",
+          }}>
+            <div style={{
+              width: "7px",
+              height: "7px",
+              borderRadius: "50%",
+              background: "#2ecc71",
+              boxShadow: "0 0 6px #2ecc71, 0 0 12px rgba(46,204,113,0.4)",
+              animation: "onlinePulse 2s ease-in-out infinite",
+            }} />
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "6px", fontWeight: "bold", letterSpacing: "1px" }}>ONLINE</span>
+              <span style={{ color: "#2ecc71", fontSize: "11px", fontWeight: "bold" }}>
+                {onlinePlayers.toLocaleString()}
+              </span>
             </div>
           </div>
 
@@ -507,6 +734,28 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             position: "relative",
           }}>
             <div style={{
+              overflow: "hidden",
+              background: "rgba(0,0,0,0.4)",
+              borderBottom: "1px solid rgba(255,215,0,0.1)",
+              padding: "4px 0",
+              flexShrink: 0,
+            }}>
+              <div style={{
+                display: "flex",
+                whiteSpace: "nowrap",
+                animation: "tickerScroll 40s linear infinite",
+                color: "#FFD700",
+                fontSize: "10px",
+                fontWeight: "bold",
+                letterSpacing: "0.5px",
+                textShadow: "0 0 6px rgba(255,215,0,0.3)",
+              }}>
+                <span style={{ paddingRight: "40px" }}>{tickerText}</span>
+                <span style={{ paddingRight: "40px" }}>{tickerText}</span>
+              </div>
+            </div>
+
+            <div style={{
               padding: "10px 16px 6px",
               flexShrink: 0,
             }}>
@@ -634,6 +883,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
                     game={game}
                     index={i}
                     onPlay={() => onStartGame(game.id)}
+                    playerCount={playerCounts[game.id]}
                   />
                 ))}
               </div>
@@ -676,6 +926,8 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
                 alignItems: "center",
                 justifyContent: "center",
                 fontSize: "14px",
+                animation: "iconGlow 3s ease-in-out infinite",
+                animationDelay: `${i * 0.4}s`,
               }}>
                 {feat.icon}
               </div>
@@ -694,6 +946,37 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
         </div>
       </div>
 
+      {toastWin && (
+        <div style={{
+          position: "absolute",
+          right: toastWin.visible ? "12px" : "-350px",
+          top: "60%",
+          zIndex: 100,
+          background: "rgba(30,10,60,0.85)",
+          backdropFilter: "blur(12px)",
+          border: "1px solid rgba(138,43,226,0.4)",
+          borderRadius: "12px",
+          padding: "10px 16px",
+          display: "flex",
+          alignItems: "center",
+          gap: "10px",
+          boxShadow: "0 4px 24px rgba(138,43,226,0.3), 0 0 40px rgba(0,0,0,0.5)",
+          transition: "right 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)",
+          maxWidth: "300px",
+        }}>
+          <span style={{ fontSize: "24px" }}>🏆</span>
+          <div>
+            <div style={{ color: "#fff", fontSize: "11px", fontWeight: "bold" }}>
+              {toastWin.player} just won
+            </div>
+            <div style={{ fontSize: "14px", fontWeight: "900" }}>
+              <span style={{ color: "#FFD700", textShadow: "0 0 8px rgba(255,215,0,0.4)" }}>${toastWin.amount}</span>
+              <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "11px", fontWeight: "normal" }}> on {toastWin.game}!</span>
+            </div>
+          </div>
+        </div>
+      )}
+
       <style>{`
         @keyframes titleShimmer {
           0% { background-position: 0% 50%; }
@@ -705,6 +988,53 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
         }
         .scrollable-content::-webkit-scrollbar {
           display: none;
+        }
+        @keyframes bgShift {
+          0% { background-position: 0% 0%; }
+          50% { background-position: 100% 100%; }
+          100% { background-position: 0% 100%; }
+        }
+        @keyframes particleFloat {
+          0% { transform: translateY(0) translateX(0); opacity: 0; }
+          10% { opacity: 1; }
+          90% { opacity: 1; }
+          100% { transform: translateY(-100vh) translateX(var(--drift, 0px)); opacity: 0; }
+        }
+        @keyframes lightRayPulse {
+          0%, 100% { opacity: 0; }
+          50% { opacity: 1; }
+        }
+        @keyframes orbFloat0 {
+          0% { transform: translate(-50%, -50%) translate(0px, 0px); }
+          100% { transform: translate(-50%, -50%) translate(60px, -40px); }
+        }
+        @keyframes orbFloat1 {
+          0% { transform: translate(-50%, -50%) translate(0px, 0px); }
+          100% { transform: translate(-50%, -50%) translate(-50px, 30px); }
+        }
+        @keyframes orbFloat2 {
+          0% { transform: translate(-50%, -50%) translate(0px, 0px); }
+          100% { transform: translate(-50%, -50%) translate(40px, 50px); }
+        }
+        @keyframes neonShimmer {
+          0% { left: -20%; }
+          100% { left: 120%; }
+        }
+        @keyframes tickerScroll {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        @keyframes onlinePulse {
+          0%, 100% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.5; transform: scale(0.8); }
+        }
+        @keyframes cardSparkle {
+          0%, 100% { opacity: 0; transform: scale(0); }
+          50% { opacity: 1; transform: scale(1); }
+        }
+        @keyframes iconGlow {
+          0%, 100% { box-shadow: 0 0 0px rgba(138,43,226,0); }
+          50% { box-shadow: 0 0 12px rgba(138,43,226,0.3), 0 0 4px rgba(0,191,255,0.2); }
         }
       `}</style>
     </div>
