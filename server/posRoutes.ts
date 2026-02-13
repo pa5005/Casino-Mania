@@ -223,9 +223,19 @@ router.post("/shops/:id/deposit", requireAuth, async (req: Request, res: Respons
   const [shop] = await db.select().from(shops).where(eq(shops.id, id));
   if (!shop) return res.status(404).json({ error: "Shop not found" });
 
+  const authRole = (req as any).authRole;
+  const adminId = (req as any).adminId;
+  const adminUsername = (req as any).adminUsername;
+
+  if (authRole === "distributor") {
+    const [parentShop] = await db.select().from(shops).where(eq(shops.id, adminId));
+    if (!parentShop) return res.status(404).json({ error: "Parent account not found" });
+    if (parentShop.balance < amount) return res.status(400).json({ error: "Insufficient balance" });
+    await db.update(shops).set({ balance: parentShop.balance - amount }).where(eq(shops.id, adminId));
+  }
+
   const balanceBefore = shop.balance;
   const balanceAfter = balanceBefore + amount;
-  const adminUsername = (req as any).adminUsername;
 
   await db.update(shops).set({ balance: balanceAfter }).where(eq(shops.id, id));
   await db.insert(transactions).values({
@@ -237,7 +247,7 @@ router.post("/shops/:id/deposit", requireAuth, async (req: Request, res: Respons
     description: `Deposit of $${amount.toFixed(2)}`,
     fromLogin: adminUsername,
     toLogin: shop.login,
-    createdBy: (req as any).adminId,
+    createdBy: adminId,
   });
   return res.json({ balance: balanceAfter });
 });
