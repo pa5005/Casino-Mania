@@ -544,9 +544,23 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
 
               const getChildren = (parentId: number) => shops.filter(s => s.createdBy === parentId);
 
+              const toggleBtnStyle = {
+                display: "inline-flex" as const,
+                alignItems: "center" as const,
+                justifyContent: "center" as const,
+                width: "18px",
+                height: "18px",
+                borderRadius: "3px",
+                background: "rgba(255,255,255,0.1)",
+                border: "1px solid rgba(255,255,255,0.2)",
+                fontSize: "12px",
+                fontWeight: 700,
+                color: "rgba(255,255,255,0.7)",
+                flexShrink: 0 as const,
+              };
+
               const renderRow = (shop: Shop, indent: number) => {
                 const i = rowIdx++;
-                const isDistributor = shop.type === "Distributor";
                 const children = getChildren(shop.id);
                 const hasChildren = children.length > 0;
                 const isExpanded = expandedDistributors.has(shop.id);
@@ -559,37 +573,18 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
                     onMouseLeave={(e) => (e.currentTarget.style.background = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent")}
                   >
                     <td style={{ ...tdStyle, color: "#fff", fontWeight: 600, paddingLeft: `${14 + indent * 24}px` }}>
-                      {isDistributor ? (
-                        <span
-                          onClick={() => hasChildren && toggleDistributor(shop.id)}
-                          style={{ cursor: hasChildren ? "pointer" : "default", display: "inline-flex", alignItems: "center", gap: "6px" }}
-                        >
-                          {hasChildren && (
-                            <span style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              width: "18px",
-                              height: "18px",
-                              borderRadius: "3px",
-                              background: "rgba(255,255,255,0.1)",
-                              border: "1px solid rgba(255,255,255,0.2)",
-                              fontSize: "12px",
-                              fontWeight: 700,
-                              color: "rgba(255,255,255,0.7)",
-                              flexShrink: 0,
-                            }}>
-                              {isExpanded ? "−" : "+"}
-                            </span>
-                          )}
-                          {shop.login}
-                        </span>
-                      ) : (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                          {indent > 0 && <span style={{ color: "rgba(255,255,255,0.3)", fontSize: "12px" }}>├</span>}
-                          {shop.login}
-                        </span>
-                      )}
+                      <span
+                        onClick={() => hasChildren && toggleDistributor(shop.id)}
+                        style={{ cursor: hasChildren ? "pointer" : "default", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                      >
+                        {hasChildren && (
+                          <span style={toggleBtnStyle}>
+                            {isExpanded ? "−" : "+"}
+                          </span>
+                        )}
+                        {indent > 0 && !hasChildren && <span style={{ color: "rgba(255,255,255,0.3)", fontSize: "12px" }}>├</span>}
+                        {shop.login}
+                      </span>
                     </td>
                     <td style={tdStyle}>
                       <span style={{
@@ -643,7 +638,56 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
                   }
                 }
               };
-              renderTree(rootItems, 0);
+
+              const adminLogin = localStorage.getItem("pos_username") || "Admin";
+              const adminExpanded = expandedDistributors.has(-1);
+              const totalBalance = shops.reduce((sum, s) => sum + s.balance, 0);
+              const ri = rowIdx++;
+              rows.push(
+                <tr key="admin-root" style={{
+                  background: "rgba(138,43,226,0.08)",
+                  transition: "background 0.15s",
+                }}>
+                  <td style={{ ...tdStyle, color: "#fff", fontWeight: 700, paddingLeft: "14px" }}>
+                    <span
+                      onClick={() => shops.length > 0 && toggleDistributor(-1)}
+                      style={{ cursor: shops.length > 0 ? "pointer" : "default", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                    >
+                      {shops.length > 0 && (
+                        <span style={toggleBtnStyle}>
+                          {adminExpanded ? "−" : "+"}
+                        </span>
+                      )}
+                      {adminLogin}
+                    </span>
+                  </td>
+                  <td style={tdStyle}>
+                    <span style={{
+                      padding: "4px 10px",
+                      borderRadius: "12px",
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      background: "rgba(155,89,182,0.2)",
+                      color: "#9b59b6",
+                    }}>
+                      Admin
+                    </span>
+                  </td>
+                  <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>—</td>
+                  <td style={{ ...tdStyle, color: "rgba(255,255,255,0.6)" }}>—</td>
+                  <td style={{ ...tdStyle, color: totalBalance > 0 ? "#2ecc71" : totalBalance < 0 ? "#e74c3c" : "#ffd700", fontWeight: 700 }}>
+                    ${formatMoney(totalBalance)}
+                  </td>
+                  <td style={tdStyle}></td>
+                  <td style={tdStyle}></td>
+                  <td style={tdStyle}></td>
+                  <td style={tdStyle}></td>
+                </tr>
+              );
+
+              if (adminExpanded) {
+                renderTree(rootItems, 1);
+              }
               return rows;
             })()}
           </tbody>
