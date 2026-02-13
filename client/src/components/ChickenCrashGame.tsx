@@ -81,6 +81,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
   const drawFrameRef = useRef<number | null>(null);
   const showPanicRef = useRef(false);
   const showExplosionRef = useRef(false);
+  const panicStartRef = useRef(0);
 
   const chickenIdleImg = useRef(new Image());
   const chickenFlyImg = useRef(new Image());
@@ -139,6 +140,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     setGameState("CRASHED");
     setShowPanic(true);
     showPanicRef.current = true;
+    panicStartRef.current = performance.now();
     playHit();
 
     const pts = curvePointsRef.current;
@@ -156,9 +158,9 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
       setShaking(true);
       playImpact();
 
-      addTimeout(() => setShaking(false), 400);
-      addTimeout(() => { setShowExplosion(false); showExplosionRef.current = false; }, 900);
-    }, 150);
+      addTimeout(() => setShaking(false), 500);
+      addTimeout(() => { setShowExplosion(false); showExplosionRef.current = false; }, 1200);
+    }, 1800);
 
     setCrashHistory(prev => [crashMult, ...prev].slice(0, 20));
 
@@ -288,7 +290,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     if ((gameState === "CRASHED" || gameState === "CASHED_OUT") && !autoRunning) {
-      addTimeout(resetToIdle, 2000);
+      addTimeout(resetToIdle, gameState === "CRASHED" ? 3500 : 2000);
     }
   }, [gameState, autoRunning, resetToIdle, addTimeout]);
 
@@ -554,47 +556,60 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
         }
 
         if (showPanicRef.current && !showExplosionRef.current) {
-          const crashPos = crashPositionRef.current;
-          const panicX = timeToX(crashPos.x);
-          const panicY = multToY(crashPos.y);
           const panicImg = chickenPanicImg.current;
           if (panicImg.complete && panicImg.naturalWidth > 0) {
-            const sz = 90;
-            const shakeX = (Math.random() - 0.5) * 6;
-            const shakeY = (Math.random() - 0.5) * 6;
+            const panicElapsed = performance.now() - panicStartRef.current;
+            const scaleUp = Math.min(1, panicElapsed / 400);
+            const easedScale = 1 - Math.pow(1 - scaleUp, 3);
+            const baseSz = Math.min(w * 0.45, h * 0.45, 220);
+            const sz = baseSz * easedScale;
+
+            const centerX = w / 2;
+            const centerY = h / 2 + 20;
+            const shakeIntensity = 4 + Math.sin(panicElapsed * 0.03) * 3;
+            const shakeX = (Math.random() - 0.5) * shakeIntensity;
+            const shakeY = (Math.random() - 0.5) * shakeIntensity;
+
             ctx.save();
-            ctx.shadowColor = "rgba(255,0,0,0.7)";
-            ctx.shadowBlur = 25;
-            ctx.drawImage(panicImg, panicX - sz / 2 + shakeX, panicY - sz / 2 + shakeY, sz, sz);
+            ctx.shadowColor = "rgba(255,0,0,0.8)";
+            ctx.shadowBlur = 35 + Math.sin(panicElapsed * 0.01) * 15;
+
+            const pulseGlow = 0.15 + Math.sin(panicElapsed * 0.008) * 0.1;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, sz * 0.6, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,0,0,${pulseGlow})`;
+            ctx.fill();
+
+            ctx.drawImage(panicImg, centerX - sz / 2 + shakeX, centerY - sz / 2 + shakeY, sz, sz);
             ctx.restore();
           }
         }
 
         if (showExplosionRef.current) {
-          const crashPos = crashPositionRef.current;
-          const explX = timeToX(crashPos.x);
-          const explY = multToY(crashPos.y);
+          const explX = w / 2;
+          const explY = h / 2 + 20;
           const elapsed = performance.now() - explosionStartRef.current;
-          const alpha = Math.max(0, 1 - elapsed / 800);
+          const alpha = Math.max(0, 1 - elapsed / 1100);
+          const expandScale = 1 + elapsed * 0.0005;
           ctx.save();
           ctx.globalAlpha = alpha;
 
           const cld = cloudImg.current;
           if (cld.complete && cld.naturalWidth > 0) {
-            const sz = 200;
+            const sz = Math.min(280, w * 0.55) * expandScale;
             ctx.drawImage(cld, explX - sz / 2, explY - sz / 2, sz, sz);
           }
 
           const expl = explosionImg.current;
           if (expl.complete && expl.naturalWidth > 0) {
-            const sz = 150;
+            const sz = Math.min(220, w * 0.45) * expandScale;
             ctx.drawImage(expl, explX - sz / 2, explY - sz / 2, sz, sz);
           }
 
           const bm = boomImg.current;
           if (bm.complete && bm.naturalWidth > 0) {
-            const sz = 120;
-            ctx.drawImage(bm, explX - sz / 2, explY - sz / 2 - 80, sz, sz * 0.5);
+            const sz = Math.min(160, w * 0.35) * expandScale;
+            ctx.drawImage(bm, explX - sz / 2, explY - sz / 2 - sz * 0.6, sz, sz * 0.5);
           }
 
           ctx.restore();
@@ -644,7 +659,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     };
   }, []);
 
-  const panelWidth = isRotatedMobile ? 220 : isMobile ? "100%" : 280;
+  const panelWidth = isRotatedMobile ? 200 : isMobile ? "100%" : 280;
 
   const bgParticles = useMemo(() => Array.from({ length: 8 }).map(() => ({
     left: Math.random() * 100,
@@ -700,44 +715,48 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
         width: typeof panelWidth === "number" ? `${panelWidth}px` : panelWidth,
         flexShrink: 0,
         display: "flex",
-        flexDirection: "column",
-        padding: isRotatedMobile ? "8px" : isMobile ? "12px" : "16px",
-        gap: isRotatedMobile ? "6px" : "10px",
-        ...(isMobile && !isRotatedMobile ? { order: 2 } : {}),
-        overflowY: "auto",
+        flexDirection: isMobile && !isRotatedMobile ? "column" : "column",
+        padding: isRotatedMobile ? "6px" : isMobile ? "8px 10px" : "16px",
+        gap: isRotatedMobile ? "4px" : isMobile ? "6px" : "10px",
+        ...(isMobile && !isRotatedMobile ? { order: 2, maxHeight: "48vh", overflowY: "auto" } : {}),
+        ...(!isMobile ? { overflowY: "auto" } : {}),
       }}>
-        <button onClick={onBack} style={{
-          background: "rgba(255,255,255,0.08)",
-          border: "1px solid rgba(255,255,255,0.15)",
-          borderRadius: "10px",
-          color: "#fff",
-          padding: "8px 16px",
-          fontSize: "0.875rem",
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          gap: "8px",
-          minHeight: "44px",
-          transition: "box-shadow 0.2s",
-        }}>
-          <span style={{ fontSize: "1.125rem", lineHeight: 1 }}>&#8592;</span>
-          <span style={{ fontWeight: 600 }}>Lobby</span>
-        </button>
+        <div style={{ display: "flex", gap: isMobile ? "6px" : "10px", alignItems: "center" }}>
+          <button onClick={onBack} style={{
+            background: "rgba(255,255,255,0.08)",
+            border: "1px solid rgba(255,255,255,0.15)",
+            borderRadius: isMobile ? "8px" : "10px",
+            color: "#fff",
+            padding: isMobile ? "6px 10px" : "8px 16px",
+            fontSize: isMobile ? "0.8rem" : "0.875rem",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            minHeight: isMobile ? "36px" : "44px",
+            transition: "box-shadow 0.2s",
+            flexShrink: 0,
+          }}>
+            <span style={{ fontSize: "1rem", lineHeight: 1 }}>&#8592;</span>
+            <span style={{ fontWeight: 600 }}>Lobby</span>
+          </button>
 
-        <div style={{
-          background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
-          border: "1px solid rgba(255,215,0,0.4)",
-          borderRadius: "14px",
-          padding: "8px 14px",
-          display: "flex",
-          alignItems: "center",
-          gap: "6px",
-          animation: balancePulse ? "chickenBalancePulse 0.6s ease-out" : "none",
-        }}>
-          <span style={{ fontSize: "0.95rem" }}>💰</span>
-          <span style={{ color: "#ffd700", fontSize: "0.95rem", fontWeight: "bold" }}>
-            ${balance.toFixed(2)}
-          </span>
+          <div style={{
+            background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
+            border: "1px solid rgba(255,215,0,0.4)",
+            borderRadius: isMobile ? "10px" : "14px",
+            padding: isMobile ? "6px 10px" : "8px 14px",
+            display: "flex",
+            alignItems: "center",
+            gap: "6px",
+            flex: 1,
+            animation: balancePulse ? "chickenBalancePulse 0.6s ease-out" : "none",
+          }}>
+            <span style={{ fontSize: "0.9rem" }}>💰</span>
+            <span style={{ color: "#ffd700", fontSize: isMobile ? "0.85rem" : "0.95rem", fontWeight: "bold" }}>
+              ${balance.toFixed(2)}
+            </span>
+          </div>
         </div>
 
         <div style={{
@@ -750,8 +769,8 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
               if (m === "Manual") stopAutoPlay();
               playBetChange();
             }} style={{
-              flex: 1, padding: "8px", border: "none", cursor: "pointer",
-              fontWeight: "bold", fontSize: "0.8rem", minHeight: "40px",
+              flex: 1, padding: isMobile ? "6px" : "8px", border: "none", cursor: "pointer",
+              fontWeight: "bold", fontSize: "0.8rem", minHeight: isMobile ? "34px" : "40px",
               background: (m === "Manual" && !autoMode) || (m === "Auto" && autoMode)
                 ? "linear-gradient(135deg, #8a2be2, #6a1b9a)" : "transparent",
               color: (m === "Manual" && !autoMode) || (m === "Auto" && autoMode)
@@ -764,81 +783,81 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
         </div>
 
         <div style={{
-          background: "rgba(0,0,0,0.3)", borderRadius: "10px",
-          border: "1px solid rgba(138,43,226,0.3)", padding: "10px",
+          background: "rgba(0,0,0,0.3)", borderRadius: isMobile ? "8px" : "10px",
+          border: "1px solid rgba(138,43,226,0.3)", padding: isMobile ? "8px" : "10px",
         }}>
-          <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.75rem", marginBottom: "6px" }}>Bet Amount</div>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem", marginBottom: "4px" }}>Bet Amount</div>
+          <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
             <button onClick={() => { decreaseBet(); playBetChange(); }}
               disabled={gameState === "RUNNING"}
               style={{
                 background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)",
-                borderRadius: "8px", color: "#fff", padding: "6px 12px", cursor: "pointer",
-                fontSize: "1rem", fontWeight: "bold", minHeight: "40px", minWidth: "40px",
+                borderRadius: "8px", color: "#fff", padding: isMobile ? "4px 10px" : "6px 12px", cursor: "pointer",
+                fontSize: "1rem", fontWeight: "bold", minHeight: isMobile ? "34px" : "40px", minWidth: isMobile ? "34px" : "40px",
                 opacity: gameState === "RUNNING" ? 0.5 : 1,
               }}>-</button>
             <div style={{
               flex: 1, textAlign: "center", background: "rgba(0,0,0,0.3)",
-              borderRadius: "8px", padding: "8px", border: "1px solid rgba(255,215,0,0.3)",
+              borderRadius: "8px", padding: isMobile ? "6px" : "8px", border: "1px solid rgba(255,215,0,0.3)",
             }}>
-              <span style={{ color: "#ffd700", fontWeight: "bold", fontSize: "1rem" }}>${bet.toFixed(2)}</span>
+              <span style={{ color: "#ffd700", fontWeight: "bold", fontSize: isMobile ? "0.9rem" : "1rem" }}>${bet.toFixed(2)}</span>
             </div>
             <button onClick={() => { increaseBet(); playBetChange(); }}
               disabled={gameState === "RUNNING"}
               style={{
                 background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)",
-                borderRadius: "8px", color: "#fff", padding: "6px 12px", cursor: "pointer",
-                fontSize: "1rem", fontWeight: "bold", minHeight: "40px", minWidth: "40px",
+                borderRadius: "8px", color: "#fff", padding: isMobile ? "4px 10px" : "6px 12px", cursor: "pointer",
+                fontSize: "1rem", fontWeight: "bold", minHeight: isMobile ? "34px" : "40px", minWidth: isMobile ? "34px" : "40px",
                 opacity: gameState === "RUNNING" ? 0.5 : 1,
               }}>+</button>
           </div>
-          <div style={{ display: "flex", gap: "6px", marginTop: "6px" }}>
+          <div style={{ display: "flex", gap: "4px", marginTop: "4px" }}>
             <button onClick={halfBet} disabled={gameState === "RUNNING"} style={{
               flex: 1, background: "rgba(138,43,226,0.2)", border: "1px solid rgba(138,43,226,0.3)",
-              borderRadius: "6px", color: "#fff", padding: "4px 0", cursor: "pointer",
-              fontSize: "0.75rem", fontWeight: "bold", opacity: gameState === "RUNNING" ? 0.5 : 1,
+              borderRadius: "6px", color: "#fff", padding: "3px 0", cursor: "pointer",
+              fontSize: "0.7rem", fontWeight: "bold", opacity: gameState === "RUNNING" ? 0.5 : 1,
             }}>½</button>
             <button onClick={doubleBet} disabled={gameState === "RUNNING"} style={{
               flex: 1, background: "rgba(138,43,226,0.2)", border: "1px solid rgba(138,43,226,0.3)",
-              borderRadius: "6px", color: "#fff", padding: "4px 0", cursor: "pointer",
-              fontSize: "0.75rem", fontWeight: "bold", opacity: gameState === "RUNNING" ? 0.5 : 1,
+              borderRadius: "6px", color: "#fff", padding: "3px 0", cursor: "pointer",
+              fontSize: "0.7rem", fontWeight: "bold", opacity: gameState === "RUNNING" ? 0.5 : 1,
             }}>2×</button>
           </div>
         </div>
 
         <div style={{
-          background: "rgba(0,0,0,0.3)", borderRadius: "10px",
-          border: "1px solid rgba(138,43,226,0.3)", padding: "10px",
+          background: "rgba(0,0,0,0.3)", borderRadius: isMobile ? "8px" : "10px",
+          border: "1px solid rgba(138,43,226,0.3)", padding: isMobile ? "8px" : "10px",
         }}>
-          <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.75rem", marginBottom: "6px" }}>Cashout At</div>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem", marginBottom: "4px" }}>Cashout At</div>
+          <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
             <button onClick={() => setAutoCashout(v => Math.max(1.1, Math.round((v - 0.1) * 100) / 100))}
               style={{
                 background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)",
-                borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: "pointer",
-                fontSize: "0.85rem", fontWeight: "bold", minHeight: "36px", minWidth: "36px",
+                borderRadius: "8px", color: "#fff", padding: isMobile ? "4px 8px" : "6px 10px", cursor: "pointer",
+                fontSize: "0.8rem", fontWeight: "bold", minHeight: isMobile ? "32px" : "36px", minWidth: isMobile ? "32px" : "36px",
               }}>▼</button>
             <div style={{
               flex: 1, textAlign: "center", background: "rgba(0,0,0,0.3)",
-              borderRadius: "8px", padding: "8px", border: "1px solid rgba(255,215,0,0.3)",
+              borderRadius: "8px", padding: isMobile ? "6px" : "8px", border: "1px solid rgba(255,215,0,0.3)",
             }}>
-              <span style={{ color: "#ffd700", fontWeight: "bold", fontSize: "1rem" }}>{autoCashout.toFixed(2)}x</span>
+              <span style={{ color: "#ffd700", fontWeight: "bold", fontSize: isMobile ? "0.9rem" : "1rem" }}>{autoCashout.toFixed(2)}x</span>
             </div>
             <button onClick={() => setAutoCashout(v => Math.round((v + 0.1) * 100) / 100)}
               style={{
                 background: "rgba(138,43,226,0.3)", border: "1px solid rgba(138,43,226,0.4)",
-                borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: "pointer",
-                fontSize: "0.85rem", fontWeight: "bold", minHeight: "36px", minWidth: "36px",
+                borderRadius: "8px", color: "#fff", padding: isMobile ? "4px 8px" : "6px 10px", cursor: "pointer",
+                fontSize: "0.8rem", fontWeight: "bold", minHeight: isMobile ? "32px" : "36px", minWidth: isMobile ? "32px" : "36px",
               }}>▲</button>
           </div>
           <div style={{
             display: "flex", justifyContent: "space-between", alignItems: "center",
-            marginTop: "8px", padding: "6px 8px",
+            marginTop: "6px", padding: isMobile ? "4px 6px" : "6px 8px",
             background: "rgba(76,175,80,0.1)", borderRadius: "6px",
             border: "1px solid rgba(76,175,80,0.2)",
           }}>
-            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.75rem" }}>Profit on Win</span>
-            <span style={{ color: "#4caf50", fontWeight: "bold", fontSize: "0.85rem" }}>
+            <span style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.7rem" }}>Profit on Win</span>
+            <span style={{ color: "#4caf50", fontWeight: "bold", fontSize: "0.8rem" }}>
               ${profitOnWin.toFixed(2)}
             </span>
           </div>
@@ -863,62 +882,68 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
           </div>
         )}
 
-        {!autoMode ? (
-          <button onClick={handleBetOrCashout}
-            disabled={gameState === "CRASHED" || gameState === "CASHED_OUT"}
-            style={{
-              background: gameState === "RUNNING"
-                ? "linear-gradient(135deg, #ff6b00, #ff9800)"
-                : "linear-gradient(135deg, #4caf50, #2e7d32)",
-              border: "none", borderRadius: "12px", color: "#fff",
-              padding: "14px", cursor: "pointer", fontSize: "1rem",
-              fontWeight: "bold", minHeight: "50px",
-              boxShadow: gameState === "RUNNING"
-                ? "0 4px 20px rgba(255,107,0,0.4)"
-                : "0 4px 20px rgba(76,175,80,0.4)",
-              opacity: (gameState === "CRASHED" || gameState === "CASHED_OUT") ? 0.5 : 1,
-              transition: "all 0.2s",
-              animation: gameState === "RUNNING" ? "chickenCashoutPulse 1s ease-in-out infinite" : "none",
-            }}>
-            {gameState === "RUNNING" ? `CASHOUT ${multiplier.toFixed(2)}x` :
-             gameState === "CRASHED" ? "CRASHED" :
-             gameState === "CASHED_OUT" ? `WON $${cashedOutAmount.toFixed(2)}` :
-             "PLACE BET"}
-          </button>
-        ) : (
-          <button onClick={autoRunning ? stopAutoPlay : startAutoPlay}
-            disabled={gameState === "RUNNING" && !autoRunning}
-            style={{
-              background: autoRunning
-                ? "linear-gradient(135deg, #e74c3c, #c0392b)"
-                : "linear-gradient(135deg, #8a2be2, #6a1b9a)",
-              border: "none", borderRadius: "12px", color: "#fff",
-              padding: "14px", cursor: "pointer", fontSize: "1rem",
-              fontWeight: "bold", minHeight: "50px",
-              boxShadow: autoRunning
-                ? "0 4px 20px rgba(231,76,60,0.4)"
-                : "0 4px 20px rgba(138,43,226,0.4)",
-              transition: "all 0.2s",
-            }}>
-            {autoRunning ? "STOP AUTO" : "START AUTO"}
-          </button>
-        )}
+        <div style={{ display: "flex", gap: "6px", alignItems: "stretch" }}>
+          {!autoMode ? (
+            <button onClick={handleBetOrCashout}
+              disabled={gameState === "CRASHED" || gameState === "CASHED_OUT"}
+              style={{
+                flex: 1,
+                background: gameState === "RUNNING"
+                  ? "linear-gradient(135deg, #ff6b00, #ff9800)"
+                  : "linear-gradient(135deg, #4caf50, #2e7d32)",
+                border: "none", borderRadius: isMobile ? "10px" : "12px", color: "#fff",
+                padding: isMobile ? "10px" : "14px", cursor: "pointer", fontSize: isMobile ? "0.9rem" : "1rem",
+                fontWeight: "bold", minHeight: isMobile ? "42px" : "50px",
+                boxShadow: gameState === "RUNNING"
+                  ? "0 4px 20px rgba(255,107,0,0.4)"
+                  : "0 4px 20px rgba(76,175,80,0.4)",
+                opacity: (gameState === "CRASHED" || gameState === "CASHED_OUT") ? 0.5 : 1,
+                transition: "all 0.2s",
+                animation: gameState === "RUNNING" ? "chickenCashoutPulse 1s ease-in-out infinite" : "none",
+              }}>
+              {gameState === "RUNNING" ? `CASHOUT ${multiplier.toFixed(2)}x` :
+               gameState === "CRASHED" ? "CRASHED" :
+               gameState === "CASHED_OUT" ? `WON $${cashedOutAmount.toFixed(2)}` :
+               "PLACE BET"}
+            </button>
+          ) : (
+            <button onClick={autoRunning ? stopAutoPlay : startAutoPlay}
+              disabled={gameState === "RUNNING" && !autoRunning}
+              style={{
+                flex: 1,
+                background: autoRunning
+                  ? "linear-gradient(135deg, #e74c3c, #c0392b)"
+                  : "linear-gradient(135deg, #8a2be2, #6a1b9a)",
+                border: "none", borderRadius: isMobile ? "10px" : "12px", color: "#fff",
+                padding: isMobile ? "10px" : "14px", cursor: "pointer", fontSize: isMobile ? "0.9rem" : "1rem",
+                fontWeight: "bold", minHeight: isMobile ? "42px" : "50px",
+                boxShadow: autoRunning
+                  ? "0 4px 20px rgba(231,76,60,0.4)"
+                  : "0 4px 20px rgba(138,43,226,0.4)",
+                transition: "all 0.2s",
+              }}>
+              {autoRunning ? "STOP AUTO" : "START AUTO"}
+            </button>
+          )}
 
-        <button onClick={toggleMute} style={{
-          background: "rgba(255,255,255,0.08)",
-          border: "1px solid rgba(255,255,255,0.15)",
-          borderRadius: "10px", color: "#fff", padding: "8px",
-          cursor: "pointer", fontSize: "1.2rem", minHeight: "44px",
-          display: "flex", alignItems: "center", justifyContent: "center",
-        }}>
-          {isMuted ? "🔇" : "🔊"}
-        </button>
+          <button onClick={toggleMute} style={{
+            background: "rgba(255,255,255,0.08)",
+            border: "1px solid rgba(255,255,255,0.15)",
+            borderRadius: isMobile ? "10px" : "10px", color: "#fff", padding: "8px",
+            cursor: "pointer", fontSize: "1.1rem", minHeight: isMobile ? "42px" : "44px",
+            minWidth: isMobile ? "42px" : "44px",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            flexShrink: 0,
+          }}>
+            {isMuted ? "🔇" : "🔊"}
+          </button>
+        </div>
       </div>
 
       <div style={{
         flex: 1, position: "relative", zIndex: 5,
         display: "flex", flexDirection: "column",
-        minHeight: isMobile && !isRotatedMobile ? "50vh" : "100%",
+        minHeight: isMobile && !isRotatedMobile ? "52vh" : "100%",
         ...(isMobile && !isRotatedMobile ? { order: 1 } : {}),
       }}>
         <div style={{
