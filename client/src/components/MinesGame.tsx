@@ -486,12 +486,14 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
               }
               alt=""
               style={{
-                width: "85%",
-                height: "85%",
-                objectFit: "contain",
+                position: "absolute",
+                inset: 0,
+                width: "100%",
+                height: "100%",
+                objectFit: "fill",
                 opacity: showUnrevealed ? 0.3 : 1,
                 transition: "opacity 0.3s ease, transform 0.3s ease",
-                transform: (showSafe || showMine) ? "scale(1.15)" : "scale(1)",
+                transform: (showSafe || showMine) ? "scale(1.05)" : "scale(1)",
                 filter: showMine ? "drop-shadow(0 0 12px rgba(231,76,60,0.8))" : showSafe ? "drop-shadow(0 0 10px rgba(255,215,0,0.5))" : "drop-shadow(0 0 4px rgba(255,215,0,0.15))",
               }}
               draggable={false}
