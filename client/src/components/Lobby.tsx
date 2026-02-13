@@ -334,12 +334,39 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
   const balance = useSlots(state => state.balance);
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lobbyMusicRef = useRef<HTMLAudioElement | null>(null);
   const [balanceAnim, setBalanceAnim] = useState(false);
   const [titleReady, setTitleReady] = useState(false);
   const [topBarReady, setTopBarReady] = useState(false);
   const [tabsReady, setTabsReady] = useState(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+
+  useEffect(() => {
+    const audio = new Audio("/sounds/lobby-music.mp3");
+    audio.loop = true;
+    audio.volume = 0.35;
+    lobbyMusicRef.current = audio;
+
+    const playOnInteraction = () => {
+      audio.play().catch(() => {});
+      document.removeEventListener("click", playOnInteraction);
+      document.removeEventListener("touchstart", playOnInteraction);
+    };
+
+    audio.play().catch(() => {
+      document.addEventListener("click", playOnInteraction);
+      document.addEventListener("touchstart", playOnInteraction);
+    });
+
+    return () => {
+      audio.pause();
+      audio.src = "";
+      lobbyMusicRef.current = null;
+      document.removeEventListener("click", playOnInteraction);
+      document.removeEventListener("touchstart", playOnInteraction);
+    };
+  }, []);
 
   useEffect(() => {
     setTimeout(() => setTopBarReady(true), 200);
