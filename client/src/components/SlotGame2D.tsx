@@ -202,6 +202,7 @@ const GAME_IMAGES = [
   "/images/slots/frame.png",
   "/images/slots/spin_button.png",
   "/images/neon-dragon-bg.webp",
+  "/images/slots/dragon-frame.webp",
 ];
 
 export default function SlotGame2D({ onBack }: { onBack: () => void }) {
@@ -1006,119 +1007,26 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
             position: "relative",
           }}>
             {(() => {
-              const bw = isRotatedMobile ? 5 : isMobile ? 7 : 10;
-              const outerBw = isRotatedMobile ? 3 : isMobile ? 4 : 6;
-              const cornerSize = isRotatedMobile ? 22 : isMobile ? 32 : 48;
-              const gemSize = isRotatedMobile ? 14 : isMobile ? 18 : 26;
+              const frameExtend = isRotatedMobile ? 16 : isMobile ? 22 : 34;
               const glowSize = isRotatedMobile ? 8 : isMobile ? 12 : 18;
-              const cornerPositions = [
-                { top: `-${outerBw + 2}px`, left: `-${outerBw + 2}px`, transform: "rotate(0deg)" },
-                { top: `-${outerBw + 2}px`, right: `-${outerBw + 2}px`, transform: "rotate(90deg)" },
-                { bottom: `-${outerBw + 2}px`, right: `-${outerBw + 2}px`, transform: "rotate(180deg)" },
-                { bottom: `-${outerBw + 2}px`, left: `-${outerBw + 2}px`, transform: "rotate(270deg)" },
-              ];
-              const gemPositions = [
-                { top: "50%", left: `-${outerBw + gemSize / 2 + 2}px`, transform: "translateY(-50%)" },
-                { top: "50%", right: `-${outerBw + gemSize / 2 + 2}px`, transform: "translateY(-50%)" },
-                { top: `-${outerBw + gemSize / 2 + 2}px`, left: "50%", transform: "translateX(-50%)" },
-                { bottom: `-${outerBw + gemSize / 2 + 2}px`, left: "50%", transform: "translateX(-50%)" },
-              ];
               return (
                 <>
-                  <div style={{
-                    position: "absolute",
-                    top: `-${outerBw + 1}px`, left: `-${outerBw + 1}px`,
-                    width: `calc(100% + ${(outerBw + 1) * 2}px)`,
-                    height: `calc(100% + ${(outerBw + 1) * 2}px)`,
-                    pointerEvents: "none", zIndex: 14,
-                    borderRadius: isMobile ? "6px" : "10px",
-                    border: `${outerBw}px solid`,
-                    borderImage: "linear-gradient(180deg, #daa520 0%, #8b6914 15%, #ffd700 30%, #b8860b 50%, #ffd700 70%, #8b6914 85%, #daa520 100%) 1",
-                    boxShadow: `0 0 ${glowSize}px rgba(255,215,0,0.5), 0 0 ${glowSize * 2}px rgba(255,215,0,0.15)`,
-                  }} />
-                  <div style={{
-                    position: "absolute",
-                    top: 0, left: 0, width: "100%", height: "100%",
-                    pointerEvents: "none", zIndex: 13,
-                    borderRadius: isMobile ? "3px" : "5px",
-                    border: `${bw}px solid`,
-                    borderImage: "linear-gradient(180deg, #8b0000 0%, #b22222 20%, #a01010 40%, #8b0000 60%, #b22222 80%, #8b0000 100%) 1",
-                    boxShadow: `inset 0 0 ${glowSize}px rgba(139,0,0,0.3), inset 0 0 ${glowSize * 2}px rgba(139,0,0,0.1)`,
-                  }} />
-                  <div style={{
-                    position: "absolute",
-                    top: `${bw}px`, left: `${bw}px`,
-                    width: `calc(100% - ${bw * 2}px)`, height: `calc(100% - ${bw * 2}px)`,
-                    pointerEvents: "none", zIndex: 14,
-                    borderRadius: isMobile ? "2px" : "3px",
-                    border: `2px solid`,
-                    borderImage: "linear-gradient(180deg, #ffd700 0%, #b8860b 50%, #ffd700 100%) 1",
-                  }} />
-                  {cornerPositions.map((pos, i) => (
-                    <div key={`corner-${i}`} style={{
-                      position: "absolute", ...pos,
-                      width: `${cornerSize}px`, height: `${cornerSize}px`,
-                      pointerEvents: "none", zIndex: 16,
-                    }}>
-                      <svg viewBox="0 0 50 50" width="100%" height="100%">
-                        <defs>
-                          <linearGradient id={`drg${i}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stopColor="#ffd700" />
-                            <stop offset="30%" stopColor="#ff8c00" />
-                            <stop offset="60%" stopColor="#ffd700" />
-                            <stop offset="100%" stopColor="#daa520" />
-                          </linearGradient>
-                          <radialGradient id={`gem${i}`} cx="50%" cy="40%" r="45%">
-                            <stop offset="0%" stopColor="#ff4444" />
-                            <stop offset="40%" stopColor="#cc0000" />
-                            <stop offset="100%" stopColor="#660000" />
-                          </radialGradient>
-                        </defs>
-                        <path d="M0,0 L22,0 Q14,4 8,8 Q4,14 0,22 Z" fill={`url(#drg${i})`} />
-                        <path d="M2,0 L18,0 Q12,3 7,7 Q3,12 0,18 Z" fill={`url(#drg${i})`} opacity="0.4" />
-                        <circle cx="5" cy="5" r="4" fill={`url(#gem${i})`} stroke="#ffd700" strokeWidth="1" />
-                        <ellipse cx="4" cy="3.5" rx="1.5" ry="1" fill="rgba(255,255,255,0.5)" />
-                        <circle cx="5" cy="5" r="4" fill="none" stroke="rgba(255,215,0,0.6)" strokeWidth="0.5">
-                          <animate attributeName="opacity" values="0.3;0.8;0.3" dur="2.5s" begin={`${i * 0.6}s`} repeatCount="indefinite" />
-                        </circle>
-                      </svg>
-                    </div>
-                  ))}
-                  {gemPositions.map((pos, i) => (
-                    <div key={`gem-${i}`} style={{
-                      position: "absolute", ...pos,
-                      width: `${gemSize}px`, height: `${gemSize}px`,
-                      pointerEvents: "none", zIndex: 16,
-                    }}>
-                      <svg viewBox="0 0 30 30" width="100%" height="100%">
-                        <defs>
-                          <radialGradient id={`mg${i}`} cx="50%" cy="40%" r="45%">
-                            <stop offset="0%" stopColor="#ff4444" />
-                            <stop offset="50%" stopColor="#cc0000" />
-                            <stop offset="100%" stopColor="#660000" />
-                          </radialGradient>
-                        </defs>
-                        <circle cx="15" cy="15" r="11" fill="#8b6914" />
-                        <circle cx="15" cy="15" r="10" fill={`url(#mg${i})`} stroke="#ffd700" strokeWidth="1.5" />
-                        <ellipse cx="13" cy="12" rx="4" ry="3" fill="rgba(255,255,255,0.35)" />
-                        <circle cx="15" cy="15" r="11" fill="none" stroke="rgba(255,215,0,0.5)" strokeWidth="0.8">
-                          <animate attributeName="opacity" values="0.2;0.7;0.2" dur="3s" begin={`${i * 0.7}s`} repeatCount="indefinite" />
-                        </circle>
-                      </svg>
-                    </div>
-                  ))}
-                  <div style={{
-                    position: "absolute", top: `-${outerBw}px`, left: "15%", width: "70%", height: `${outerBw}px`,
-                    background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.3), rgba(255,215,0,0.7), rgba(255,255,255,0.3), transparent)",
-                    pointerEvents: "none", zIndex: 15,
-                    animation: "slot2d-frame-shimmer 3s ease-in-out infinite",
-                  }} />
-                  <div style={{
-                    position: "absolute", bottom: `-${outerBw}px`, left: "15%", width: "70%", height: `${outerBw}px`,
-                    background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.3), rgba(255,215,0,0.7), rgba(255,255,255,0.3), transparent)",
-                    pointerEvents: "none", zIndex: 15,
-                    animation: "slot2d-frame-shimmer 3s ease-in-out infinite 1.5s",
-                  }} />
+                  <img
+                    src="/images/slots/dragon-frame.webp"
+                    alt=""
+                    draggable={false}
+                    style={{
+                      position: "absolute",
+                      top: `-${frameExtend}px`,
+                      left: `-${frameExtend}px`,
+                      width: `calc(100% + ${frameExtend * 2}px)`,
+                      height: `calc(100% + ${frameExtend * 2}px)`,
+                      pointerEvents: "none",
+                      zIndex: 14,
+                      objectFit: "fill",
+                      filter: `drop-shadow(0 0 ${glowSize}px rgba(255,215,0,0.5))`,
+                    }}
+                  />
                 </>
               );
             })()}
