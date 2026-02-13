@@ -757,7 +757,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const isMobileView = vw < 768;
   const isRotatedMobile = isMobileView && vw > vh;
 
-  const bgParticles = useMemo(() => Array.from({ length: 15 }).map(() => ({
+  const bgParticles = useMemo(() => Array.from({ length: 9 }).map(() => ({
     left: Math.random() * 100,
     size: 2 + Math.random() * 5,
     duration: 12 + Math.random() * 15,
@@ -781,6 +781,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       display: "flex",
       flexDirection: "column",
       animation: shaking ? "plinkoShake 0.3s ease-out" : "none",
+      transform: shaking ? undefined : "translateZ(0)",
     }}>
       {bgParticles.map((p, i) => (
         <div key={i} style={{
@@ -1284,6 +1285,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
             flex: 1,
             position: "relative",
             minHeight: 0,
+            contain: "layout style paint",
           }}>
             <canvas
               ref={canvasRef}
@@ -1304,6 +1306,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
           90% { opacity: 0.2; }
           100% { transform: translateY(-110vh) translateX(var(--drift)); opacity: 0; }
         }
+        .plinko-particle { will-change: transform, opacity; }
         @keyframes plinkoFlash {
           0% { opacity: 1; }
           100% { opacity: 0; }

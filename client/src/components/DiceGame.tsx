@@ -350,7 +350,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
 
   const isMobile = vw < 768;
 
-  const bgParticles = useMemo(() => Array.from({ length: 20 }).map((_, i) => ({
+  const bgParticles = useMemo(() => Array.from({ length: 12 }).map((_, i) => ({
     left: Math.random() * 100,
     size: 3 + Math.random() * 6,
     duration: 10 + Math.random() * 15,
@@ -378,6 +378,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
       display: "flex",
       flexDirection: "column",
       animation: bigShake ? "diceShake 0.4s ease-in-out" : "none",
+      transform: bigShake ? undefined : "translateZ(0)",
     }}>
       {bgParticles.map((p, i) => (
         <div key={i} style={{
@@ -545,6 +546,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
           flexDirection: isRotatedMobile ? "row" : "column",
           gap: isRotatedMobile ? "10px" : "14px",
           minHeight: 0,
+          contain: "layout style paint",
         }}>
           {/* Controls Panel */}
           <div style={{
@@ -1146,6 +1148,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
           90% { opacity: 0.3; }
           100% { transform: translateY(-110vh) translateX(var(--drift)); opacity: 0; }
         }
+        .dice-particle { will-change: transform, opacity; }
         @keyframes diceFlash {
           0% { opacity: 1; }
           100% { opacity: 0; }

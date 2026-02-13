@@ -128,7 +128,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     return () => clearInterval(iv);
   }, [gameActive, gameOver, currentMultiplier]);
 
-  const bgParticles = useMemo(() => Array.from({ length: 25 }).map((_, i) => ({
+  const bgParticles = useMemo(() => Array.from({ length: 15 }).map((_, i) => ({
     left: Math.random() * 100,
     startY: 100 + Math.random() * 20,
     size: i < 8 ? 6 + Math.random() * 8 : 3 + Math.random() * 5,
@@ -140,8 +140,8 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     blur: i < 8 ? 3 : 1,
   })), []);
 
-  const bgRays = useMemo(() => Array.from({ length: 5 }).map((_, i) => ({
-    angle: i * 72 + Math.random() * 30,
+  const bgRays = useMemo(() => Array.from({ length: 3 }).map((_, i) => ({
+    angle: i * 120 + Math.random() * 30,
     width: 150 + Math.random() * 200,
     opacity: 0.08 + Math.random() * 0.07,
     duration: 20 + Math.random() * 15,
@@ -922,6 +922,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       position: "relative",
       transition: "box-shadow 0.5s ease",
       animation: safeRevealed >= 7 && gameActive && !gameOver ? "gridGlow 2s ease-in-out infinite" : undefined,
+      contain: "layout style paint",
     }}>
       {tiles.map((tile, i) => renderTile(tile, i))}
       {renderGridOverlays()}
@@ -961,6 +962,9 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       }
       .mines-tile {
         transition: transform 0.15s ease;
+        will-change: transform;
+      }
+      .tile-flip-inner {
         will-change: transform;
       }
 
@@ -1114,7 +1118,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
 
   if (rm) {
     return (
-      <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", fontFamily: "'Inter', sans-serif" }}>
+      <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", fontFamily: "'Inter', sans-serif", transform: "translateZ(0)" }}>
         <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.45)" }} />
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.4) 50%, rgba(0,0,0,0.2) 100%)" }} />
         {renderBgEffects()}
@@ -1135,7 +1139,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", fontFamily: "'Inter', sans-serif" }}>
+    <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", fontFamily: "'Inter', sans-serif", transform: "translateZ(0)" }}>
       <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.45)" }} />
       <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.4) 50%, rgba(0,0,0,0.2) 100%)" }} />
       {renderBgEffects()}

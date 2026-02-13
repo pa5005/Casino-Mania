@@ -97,7 +97,7 @@ interface Particle {
 function FloatingParticles() {
   const particles = useMemo<Particle[]>(() => {
     const colors = ["#ffd700", "#ff8c00", "#8a2be2", "#4a9eff", "#e74c3c", "#ffd700"];
-    return Array.from({ length: 35 }, (_, i) => ({
+    return Array.from({ length: 20 }, (_, i) => ({
       id: i,
       x: Math.random() * 100,
       y: Math.random() * 100,
@@ -152,7 +152,7 @@ interface LightRay {
 function NeonRays() {
   const rays = useMemo<LightRay[]>(() => {
     const colors = ["rgba(138,43,226,0.08)", "rgba(255,215,0,0.06)", "rgba(74,158,255,0.06)", "rgba(231,76,60,0.05)"];
-    return Array.from({ length: 6 }, (_, i) => ({
+    return Array.from({ length: 4 }, (_, i) => ({
       id: i,
       x: 10 + i * 16,
       width: 2 + Math.random() * 3,
