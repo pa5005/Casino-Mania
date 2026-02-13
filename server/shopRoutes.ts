@@ -27,8 +27,12 @@ function verifyToken(token: string): { id: number; login: string; type: string }
 }
 
 function generateAccountNumber(): string {
-  const bytes = randomBytes(6);
-  return Array.from(bytes).map(b => b.toString(16).padStart(2, "0").toUpperCase()).join("-");
+  const parts: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const num = Math.floor(Math.random() * 100);
+    parts.push(num.toString().padStart(2, "0"));
+  }
+  return parts.join("-");
 }
 
 async function requireShopAuth(req: Request, res: Response, next: Function) {

@@ -12,7 +12,7 @@ interface PinLoginProps {
 }
 
 function formatPin(raw: string): string {
-  const padded = raw.toUpperCase().padEnd(12, "\u2022");
+  const padded = raw.padEnd(12, "\u2022");
   const pairs: string[] = [];
   for (let i = 0; i < 12; i += 2) {
     pairs.push(padded.substring(i, i + 2));
@@ -139,7 +139,7 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
         handleKey("OK");
         return;
       }
-      if (/^[0-9A-F]$/.test(k)) {
+      if (/^[0-9]$/.test(k)) {
         handleKey(k);
       }
     };
@@ -151,9 +151,7 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
     ["1", "2", "3"],
     ["4", "5", "6"],
     ["7", "8", "9"],
-    ["A", "0", "B"],
-    ["C", "D", "E"],
-    ["CLR", "F", "OK"],
+    ["CLR", "0", "OK"],
   ];
 
   return (
@@ -266,7 +264,7 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
             autoComplete="off"
             onPaste={(e) => {
               e.preventDefault();
-              const pasted = e.clipboardData.getData("text").toUpperCase().replace(/[^0-9A-F]/g, "");
+              const pasted = e.clipboardData.getData("text").replace(/[^0-9]/g, "");
               if (pasted.length > 0) {
                 const newPin = pasted.slice(0, 12);
                 setPin(newPin);
@@ -326,19 +324,12 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
             row.map((key) => {
               const isClr = key === "CLR";
               const isOk = key === "OK";
-              const isLetter = /^[A-F]$/.test(key);
               const isPressed = pressedKey === key;
 
               let bg = "linear-gradient(180deg, rgba(138,43,226,0.35) 0%, rgba(90,20,160,0.45) 100%)";
               let color = "#e0d0ff";
               let borderColor = "rgba(138,43,226,0.4)";
               let glowColor = "rgba(138,43,226,0.25)";
-
-              if (isLetter) {
-                bg = "linear-gradient(180deg, rgba(100,30,180,0.3) 0%, rgba(70,15,140,0.4) 100%)";
-                color = "#c8b0ff";
-                borderColor = "rgba(120,50,200,0.35)";
-              }
 
               if (isClr) {
                 bg = "linear-gradient(180deg, rgba(231,76,60,0.4) 0%, rgba(180,50,40,0.5) 100%)";
