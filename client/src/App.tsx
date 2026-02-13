@@ -10,6 +10,7 @@ import Lobby from "./components/Lobby";
 import SlotGame2D from "./components/SlotGame2D";
 import SlotGame3 from "./components/SlotGame3";
 import MinesGame from "./components/MinesGame";
+import DiceGame from "./components/DiceGame";
 import JackpotBar from "./components/JackpotBar";
 
 const LOBBY_IMAGES = [
@@ -22,6 +23,7 @@ const LOBBY_IMAGES = [
   "/images/lobby-bg.jpg",
   "/images/slots3/game-thumbnail.png",
   "/images/game-mines.png",
+  "/images/game-dice.png",
 ];
 
 const TOTAL_ASSETS = LOBBY_IMAGES.length;
@@ -188,6 +190,10 @@ const MINES_GAME_ASSETS = [
   "/images/mines/sparkle.png",
   "/images/mines/explosion.png",
   "/images/mines/bg.jpg",
+];
+
+const DICE_GAME_ASSETS = [
+  "/images/game-dice.png",
 ];
 
 function GameLoadingScreen({ progress, gameName }: { progress: number; gameName: string }) {
@@ -436,7 +442,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
   );
 }
 
-type Screen = "lobby" | "game3d" | "game2d" | "game3_classic" | "mines";
+type Screen = "lobby" | "game3d" | "game2d" | "game3_classic" | "mines" | "dice";
 
 function PostEffects() {
   return (
@@ -616,8 +622,8 @@ function App() {
       return;
     }
 
-    const assets = target === "game2d" ? GAME_2D_ASSETS : target === "game3_classic" ? GAME_3_CLASSIC_ASSETS : target === "mines" ? MINES_GAME_ASSETS : GAME_3D_ASSETS;
-    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : target === "game3_classic" ? "Classic Gems" : target === "mines" ? "Mines" : "Mega Slots 3D";
+    const assets = target === "game2d" ? GAME_2D_ASSETS : target === "game3_classic" ? GAME_3_CLASSIC_ASSETS : target === "mines" ? MINES_GAME_ASSETS : target === "dice" ? DICE_GAME_ASSETS : GAME_3D_ASSETS;
+    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : target === "game3_classic" ? "Classic Gems" : target === "mines" ? "Mines" : target === "dice" ? "Dice" : "Mega Slots 3D";
 
     setFadeOut(true);
     setTimeout(() => {
@@ -701,6 +707,8 @@ function App() {
               handleNavigate("game3_classic", gameId);
             } else if (gameId === "mines") {
               handleNavigate("mines", gameId);
+            } else if (gameId === "dice") {
+              handleNavigate("dice", gameId);
             } else {
               handleNavigate("game3d", gameId);
             }
@@ -722,6 +730,10 @@ function App() {
 
       {screen === "mines" && (
         <MinesGame onBack={() => handleNavigate("lobby")} />
+      )}
+
+      {screen === "dice" && (
+        <DiceGame onBack={() => handleNavigate("lobby")} />
       )}
 
       {gameLoading && (
