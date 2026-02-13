@@ -537,8 +537,8 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
             ) : shops.length === 0 ? (
               <tr><td colSpan={9} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No shops found</td></tr>
             ) : (() => {
-              const shopIds = new Set(shops.map(s => s.id));
-              const rootItems = shops.filter(s => !s.createdBy || !shopIds.has(s.createdBy));
+              const distributorIds = new Set(shops.filter(s => s.type === "Distributor").map(d => d.id));
+              const rootItems = shops.filter(s => !s.createdBy || !distributorIds.has(s.createdBy));
               const rows: React.ReactNode[] = [];
               let rowIdx = 0;
 
