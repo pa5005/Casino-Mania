@@ -598,6 +598,20 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
       display: "flex",
       flexDirection: "column",
     }}>
+      <div style={{
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
+        backgroundImage: "url('/images/classic-gems-bg.webp')",
+        backgroundSize: "cover",
+        backgroundPosition: "center 40%",
+        zIndex: 0,
+      }} />
+      <div style={{
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
+        background: "radial-gradient(ellipse at 50% 45%, transparent 25%, rgba(5,5,16,0.6) 60%, rgba(5,5,16,0.9) 100%)",
+        zIndex: 0,
+      }} />
       <BigWinAnimation
         visible={showBigWinAnim}
         winAmount={bigWinAmount}
@@ -708,49 +722,19 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
       <div style={{
         flex: 1,
-        overflow: "visible",
+        overflow: "hidden",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         position: "relative",
-        zIndex: 10,
+        zIndex: 2,
       }}>
-        {(() => {
-          const FRAME_W_RATIO = 0.30;
-          const FRAME_H_RATIO = 0.32;
-          const bgW = gridWidth / FRAME_W_RATIO;
-          const bgH = gridHeight / FRAME_H_RATIO;
-          const bgAspect = 1920 / 1048;
-          const finalW = Math.max(bgW, bgH * bgAspect);
-          const finalH = finalW / bgAspect;
-          return (
-            <img
-              src="/images/classic-gems-bg.webp"
-              alt=""
-              draggable={false}
-              style={{
-                position: "absolute",
-                width: `${finalW}px`,
-                height: `${finalH}px`,
-                left: "50%",
-                top: "50%",
-                transform: "translate(-50%, -50%)",
-                pointerEvents: "none",
-                zIndex: 0,
-                objectFit: "fill",
-                minWidth: "100%",
-                minHeight: "100%",
-              }}
-            />
-          );
-        })()}
 
       <div style={{
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
         position: "relative",
-        zIndex: 1,
       }}>
         <div style={{
           position: "relative",
@@ -936,6 +920,8 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
         justifyContent: "center",
         gap: isRotatedMobile ? "4px" : isMobile ? "5px" : "16px",
         padding: isRotatedMobile ? "1px 3px" : isMobile ? "1px 4px" : "10px 16px",
+        position: "relative",
+        zIndex: 10,
       }}>
         {isMobile && (
         <div style={{
