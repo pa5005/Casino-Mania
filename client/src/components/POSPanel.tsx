@@ -423,7 +423,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
+function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) => void; onBalanceChange?: () => void }) {
   const [shops, setShops] = useState<Shop[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -469,6 +469,7 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
       setDepositModal(null);
       setDepositAmount("");
       fetchShops(search);
+      onBalanceChange?.();
     } catch { }
   };
 
@@ -2211,7 +2212,7 @@ export default function POSPanel() {
             {pageLabels[page]}
           </h2>
 
-          {page === "shops" && <ShopsPage key={`shops-${refreshKey.current}`} onNavigate={navigateTo} />}
+          {page === "shops" && <ShopsPage key={`shops-${refreshKey.current}`} onNavigate={navigateTo} onBalanceChange={fetchMe} />}
           {page === "create" && <CreateShopPage key={`create-${refreshKey.current}`} onCreated={fetchMe} />}
           {page === "transactions" && <TransactionsPage key={`trans-${refreshKey.current}`} />}
           {page === "statistics" && <StatisticsPage key={`stats-${refreshKey.current}`} />}

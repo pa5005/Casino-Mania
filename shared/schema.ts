@@ -20,6 +20,7 @@ export const posAdmins = pgTable("pos_admins", {
   id: serial("id").primaryKey(),
   username: varchar("username", { length: 100 }).notNull().unique(),
   password: varchar("password", { length: 255 }).notNull(),
+  balance: doublePrecision("balance").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

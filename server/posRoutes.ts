@@ -93,8 +93,7 @@ router.get("/me", requireAuth, async (req: Request, res: Response) => {
   const [admin] = await db.select().from(posAdmins).where(eq(posAdmins.id, adminId));
   if (!admin) return res.status(404).json({ error: "Admin not found" });
 
-  const [balanceResult] = await db.select({ total: sql<number>`COALESCE(SUM(balance), 0)` }).from(shops);
-  return res.json({ username: admin.username, totalBalance: balanceResult?.total || 0 });
+  return res.json({ username: admin.username, totalBalance: admin.balance || 0 });
 });
 
 router.get("/shops", requireAuth, async (req: Request, res: Response) => {
@@ -232,6 +231,11 @@ router.post("/shops/:id/deposit", requireAuth, async (req: Request, res: Respons
     if (!parentShop) return res.status(404).json({ error: "Parent account not found" });
     if (parentShop.balance < amount) return res.status(400).json({ error: "Insufficient balance" });
     await db.update(shops).set({ balance: parentShop.balance - amount }).where(eq(shops.id, adminId));
+  } else {
+    const [admin] = await db.select().from(posAdmins).where(eq(posAdmins.id, adminId));
+    if (!admin) return res.status(404).json({ error: "Admin not found" });
+    if (admin.balance < amount) return res.status(400).json({ error: "Insufficient balance" });
+    await db.update(posAdmins).set({ balance: admin.balance - amount }).where(eq(posAdmins.id, adminId));
   }
 
   const balanceBefore = shop.balance;
@@ -262,9 +266,24 @@ router.post("/shops/:id/withdraw", requireAuth, async (req: Request, res: Respon
   if (!shop) return res.status(404).json({ error: "Shop not found" });
   if (shop.balance < amount) return res.status(400).json({ error: "Insufficient balance" });
 
+  const authRole = (req as any).authRole;
+  const adminId = (req as any).adminId;
+  const adminUsername = (req as any).adminUsername;
+
   const balanceBefore = shop.balance;
   const balanceAfter = balanceBefore - amount;
-  const adminUsername = (req as any).adminUsername;
+
+  if (authRole === "distributor") {
+    const [parentShop] = await db.select().from(shops).where(eq(shops.id, adminId));
+    if (parentShop) {
+      await db.update(shops).set({ balance: parentShop.balance + amount }).where(eq(shops.id, adminId));
+    }
+  } else {
+    const [admin] = await db.select().from(posAdmins).where(eq(posAdmins.id, adminId));
+    if (admin) {
+      await db.update(posAdmins).set({ balance: admin.balance + amount }).where(eq(posAdmins.id, adminId));
+    }
+  }
 
   await db.update(shops).set({ balance: balanceAfter }).where(eq(shops.id, id));
   await db.insert(transactions).values({
@@ -276,7 +295,7 @@ router.post("/shops/:id/withdraw", requireAuth, async (req: Request, res: Respon
     description: `Withdrawal of $${amount.toFixed(2)}`,
     fromLogin: shop.login,
     toLogin: adminUsername,
-    createdBy: (req as any).adminId,
+    createdBy: adminId,
   });
   return res.json({ balance: balanceAfter });
 });
