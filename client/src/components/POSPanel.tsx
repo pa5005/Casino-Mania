@@ -279,7 +279,7 @@ function LoginPage({ onLogin }: { onLogin: (token: string, username: string, rol
       });
       const shopData = await shopRes.json();
       if (!shopRes.ok) throw new Error(shopData.error || "Invalid credentials");
-      const role = shopData.type === "Shop" ? "shop" : "admin";
+      const role = shopData.type === "Shop" ? "shop" : "distributor";
       localStorage.setItem("pos_token", shopData.token);
       localStorage.setItem("pos_role", role);
       onLogin(shopData.token, shopData.login, role);
@@ -1908,22 +1908,32 @@ export default function POSPanel() {
 
   const fetchMe = useCallback(async () => {
     try {
-      const data = await apiFetch("/me");
-      setUsername(data.username);
-      setTotalBalance(data.totalBalance);
+      if (role === "distributor") {
+        const res = await fetch("/api/shop/me", {
+          headers: { "Authorization": `Bearer ${token}` },
+        });
+        if (!res.ok) throw new Error("Unauthorized");
+        const data = await res.json();
+        setUsername(data.login);
+        setTotalBalance(data.balance || 0);
+      } else {
+        const data = await apiFetch("/me");
+        setUsername(data.username);
+        setTotalBalance(data.totalBalance);
+      }
     } catch {
       setToken(null);
       localStorage.removeItem("pos_token");
       localStorage.removeItem("pos_role");
     }
-  }, []);
+  }, [role, token]);
 
   useEffect(() => {
-    if (token && role === "admin") fetchMe();
+    if (token && (role === "admin" || role === "distributor")) fetchMe();
   }, [token, fetchMe, role]);
 
   useEffect(() => {
-    if (token && role === "admin") fetchMe();
+    if (token && (role === "admin" || role === "distributor")) fetchMe();
   }, [page]);
 
   const handleLogin = (t: string, u: string, r: string) => {
