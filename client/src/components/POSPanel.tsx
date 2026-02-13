@@ -537,18 +537,17 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
             ) : shops.length === 0 ? (
               <tr><td colSpan={9} style={{ ...tdStyle, textAlign: "center", color: "rgba(255,255,255,0.4)" }}>No shops found</td></tr>
             ) : (() => {
-              const distributors = shops.filter(s => s.type === "Distributor");
-              const distributorIds = new Set(distributors.map(d => d.id));
-              const childShops = shops.filter(s => s.type !== "Distributor" && s.createdBy && distributorIds.has(s.createdBy));
-              const childShopIds = new Set(childShops.map(c => c.id));
-              const rootShops = shops.filter(s => s.type !== "Distributor" && !childShopIds.has(s.id));
+              const shopIds = new Set(shops.map(s => s.id));
+              const rootItems = shops.filter(s => !s.createdBy || !shopIds.has(s.createdBy));
               const rows: React.ReactNode[] = [];
               let rowIdx = 0;
+
+              const getChildren = (parentId: number) => shops.filter(s => s.createdBy === parentId);
 
               const renderRow = (shop: Shop, indent: number) => {
                 const i = rowIdx++;
                 const isDistributor = shop.type === "Distributor";
-                const children = isDistributor ? shops.filter(s => s.type !== "Distributor" && s.createdBy === shop.id) : [];
+                const children = getChildren(shop.id);
                 const hasChildren = children.length > 0;
                 const isExpanded = expandedDistributors.has(shop.id);
                 return (
@@ -633,18 +632,18 @@ function ShopsPage({ onNavigate }: { onNavigate: (page: Page) => void }) {
                 );
               };
 
-              for (const dist of distributors) {
-                rows.push(renderRow(dist, 0));
-                if (expandedDistributors.has(dist.id)) {
-                  const children = shops.filter(s => s.type !== "Distributor" && s.createdBy === dist.id);
-                  for (const child of children) {
-                    rows.push(renderRow(child, 1));
+              const renderTree = (items: Shop[], indent: number) => {
+                for (const item of items) {
+                  rows.push(renderRow(item, indent));
+                  if (expandedDistributors.has(item.id)) {
+                    const children = getChildren(item.id);
+                    if (children.length > 0) {
+                      renderTree(children, indent + 1);
+                    }
                   }
                 }
-              }
-              for (const shop of rootShops) {
-                rows.push(renderRow(shop, 0));
-              }
+              };
+              renderTree(rootItems, 0);
               return rows;
             })()}
           </tbody>
