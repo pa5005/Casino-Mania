@@ -429,6 +429,7 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
   const [loading, setLoading] = useState(true);
   const [depositModal, setDepositModal] = useState<Shop | null>(null);
   const [depositAmount, setDepositAmount] = useState("");
+  const [depositError, setDepositError] = useState("");
   const [editModal, setEditModal] = useState<Shop | null>(null);
   const [editLogin, setEditLogin] = useState("");
   const [editPassword, setEditPassword] = useState("");
@@ -460,7 +461,8 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
   const handleDeposit = async () => {
     if (!depositModal || !depositAmount) return;
     const amt = parseFloat(depositAmount);
-    if (isNaN(amt) || amt <= 0) return;
+    if (isNaN(amt) || amt <= 0) { setDepositError("Please enter a valid amount"); return; }
+    setDepositError("");
     try {
       await apiFetch(`/shops/${depositModal.id}/deposit`, {
         method: "POST",
@@ -468,15 +470,19 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
       });
       setDepositModal(null);
       setDepositAmount("");
+      setDepositError("");
       fetchShops(search);
       onBalanceChange?.();
-    } catch { }
+    } catch (err: any) {
+      setDepositError(err?.message || "Deposit failed");
+    }
   };
 
   const handleRedeem = async () => {
     if (!depositModal || !depositAmount) return;
     const amt = parseFloat(depositAmount);
-    if (isNaN(amt) || amt <= 0) return;
+    if (isNaN(amt) || amt <= 0) { setDepositError("Please enter a valid amount"); return; }
+    setDepositError("");
     try {
       await apiFetch(`/shops/${depositModal.id}/withdraw`, {
         method: "POST",
@@ -484,9 +490,12 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
       });
       setDepositModal(null);
       setDepositAmount("");
+      setDepositError("");
       fetchShops(search);
       onBalanceChange?.();
-    } catch { }
+    } catch (err: any) {
+      setDepositError(err?.message || "Redeem failed");
+    }
   };
 
   const handleDelete = async (shop: Shop) => {
@@ -668,7 +677,7 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
       </div>
 
       {depositModal && (
-        <Modal title={`Balance: ${depositModal.login}`} onClose={() => setDepositModal(null)}>
+        <Modal title={`Balance: ${depositModal.login}`} onClose={() => { setDepositModal(null); setDepositError(""); }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             <div style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.85rem" }}>
               Current balance: <span style={{ color: "#ffd700", fontWeight: 700 }}>${formatMoney(depositModal.balance)}</span>
@@ -680,11 +689,24 @@ function ShopsPage({ onNavigate, onBalanceChange }: { onNavigate: (page: Page) =
               min="0"
               placeholder="Amount"
               value={depositAmount}
-              onChange={(e) => setDepositAmount(e.target.value)}
+              onChange={(e) => { setDepositAmount(e.target.value); setDepositError(""); }}
               autoFocus
             />
+            {depositError && (
+              <div style={{
+                background: "rgba(231,76,60,0.15)",
+                border: "1px solid rgba(231,76,60,0.4)",
+                borderRadius: "8px",
+                padding: "10px 14px",
+                color: "#e74c3c",
+                fontSize: "0.85rem",
+                fontWeight: 600,
+              }}>
+                {depositError}
+              </div>
+            )}
             <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
-              <button onClick={() => setDepositModal(null)} style={btnDefault}>Cancel</button>
+              <button onClick={() => { setDepositModal(null); setDepositError(""); }} style={btnDefault}>Cancel</button>
               <button onClick={handleRedeem} style={btnRed}>Redeem</button>
               <button onClick={handleDeposit} style={btnGreen}>Deposit</button>
             </div>
