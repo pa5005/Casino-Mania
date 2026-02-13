@@ -51,6 +51,26 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   const minePositionsRef = useRef<Set<number>>(new Set());
   const betLockedRef = useRef(0);
 
+  const bgParticles = useMemo(() => Array.from({ length: 30 }).map((_, i) => ({
+    left: Math.random() * 100,
+    top: Math.random() * 100,
+    size: 2 + Math.random() * 4,
+    duration: 8 + Math.random() * 12,
+    delay: Math.random() * 10,
+    driftX: -20 + Math.random() * 40,
+    driftY: -40 - Math.random() * 60,
+    opacity: 0.15 + Math.random() * 0.3,
+    color: i % 5 === 0 ? "rgba(255,215,0,0.4)" : i % 5 === 1 ? "rgba(138,43,226,0.3)" : i % 5 === 2 ? "rgba(0,200,255,0.25)" : i % 5 === 3 ? "rgba(255,140,0,0.3)" : "rgba(255,255,255,0.15)",
+  })), []);
+
+  const bgRays = useMemo(() => Array.from({ length: 6 }).map((_, i) => ({
+    angle: i * 60 + Math.random() * 20,
+    width: 80 + Math.random() * 120,
+    opacity: 0.03 + Math.random() * 0.04,
+    duration: 15 + Math.random() * 10,
+    delay: Math.random() * 5,
+  })), []);
+
   const particleData = useMemo(() => Array.from({ length: 20 }).map((_, i) => ({
     left: 10 + Math.random() * 80,
     top: 10 + Math.random() * 80,
@@ -236,6 +256,45 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     );
   };
 
+  const renderBgEffects = () => (
+    <div style={{ position: "absolute", inset: 0, zIndex: 2, pointerEvents: "none", overflow: "hidden" }}>
+      {bgRays.map((ray, i) => (
+        <div key={`ray-${i}`} style={{
+          position: "absolute",
+          top: "50%", left: "50%",
+          width: `${ray.width}px`, height: "200%",
+          background: `linear-gradient(180deg, transparent 0%, rgba(255,215,0,${ray.opacity}) 50%, transparent 100%)`,
+          transformOrigin: "center top",
+          transform: `translate(-50%, -50%) rotate(${ray.angle}deg)`,
+          animation: `bgRay-${i} ${ray.duration}s linear ${ray.delay}s infinite`,
+          filter: "blur(20px)",
+        }} />
+      ))}
+      {bgParticles.map((p, i) => (
+        <div key={`bp-${i}`} style={{
+          position: "absolute",
+          left: `${p.left}%`, top: `${p.top}%`,
+          width: `${p.size}px`, height: `${p.size}px`,
+          borderRadius: "50%",
+          background: p.color,
+          boxShadow: `0 0 ${p.size * 2}px ${p.color}`,
+          animation: `bgFloat-${i} ${p.duration}s ease-in-out ${p.delay}s infinite`,
+          opacity: p.opacity,
+        }} />
+      ))}
+      <div style={{
+        position: "absolute", inset: 0,
+        background: "radial-gradient(ellipse at 30% 20%, rgba(138,43,226,0.08) 0%, transparent 50%)",
+        animation: "bgPulseA 8s ease-in-out infinite",
+      }} />
+      <div style={{
+        position: "absolute", inset: 0,
+        background: "radial-gradient(ellipse at 70% 80%, rgba(255,215,0,0.06) 0%, transparent 50%)",
+        animation: "bgPulseB 10s ease-in-out 3s infinite",
+      }} />
+    </div>
+  );
+
   const renderOverlays = () => (
     <>
       {showWinOverlay && (
@@ -276,14 +335,20 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       @keyframes lossOverlayIn { 0% { opacity: 0; } 100% { opacity: 1; } }
       @keyframes lossRedFlash { 0% { background: radial-gradient(circle, rgba(231,76,60,0.6) 0%, rgba(0,0,0,0.7) 70%); } 50% { background: radial-gradient(circle, rgba(231,76,60,0.15) 0%, rgba(0,0,0,0.3) 70%); } 100% { background: radial-gradient(circle, rgba(231,76,60,0.3) 0%, rgba(0,0,0,0.5) 70%); } }
       @keyframes lossShake { 0%, 100% { transform: translateX(0); } 10% { transform: translateX(-8px); } 20% { transform: translateX(8px); } 30% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 50% { transform: translateX(-4px); } 60% { transform: translateX(4px); } 70% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+      ${bgRays.map((r, i) => `@keyframes bgRay-${i} { 0% { transform: translate(-50%, -50%) rotate(${r.angle}deg); opacity: 0.5; } 50% { opacity: 1; } 100% { transform: translate(-50%, -50%) rotate(${r.angle + 360}deg); opacity: 0.5; } }`).join('\n      ')}
+      @keyframes bgPulseA { 0%, 100% { opacity: 0.4; transform: scale(1); } 50% { opacity: 1; transform: scale(1.15); } }
+      @keyframes bgPulseB { 0%, 100% { opacity: 0.3; transform: scale(1.1); } 50% { opacity: 1; transform: scale(0.95); } }
+      ${bgParticles.map((p, i) => `@keyframes bgFloat-${i} { 0%, 100% { transform: translate(0, 0); opacity: ${p.opacity}; } 25% { transform: translate(${p.driftX * 0.3}px, ${p.driftY * 0.3}px); opacity: ${p.opacity * 1.5}; } 50% { transform: translate(${p.driftX}px, ${p.driftY}px); opacity: ${p.opacity * 0.5}; } 75% { transform: translate(${p.driftX * 0.6}px, ${p.driftY * 0.2}px); opacity: ${p.opacity * 1.2}; } }`).join('\n      ')}
     `}</style>
   );
 
   if (rm) {
     return (
       <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", fontFamily: "'Inter', sans-serif" }}>
-        <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.3)" }} />
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.4) 0%, rgba(10,5,30,0.5) 50%, rgba(0,0,0,0.4) 100%)" }} />
+        <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.5)" }} />
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.3) 50%, rgba(0,0,0,0.2) 100%)" }} />
+
+        {renderBgEffects()}
 
         {showCashoutFlash && <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 70%)", zIndex: 40, pointerEvents: "none", animation: "cashoutFlash 1.5s ease-out forwards" }} />}
 
@@ -449,8 +514,10 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
 
   return (
     <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", fontFamily: "'Inter', sans-serif" }}>
-      <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.35)" }} />
-      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.5) 0%, rgba(10,5,30,0.6) 50%, rgba(0,0,0,0.5) 100%)" }} />
+      <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.jpg)", backgroundSize: "cover", backgroundPosition: "center", filter: "brightness(0.5)" }} />
+      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.3) 50%, rgba(0,0,0,0.2) 100%)" }} />
+
+      {renderBgEffects()}
 
       {showCashoutFlash && <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 70%)", zIndex: 40, pointerEvents: "none", animation: "cashoutFlash 1.5s ease-out forwards" }} />}
 
