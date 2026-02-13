@@ -103,6 +103,7 @@ interface AudioState {
   playBetChange: () => void;
   playWhoosh: () => void;
   playCoinExplosion: () => void;
+  playPegTick: (row: number, totalRows: number) => void;
 }
 
 export const useAudio = create<AudioState>((set, get) => ({
@@ -206,5 +207,25 @@ export const useAudio = create<AudioState>((set, get) => ({
   playCoinExplosion: () => {
     const { isMuted } = get();
     playBuffer(SOUNDS.coinExplosion, 0.6, isMuted);
+  },
+
+  playPegTick: (row: number, totalRows: number) => {
+    const { isMuted } = get();
+    if (isMuted) return;
+    try {
+      const ctx = getAudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const baseFreq = 800 + (row / totalRows) * 1200;
+      osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, ctx.currentTime + 0.03);
+      osc.type = "sine";
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.06);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.06);
+    } catch {}
   },
 }));

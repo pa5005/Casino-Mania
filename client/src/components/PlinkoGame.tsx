@@ -46,6 +46,8 @@ interface Ball {
   finalSlot: number;
   startTime: number;
   rows: number;
+  landingX: number;
+  landingY: number;
 }
 
 interface PegHit {
@@ -67,7 +69,7 @@ const TRAIL_LENGTH = 5;
 
 export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
-  const { playHit, playSuccess } = useAudio();
+  const { playHit, playSuccess, playWhoosh, playImpact, playWin, playBigWin, playCoinExplosion, playBetChange, playPegTick } = useAudio();
 
   const [betAmount, setBetAmount] = useState(10);
   const [rows, setRows] = useState(16);
@@ -88,6 +90,9 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const slotFlashesRef = useRef<SlotFlash[]>([]);
   const trailsRef = useRef<Map<number, { x: number; y: number }[]>>(new Map());
   const wobbleRef = useRef<Map<number, number[]>>(new Map());
+  const pegSoundsPlayedRef = useRef<Set<string>>(new Set());
+  const lastTickTimeRef = useRef(0);
+  const particlesRef = useRef<Array<{x: number; y: number; vx: number; vy: number; life: number; maxLife: number; color: string; size: number}>>([]);
 
   const multipliers = useMemo(() => {
     return MULTIPLIER_TABLES[difficulty][rows] || MULTIPLIER_TABLES[difficulty][16];
@@ -150,14 +155,27 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     if (betAmount > currentBalance || betAmount <= 0) return;
 
     useSlots.setState(s => ({ balance: s.balance - betAmount }));
+    playWhoosh();
 
     const { path, finalSlot } = generatePath();
+    const w = canvasSize.w;
+    const h = canvasSize.h;
+    const pegAreaWidth = w * 0.92;
+    const lastRowNumPegs = rows + 2;
+    const lastRowSpacing = pegAreaWidth / (lastRowNumPegs + 1);
+    const lastRowStartX = (w - pegAreaWidth) / 2 + lastRowSpacing;
+    const slotH = Math.min(28, h * 0.045);
+    const landX = lastRowStartX + finalSlot * lastRowSpacing + lastRowSpacing / 2;
+    const landY = h - h * 0.13 + slotH * 0.5 + 4;
+
     const newBall: Ball = {
       id: ballIdRef.current++,
       path,
       finalSlot,
       startTime: performance.now(),
       rows,
+      landingX: landX,
+      landingY: landY,
     };
 
     const wobbles: number[] = [];
@@ -176,11 +194,45 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     const tid = window.setTimeout(() => {
       if (!mountedRef.current) return;
       useSlots.setState(s => ({ balance: s.balance + winAmount, lastWin: winAmount }));
-      if (mult > 1) {
-        playSuccess();
+      playImpact();
+      if (mult >= 10) {
+        const t1 = window.setTimeout(() => { if (mountedRef.current) { playCoinExplosion(); } }, 200);
+        const t2 = window.setTimeout(() => { if (mountedRef.current) { playBigWin(); } }, 400);
+        timeoutsRef.current.push(t1, t2);
         setShowWinFlash(true);
-        const tid2 = window.setTimeout(() => { if (mountedRef.current) setShowWinFlash(false); }, 800);
+        const tid2 = window.setTimeout(() => { if (mountedRef.current) setShowWinFlash(false); }, 1500);
         timeoutsRef.current.push(tid2);
+        for (let p = 0; p < 30; p++) {
+          const angle = (Math.PI * 2 * p) / 30;
+          const speed = 2 + Math.random() * 4;
+          particlesRef.current.push({
+            x: newBall.landingX, y: newBall.landingY,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 3,
+            life: 60 + Math.random() * 30, maxLife: 60 + Math.random() * 30,
+            color: ["#ffd700", "#ff6b35", "#ff1744", "#e040fb", "#00e676"][Math.floor(Math.random() * 5)],
+            size: 2 + Math.random() * 3,
+          });
+        }
+      } else if (mult >= 3) {
+        playSuccess();
+        const t1 = window.setTimeout(() => { if (mountedRef.current) playWin(); }, 300);
+        timeoutsRef.current.push(t1);
+        setShowWinFlash(true);
+        const tid2 = window.setTimeout(() => { if (mountedRef.current) setShowWinFlash(false); }, 1000);
+        timeoutsRef.current.push(tid2);
+        for (let p = 0; p < 15; p++) {
+          const angle = (Math.PI * 2 * p) / 15;
+          const speed = 1.5 + Math.random() * 3;
+          particlesRef.current.push({
+            x: newBall.landingX, y: newBall.landingY,
+            vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 2,
+            life: 40 + Math.random() * 20, maxLife: 40 + Math.random() * 20,
+            color: ["#ffd700", "#4caf50", "#8bc34a"][Math.floor(Math.random() * 3)],
+            size: 2 + Math.random() * 2,
+          });
+        }
+      } else if (mult >= 1) {
+        playSuccess();
       } else {
         playHit();
       }
@@ -193,9 +245,14 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       ballsRef.current = ballsRef.current.filter(b => b.id !== newBall.id);
       trailsRef.current.delete(newBall.id);
       wobbleRef.current.delete(newBall.id);
+      const keysToRemove: string[] = [];
+      pegSoundsPlayedRef.current.forEach(key => {
+        if (key.startsWith(`${newBall.id}_`)) keysToRemove.push(key);
+      });
+      keysToRemove.forEach(k => pegSoundsPlayedRef.current.delete(k));
     }, totalDelay);
     timeoutsRef.current.push(tid);
-  }, [betAmount, rows, multipliers, generatePath, playHit, playSuccess]);
+  }, [betAmount, rows, multipliers, generatePath, playHit, playSuccess, playWhoosh, playImpact, playWin, playBigWin, playCoinExplosion, canvasSize]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -383,6 +440,12 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
             if (!alreadyExists) {
               pegHitsRef.current.push({ row: completedRow - 1, col: hitCol, time: timestamp });
             }
+            const soundKey = `${ball.id}_${completedRow - 1}`;
+            if (!pegSoundsPlayedRef.current.has(soundKey) && timestamp - lastTickTimeRef.current > 40) {
+              pegSoundsPlayedRef.current.add(soundKey);
+              lastTickTimeRef.current = timestamp;
+              playPegTick(completedRow - 1, ballRows);
+            }
           }
         }
 
@@ -516,6 +579,24 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
         ctx.fillText(multText, x + sw / 2, y2 + slotH / 2);
       }
 
+      particlesRef.current = particlesRef.current.filter(p => p.life > 0);
+      particlesRef.current.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.life--;
+        const alpha = p.life / p.maxLife;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.restore();
+      });
+
       animFrameRef.current = requestAnimationFrame(draw);
     };
 
@@ -524,7 +605,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [canvasSize, rows, difficulty, getPegPositions]);
+  }, [canvasSize, rows, difficulty, getPegPositions, playPegTick]);
 
   const [vw, setVw] = useState(() => typeof window !== "undefined" ? window.innerWidth : 800);
   const [vh, setVh] = useState(() => typeof window !== "undefined" ? window.innerHeight : 600);
@@ -688,7 +769,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                 <input
                   type="number"
                   value={betAmount}
-                  onChange={e => setBetAmount(Math.max(1, Number(e.target.value)))}
+                  onChange={e => { setBetAmount(Math.max(1, Number(e.target.value))); playBetChange(); }}
                   style={{
                     flex: 1,
                     background: "rgba(0,0,0,0.4)",
@@ -702,7 +783,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                     minWidth: 0,
                   }}
                 />
-                <button onClick={() => setBetAmount(Math.max(1, Math.floor(betAmount / 2)))} style={{
+                <button onClick={() => { setBetAmount(Math.max(1, Math.floor(betAmount / 2))); playBetChange(); }} style={{
                   background: "rgba(138,43,226,0.3)",
                   border: "none",
                   borderRadius: "8px",
@@ -712,7 +793,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                   fontSize: "12px",
                   cursor: "pointer",
                 }}>½</button>
-                <button onClick={() => setBetAmount(Math.min(balance, betAmount * 2))} style={{
+                <button onClick={() => { setBetAmount(Math.min(balance, betAmount * 2)); playBetChange(); }} style={{
                   background: "rgba(138,43,226,0.3)",
                   border: "none",
                   borderRadius: "8px",
@@ -731,7 +812,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
               </div>
               <div style={{ display: "flex", gap: "4px" }}>
                 {(["low", "medium", "high"] as Difficulty[]).map(d => (
-                  <button key={d} onClick={() => setDifficulty(d)} style={{
+                  <button key={d} onClick={() => { setDifficulty(d); playBetChange(); }} style={{
                     flex: 1,
                     padding: "8px",
                     borderRadius: "8px",
@@ -760,7 +841,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                 max="16"
                 step="2"
                 value={rows}
-                onChange={e => setRows(Number(e.target.value))}
+                onChange={e => { setRows(Number(e.target.value)); playBetChange(); }}
                 style={{
                   width: "100%",
                   accentColor: "#8a2be2",
