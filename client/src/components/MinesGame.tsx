@@ -1117,8 +1117,8 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   if (rm) {
     return (
       <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", fontFamily: "'Inter', sans-serif", transform: "translateZ(0)" }}>
-        <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.webp)", backgroundSize: "cover", backgroundPosition: "center top", filter: "brightness(0.4)" }} />
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.4) 50%, rgba(0,0,0,0.2) 100%)" }} />
+        <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.webp)", backgroundSize: "cover", backgroundPosition: "center 40%", filter: "brightness(0.35) saturate(1.2)" }} />
+        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 60% 50%, rgba(10,5,30,0.3) 0%, rgba(0,0,0,0.5) 60%, rgba(0,0,0,0.7) 100%)" }} />
         {renderBgEffects()}
         {showCashoutFlash && <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 70%)", zIndex: 40, pointerEvents: "none", animation: "cashoutFlash 1.5s ease-out forwards" }} />}
         <div style={{ position: "relative", zIndex: 10, width: "100%", height: "100%", display: "flex", flexDirection: "row", padding: "6px", gap: "6px" }}>
@@ -1138,8 +1138,8 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
 
   return (
     <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", fontFamily: "'Inter', sans-serif", transform: "translateZ(0)" }}>
-      <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.webp)", backgroundSize: "cover", backgroundPosition: "center top", filter: "brightness(0.4)" }} />
-      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(135deg, rgba(0,0,0,0.2) 0%, rgba(10,5,30,0.4) 50%, rgba(0,0,0,0.2) 100%)" }} />
+      <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.webp)", backgroundSize: "cover", backgroundPosition: "center 40%", filter: "brightness(0.35) saturate(1.2)" }} />
+      <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 45%, rgba(10,5,30,0.25) 0%, rgba(0,0,0,0.5) 55%, rgba(0,0,0,0.7) 100%)" }} />
       {renderBgEffects()}
       {showCashoutFlash && <div style={{ position: "absolute", inset: 0, background: "radial-gradient(circle, rgba(255,215,0,0.3) 0%, transparent 70%)", zIndex: 40, pointerEvents: "none", animation: "cashoutFlash 1.5s ease-out forwards" }} />}
       {renderTopBar(false)}
