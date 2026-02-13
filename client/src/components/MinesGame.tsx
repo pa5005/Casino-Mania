@@ -51,24 +51,24 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   const minePositionsRef = useRef<Set<number>>(new Set());
   const betLockedRef = useRef(0);
 
-  const bgParticles = useMemo(() => Array.from({ length: 30 }).map((_, i) => ({
+  const bgParticles = useMemo(() => Array.from({ length: 25 }).map((_, i) => ({
     left: Math.random() * 100,
-    top: Math.random() * 100,
-    size: 2 + Math.random() * 4,
-    duration: 8 + Math.random() * 12,
-    delay: Math.random() * 10,
-    driftX: -20 + Math.random() * 40,
-    driftY: -40 - Math.random() * 60,
-    opacity: 0.15 + Math.random() * 0.3,
-    color: i % 5 === 0 ? "rgba(255,215,0,0.4)" : i % 5 === 1 ? "rgba(138,43,226,0.3)" : i % 5 === 2 ? "rgba(0,200,255,0.25)" : i % 5 === 3 ? "rgba(255,140,0,0.3)" : "rgba(255,255,255,0.15)",
+    startY: 100 + Math.random() * 20,
+    size: i < 8 ? 6 + Math.random() * 8 : 3 + Math.random() * 5,
+    duration: 10 + Math.random() * 15,
+    delay: Math.random() * 12,
+    driftX: -30 + Math.random() * 60,
+    opacity: 0.4 + Math.random() * 0.5,
+    color: i % 5 === 0 ? "#FFD700" : i % 5 === 1 ? "#9B59B6" : i % 5 === 2 ? "#00CED1" : i % 5 === 3 ? "#FF8C00" : "#E8E8E8",
+    blur: i < 8 ? 3 : 1,
   })), []);
 
-  const bgRays = useMemo(() => Array.from({ length: 6 }).map((_, i) => ({
-    angle: i * 60 + Math.random() * 20,
-    width: 80 + Math.random() * 120,
-    opacity: 0.03 + Math.random() * 0.04,
-    duration: 15 + Math.random() * 10,
-    delay: Math.random() * 5,
+  const bgRays = useMemo(() => Array.from({ length: 5 }).map((_, i) => ({
+    angle: i * 72 + Math.random() * 30,
+    width: 150 + Math.random() * 200,
+    opacity: 0.08 + Math.random() * 0.07,
+    duration: 20 + Math.random() * 15,
+    delay: Math.random() * 8,
   })), []);
 
   const particleData = useMemo(() => Array.from({ length: 20 }).map((_, i) => ({
@@ -262,35 +262,51 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         <div key={`ray-${i}`} style={{
           position: "absolute",
           top: "50%", left: "50%",
-          width: `${ray.width}px`, height: "200%",
-          background: `linear-gradient(180deg, transparent 0%, rgba(255,215,0,${ray.opacity}) 50%, transparent 100%)`,
+          width: `${ray.width}px`, height: "300%",
+          background: `linear-gradient(180deg, transparent 0%, rgba(255,215,0,${ray.opacity}) 40%, rgba(138,43,226,${ray.opacity * 0.6}) 60%, transparent 100%)`,
           transformOrigin: "center top",
           transform: `translate(-50%, -50%) rotate(${ray.angle}deg)`,
           animation: `bgRay-${i} ${ray.duration}s linear ${ray.delay}s infinite`,
-          filter: "blur(20px)",
+          filter: "blur(30px)",
         }} />
       ))}
+
       {bgParticles.map((p, i) => (
         <div key={`bp-${i}`} style={{
           position: "absolute",
-          left: `${p.left}%`, top: `${p.top}%`,
+          left: `${p.left}%`,
+          bottom: `-${p.size}px`,
           width: `${p.size}px`, height: `${p.size}px`,
           borderRadius: "50%",
-          background: p.color,
-          boxShadow: `0 0 ${p.size * 2}px ${p.color}`,
+          background: `radial-gradient(circle, ${p.color} 0%, transparent 70%)`,
+          boxShadow: `0 0 ${p.size * 3}px ${p.color}, 0 0 ${p.size * 6}px ${p.color}40`,
           animation: `bgFloat-${i} ${p.duration}s ease-in-out ${p.delay}s infinite`,
-          opacity: p.opacity,
+          filter: `blur(${p.blur}px)`,
         }} />
       ))}
+
       <div style={{
         position: "absolute", inset: 0,
-        background: "radial-gradient(ellipse at 30% 20%, rgba(138,43,226,0.08) 0%, transparent 50%)",
-        animation: "bgPulseA 8s ease-in-out infinite",
+        background: "radial-gradient(ellipse at 20% 30%, rgba(138,43,226,0.15) 0%, transparent 55%)",
+        animation: "bgPulseA 6s ease-in-out infinite",
       }} />
       <div style={{
         position: "absolute", inset: 0,
-        background: "radial-gradient(ellipse at 70% 80%, rgba(255,215,0,0.06) 0%, transparent 50%)",
-        animation: "bgPulseB 10s ease-in-out 3s infinite",
+        background: "radial-gradient(ellipse at 80% 70%, rgba(255,215,0,0.12) 0%, transparent 55%)",
+        animation: "bgPulseB 8s ease-in-out 2s infinite",
+      }} />
+      <div style={{
+        position: "absolute", inset: 0,
+        background: "radial-gradient(ellipse at 50% 100%, rgba(0,206,209,0.1) 0%, transparent 50%)",
+        animation: "bgPulseA 10s ease-in-out 4s infinite",
+      }} />
+
+      <div style={{
+        position: "absolute",
+        bottom: 0, left: "10%", right: "10%",
+        height: "40%",
+        background: "linear-gradient(0deg, rgba(255,215,0,0.04) 0%, transparent 100%)",
+        animation: "bgPulseB 5s ease-in-out infinite",
       }} />
     </div>
   );
@@ -338,7 +354,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
       ${bgRays.map((r, i) => `@keyframes bgRay-${i} { 0% { transform: translate(-50%, -50%) rotate(${r.angle}deg); opacity: 0.5; } 50% { opacity: 1; } 100% { transform: translate(-50%, -50%) rotate(${r.angle + 360}deg); opacity: 0.5; } }`).join('\n      ')}
       @keyframes bgPulseA { 0%, 100% { opacity: 0.4; transform: scale(1); } 50% { opacity: 1; transform: scale(1.15); } }
       @keyframes bgPulseB { 0%, 100% { opacity: 0.3; transform: scale(1.1); } 50% { opacity: 1; transform: scale(0.95); } }
-      ${bgParticles.map((p, i) => `@keyframes bgFloat-${i} { 0%, 100% { transform: translate(0, 0); opacity: ${p.opacity}; } 25% { transform: translate(${p.driftX * 0.3}px, ${p.driftY * 0.3}px); opacity: ${p.opacity * 1.5}; } 50% { transform: translate(${p.driftX}px, ${p.driftY}px); opacity: ${p.opacity * 0.5}; } 75% { transform: translate(${p.driftX * 0.6}px, ${p.driftY * 0.2}px); opacity: ${p.opacity * 1.2}; } }`).join('\n      ')}
+      ${bgParticles.map((p, i) => `@keyframes bgFloat-${i} { 0% { transform: translate(0, 0) scale(0); opacity: 0; } 10% { transform: translate(${p.driftX * 0.1}px, -${p.startY * 0.1}px) scale(1); opacity: ${p.opacity}; } 50% { transform: translate(${p.driftX * 0.5}px, -${p.startY * 0.5}px) scale(1.2); opacity: ${p.opacity * 0.8}; } 80% { transform: translate(${p.driftX * 0.8}px, -${p.startY * 0.85}px) scale(0.8); opacity: ${p.opacity * 0.4}; } 100% { transform: translate(${p.driftX}px, -${p.startY}px) scale(0.3); opacity: 0; } }`).join('\n      ')}
     `}</style>
   );
 
