@@ -27,10 +27,10 @@ export default function JackpotBar() {
   useEffect(() => {
     const interval = setInterval(() => {
       setValues(prev => prev.map((v, i) => {
-        const increment = JACKPOT_TIERS[i].baseValue * 0.0001 * (1 + Math.random() * 2);
+        const increment = JACKPOT_TIERS[i].baseValue * 0.0003 * (1 + Math.random() * 2);
         return v + increment;
       }));
-    }, 100);
+    }, 300);
     return () => clearInterval(interval);
   }, []);
 

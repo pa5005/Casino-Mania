@@ -54,3 +54,16 @@ canvas {
   padding-right: env(safe-area-inset-right, 0px);
   background: #000;
 }
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+img {
+  content-visibility: auto;
+}
+
+#game-fullscreen-wrapper {
+  will-change: contents;
+  contain: layout style;
+}

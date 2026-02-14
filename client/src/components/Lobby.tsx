@@ -15,13 +15,13 @@ interface GameCard {
 const GAMES: GameCard[] = [
   { id: "spin-fortune", title: "3D Mega Slots", image: "/images/game-spin-fortune.png", tag: "TOP", category: ["SLOTS"], playable: true },
   { id: "neon-dragon", title: "Neon Dragon Hyper Spin", image: "/images/game-neon-dragon.png", category: ["SLOTS"], playable: true },
-  { id: "sevens-deluxe", title: "Classic Gems", image: "/images/slots3/game-thumbnail.png", category: ["SLOTS"], playable: true },
-  { id: "chicken-crash", title: "Chicken Crash", image: "/images/game-chicken-crash.png", category: ["CRASH"], playable: true },
-  { id: "dice", title: "Dice", image: "/images/game-dice.png", category: ["TABLE"], playable: true },
-  { id: "keno", title: "Keno", image: "/images/game-keno.png", category: ["TABLE"], playable: true },
-  { id: "mines", title: "Mines", image: "/images/game-mines.png", category: ["INSTANT"], playable: true },
-  { id: "plinko", title: "Plinko", image: "/images/game-plinko.png", category: ["INSTANT"], playable: true },
-  { id: "color-rush", title: "Color Rush Reactor", image: "/images/game-color-rush.png", category: ["INSTANT"], playable: true },
+  { id: "sevens-deluxe", title: "Classic Gems", image: "/images/slots3/game-thumbnail.webp", category: ["SLOTS"], playable: true },
+  { id: "chicken-crash", title: "Chicken Crash", image: "/images/game-chicken-crash.webp", category: ["CRASH"], playable: true },
+  { id: "dice", title: "Dice", image: "/images/game-dice.webp", category: ["TABLE"], playable: true },
+  { id: "keno", title: "Keno", image: "/images/game-keno.webp", category: ["TABLE"], playable: true },
+  { id: "mines", title: "Mines", image: "/images/game-mines.webp", category: ["INSTANT"], playable: true },
+  { id: "plinko", title: "Plinko", image: "/images/game-plinko.webp", category: ["INSTANT"], playable: true },
+  { id: "color-rush", title: "Color Rush Reactor", image: "/images/game-color-rush.webp", category: ["INSTANT"], playable: true },
   { id: "fishing-treasure", title: "Fishing Treasure", image: "/images/game-fishing-treasure.png", category: ["SLOTS"], playable: false },
   { id: "pig-king", title: "Pig King", image: "/images/game-pig-king.png", category: ["SLOTS"], playable: false },
   { id: "lucky-goddess", title: "Lucky Goddess", image: "/images/game-lucky-goddess.png", category: ["SLOTS"], playable: false },
@@ -58,7 +58,7 @@ function GameCardItem({ game, onPlay, index, playerCount, compact }: { game: Gam
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 100 + index * 80);
+    const timer = setTimeout(() => setVisible(true), 30 + index * 30);
     return () => clearTimeout(timer);
   }, [index]);
 
@@ -237,10 +237,11 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
 
   const [onlinePlayers, setOnlinePlayers] = useState(() => Math.floor(2500 + Math.random() * 1000));
   const [toastWin, setToastWin] = useState<{ player: string; amount: string; game: string; visible: boolean } | null>(null);
-  const [wheelTimer, setWheelTimer] = useState(() => {
+  const wheelTimerRef = useRef((() => {
     const h = Math.floor(Math.random() * 6) + 1;
     return h * 3600 + Math.floor(Math.random() * 3600);
-  });
+  })());
+  const wheelElRef = useRef<HTMLSpanElement>(null);
 
   const particles = useMemo(() => {
     const colors = ["#FFD700", "#00bfff"];
@@ -296,8 +297,16 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
   }, []);
 
   useEffect(() => {
+    const formatTimer = (s: number) => {
+      const hh = String(Math.floor(s / 3600)).padStart(2, "0");
+      const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+      const ss = String(s % 60).padStart(2, "0");
+      return `${hh}:${mm}:${ss}`;
+    };
+    if (wheelElRef.current) wheelElRef.current.textContent = formatTimer(wheelTimerRef.current);
     const interval = setInterval(() => {
-      setWheelTimer(prev => prev <= 0 ? 21600 : prev - 1);
+      wheelTimerRef.current = wheelTimerRef.current <= 0 ? 21600 : wheelTimerRef.current - 1;
+      if (wheelElRef.current) wheelElRef.current.textContent = formatTimer(wheelTimerRef.current);
     }, 1000);
     return () => clearInterval(interval);
   }, []);
@@ -406,7 +415,7 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
-        backgroundImage: "url(/images/lobby-bg.png)",
+        backgroundImage: "url(/images/lobby-bg.webp)",
         backgroundSize: "cover",
         backgroundPosition: "center",
         backgroundRepeat: "no-repeat",
@@ -1046,7 +1055,7 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
                       zIndex: 3,
                       textShadow: "0 0 4px rgba(255,215,0,0.4)",
                     }}>
-                      {`${String(Math.floor(wheelTimer / 3600)).padStart(2, "0")}:${String(Math.floor((wheelTimer % 3600) / 60)).padStart(2, "0")}:${String(wheelTimer % 60).padStart(2, "0")}`}
+                      <span ref={wheelElRef} />
                     </div>
                   )}
                 </div>

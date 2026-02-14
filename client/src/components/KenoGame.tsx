@@ -484,7 +484,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
 
       <div style={{
         position: "absolute", inset: 0,
-        backgroundImage: "url(/images/keno-bg.png)",
+        backgroundImage: "url(/images/keno-bg.webp)",
         backgroundSize: "cover", backgroundPosition: "center 45%",
         filter: "brightness(0.4) saturate(1.3)",
       }} />

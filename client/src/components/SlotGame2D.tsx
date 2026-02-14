@@ -200,7 +200,7 @@ function easeOutBack(t: number): number {
 
 const GAME_IMAGES = [
   ...SYMBOL_IMAGES.map(s => s.src),
-  "/images/slots/frame.png",
+  "/images/slots/frame.webp",
   "/images/slots/spin_button.png",
   "/images/neon-dragon-bg.webp",
 ];
@@ -1049,7 +1049,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
                 width: `${gridWidth}px`,
                 height: `${gridHeight}px`,
                 position: "relative",
-                backgroundImage: "url(/images/slots/reel-bg.png)",
+                backgroundImage: "url(/images/slots/reel-bg.webp)",
                 backgroundSize: "cover",
                 backgroundPosition: "center",
               }}>

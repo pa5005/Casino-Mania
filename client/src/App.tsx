@@ -24,14 +24,14 @@ const LOBBY_IMAGES = [
   "/images/game-pig-king.jpg",
   "/images/game-sevens-deluxe.jpg",
   "/images/game-spin-fortune.jpg",
-  "/images/lobby-bg.jpg",
-  "/images/slots3/game-thumbnail.png",
-  "/images/game-mines.png",
-  "/images/game-dice.png",
-  "/images/game-plinko.png",
-  "/images/game-color-rush.png",
-  "/images/game-chicken-crash.png",
-  "/images/game-keno.png",
+  "/images/lobby-bg.webp",
+  "/images/slots3/game-thumbnail.webp",
+  "/images/game-mines.webp",
+  "/images/game-dice.webp",
+  "/images/game-plinko.webp",
+  "/images/game-color-rush.webp",
+  "/images/game-chicken-crash.webp",
+  "/images/game-keno.webp",
 ];
 
 const TOTAL_ASSETS = LOBBY_IMAGES.length;
@@ -76,7 +76,7 @@ function LoadingScreen({ progress, loaded }: { progress: number; loaded: boolean
       justifyContent: "center",
       fontFamily: "'Inter', sans-serif",
       opacity: loaded ? 0 : 1,
-      transition: "opacity 0.6s ease",
+      transition: "opacity 0.3s ease",
       pointerEvents: loaded ? "none" : "auto",
     }}>
       <div style={{
@@ -168,7 +168,7 @@ const GAME_2D_ASSETS = [
   "/images/slots/sym_lion.png",
   "/images/slots/sym_dragon.png",
   "/images/slots/sym_wild.png",
-  "/images/slots/frame.png",
+  "/images/slots/frame.webp",
   "/images/slots/spin_button.png",
 ];
 
@@ -177,7 +177,7 @@ const GAME_3D_ASSETS = [
 ];
 
 const GAME_3_CLASSIC_ASSETS = [
-  "/images/slots3/frame.png",
+  "/images/slots3/frame.webp",
   "/images/slots3/7lucky.png",
   "/images/slots3/brilliant-diamond.png",
   "/images/slots3/classic-1bar.png",
@@ -201,20 +201,20 @@ const MINES_GAME_ASSETS = [
 ];
 
 const DICE_GAME_ASSETS = [
-  "/images/game-dice.png",
+  "/images/game-dice.webp",
 ];
 
 const PLINKO_GAME_ASSETS = [
-  "/images/game-plinko.png",
+  "/images/game-plinko.webp",
 ];
 
 const COLORRUSH_GAME_ASSETS = [
-  "/images/game-color-rush.png",
+  "/images/game-color-rush.webp",
 ];
 
 const KENO_GAME_ASSETS = [
-  "/images/keno-bg.png",
-  "/images/game-keno.png",
+  "/images/keno-bg.webp",
+  "/images/game-keno.webp",
 ];
 
 const CHICKEN_CRASH_ASSETS = [
@@ -601,7 +601,7 @@ function preloadGameAssets(
 
     imageAssets.forEach(src => preloadImage(src).then(onDone));
 
-    setTimeout(() => { if (loaded < total) resolve(); }, 4000);
+    setTimeout(() => { if (loaded < total) resolve(); }, 2000);
   });
 }
 
@@ -705,9 +705,9 @@ function App() {
     const safetyTimer = setTimeout(() => {
       if (!cancelled && loadedCountRef.current < TOTAL_ASSETS) {
         setAssetsLoaded(true);
-        setTimeout(() => setLoadingDone(true), 400);
+        setTimeout(() => setLoadingDone(true), 200);
       }
-    }, 5000);
+    }, 3000);
 
     return () => {
       cancelled = true;
@@ -722,8 +722,8 @@ function App() {
         setScreen("lobby");
         setFadeOut(false);
         setFadeIn(true);
-        setTimeout(() => setFadeIn(false), 400);
-      }, 400);
+        setTimeout(() => setFadeIn(false), 180);
+      }, 180);
       return;
     }
 
@@ -744,9 +744,9 @@ function App() {
         setTimeout(() => {
           setGameLoading(false);
           setGameLoadProgress(0);
-        }, 400);
+        }, 150);
       });
-    }, 400);
+    }, 180);
   }, []);
 
   const needsRotation = isMobileDevice && isPortraitMode;
@@ -944,8 +944,8 @@ function App() {
           zIndex: 1000,
           pointerEvents: "none",
           opacity: fadeOut ? 1 : 0,
-          transition: "opacity 0.4s ease",
-          animation: fadeIn ? "fadeOutAnim 0.4s ease forwards" : undefined,
+          transition: "opacity 0.18s ease",
+          animation: fadeIn ? "fadeOutAnim 0.18s ease forwards" : undefined,
         }} />
       )}
 

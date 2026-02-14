@@ -169,7 +169,7 @@ export default function PinLogin({ onLogin }: PinLoginProps) {
       <div style={{
         position: "absolute",
         inset: 0,
-        backgroundImage: "url(/images/pin-login-bg.png)",
+        backgroundImage: "url(/images/pin-login-bg.webp)",
         backgroundSize: "cover",
         backgroundPosition: "center",
         zIndex: 0,
