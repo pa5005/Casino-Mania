@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 
-type CategoryType = "ALL" | "SLOTS" | "CRASH" | "TABLE" | "INSTANT";
+type CategoryType = "ALL" | "CRASH" | "TABLE" | "INSTANT";
 
 interface GameCard {
   id: string;
@@ -13,23 +13,19 @@ interface GameCard {
 }
 
 const GAMES: GameCard[] = [
-  { id: "spin-fortune", title: "3D Mega Slots", image: "/images/game-spin-fortune.png", tag: "TOP", category: ["SLOTS"], playable: true },
-  { id: "neon-dragon", title: "Neon Dragon Hyper Spin", image: "/images/game-neon-dragon.png", category: ["SLOTS"], playable: true },
-  { id: "sevens-deluxe", title: "Classic Gems", image: "/images/slots3/game-thumbnail.webp", category: ["SLOTS"], playable: true },
   { id: "chicken-crash", title: "Chicken Crash", image: "/images/game-chicken-crash.webp", category: ["CRASH"], playable: true },
   { id: "dice", title: "Dice", image: "/images/game-dice.webp", category: ["TABLE"], playable: true },
   { id: "keno", title: "Keno", image: "/images/game-keno.webp", category: ["TABLE"], playable: true },
   { id: "mines", title: "Mines", image: "/images/game-mines.webp", category: ["INSTANT"], playable: true },
   { id: "plinko", title: "Plinko", image: "/images/game-plinko.webp", category: ["INSTANT"], playable: true },
   { id: "color-rush", title: "Color Rush Reactor", image: "/images/game-color-rush.webp", category: ["INSTANT"], playable: true },
-  { id: "fishing-treasure", title: "Fishing Treasure", image: "/images/game-fishing-treasure.png", category: ["SLOTS"], playable: false },
-  { id: "pig-king", title: "Pig King", image: "/images/game-pig-king.png", category: ["SLOTS"], playable: false },
-  { id: "lucky-goddess", title: "Lucky Goddess", image: "/images/game-lucky-goddess.png", category: ["SLOTS"], playable: false },
+  { id: "fishing-treasure", title: "Fishing Treasure", image: "/images/game-fishing-treasure.png", category: ["INSTANT"], playable: false },
+  { id: "pig-king", title: "Pig King", image: "/images/game-pig-king.png", category: ["INSTANT"], playable: false },
+  { id: "lucky-goddess", title: "Lucky Goddess", image: "/images/game-lucky-goddess.png", category: ["INSTANT"], playable: false },
 ];
 
 const CATEGORIES: { id: CategoryType; label: string; icon: string }[] = [
   { id: "ALL", label: "ALL", icon: "⊞" },
-  { id: "SLOTS", label: "SLOTS", icon: "🎰" },
   { id: "CRASH", label: "CRASH", icon: "🚀" },
   { id: "TABLE", label: "TABLE", icon: "🃏" },
   { id: "INSTANT", label: "INSTANT", icon: "⚡" },

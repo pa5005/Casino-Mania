@@ -7,9 +7,6 @@ import { useAudio } from "./lib/stores/useAudio";
 import { useSlots } from "./lib/stores/useSlots";
 import PinLogin from "./components/PinLogin";
 
-const SlotGame3DWrapper = lazy(() => import("./components/SlotGame3DWrapper"));
-const SlotGame2D = lazy(() => import("./components/SlotGame2D"));
-const SlotGame3 = lazy(() => import("./components/SlotGame3"));
 const MinesGame = lazy(() => import("./components/MinesGame"));
 const DiceGame = lazy(() => import("./components/DiceGame"));
 const PlinkoGame = lazy(() => import("./components/PlinkoGame"));
@@ -20,12 +17,8 @@ const KenoGame = lazy(() => import("./components/KenoGame"));
 const LOBBY_IMAGES = [
   "/images/game-fishing-treasure.jpg",
   "/images/game-lucky-goddess.jpg",
-  "/images/game-neon-dragon.jpg",
   "/images/game-pig-king.jpg",
-  "/images/game-sevens-deluxe.jpg",
-  "/images/game-spin-fortune.jpg",
   "/images/lobby-bg.webp",
-  "/images/slots3/game-thumbnail.webp",
   "/images/game-mines.webp",
   "/images/game-dice.webp",
   "/images/game-plinko.webp",
@@ -156,40 +149,6 @@ function LoadingScreen({ progress, loaded }: { progress: number; loaded: boolean
     </div>
   );
 }
-
-const GAME_2D_ASSETS = [
-  "/images/slots/sym_10.png",
-  "/images/slots/sym_j.png",
-  "/images/slots/sym_q.png",
-  "/images/slots/sym_k.png",
-  "/images/slots/sym_a.png",
-  "/images/slots/sym_frog.png",
-  "/images/slots/sym_coin.png",
-  "/images/slots/sym_lion.png",
-  "/images/slots/sym_dragon.png",
-  "/images/slots/sym_wild.png",
-  "/images/slots/frame.webp",
-  "/images/slots/spin_button.png",
-];
-
-const GAME_3D_ASSETS = [
-  "/images/slots/spin_button.png",
-];
-
-const GAME_3_CLASSIC_ASSETS = [
-  "/images/slots3/frame.webp",
-  "/images/slots3/7lucky.png",
-  "/images/slots3/brilliant-diamond.png",
-  "/images/slots3/classic-1bar.png",
-  "/images/slots3/classic-2bar.png",
-  "/images/slots3/classic-3bar.png",
-  "/images/slots3/emerald.png",
-  "/images/slots3/wild-star.png",
-  "/images/slots3/amethyst.png",
-  "/images/slots3/ruby.png",
-  "/images/slots3/sapphire.png",
-  "/images/slots/spin_button.png",
-];
 
 const MINES_GAME_ASSETS = [
   "/images/mines/closed.png",
@@ -581,7 +540,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
   );
 }
 
-type Screen = "lobby" | "game3d" | "game2d" | "game3_classic" | "mines" | "dice" | "plinko" | "colorrush" | "chickencrash" | "keno";
+type Screen = "lobby" | "mines" | "dice" | "plinko" | "colorrush" | "chickencrash" | "keno";
 
 function preloadGameAssets(
   assets: string[],
@@ -730,8 +689,8 @@ function App() {
       return;
     }
 
-    const assets = target === "game2d" ? GAME_2D_ASSETS : target === "game3_classic" ? GAME_3_CLASSIC_ASSETS : target === "mines" ? MINES_GAME_ASSETS : target === "dice" ? DICE_GAME_ASSETS : target === "plinko" ? PLINKO_GAME_ASSETS : target === "colorrush" ? COLORRUSH_GAME_ASSETS : target === "chickencrash" ? CHICKEN_CRASH_ASSETS : target === "keno" ? KENO_GAME_ASSETS : GAME_3D_ASSETS;
-    const name = target === "game2d" ? "Neon Dragon Hyper Spin" : target === "game3_classic" ? "Classic Gems" : target === "mines" ? "Mines" : target === "dice" ? "Dice" : target === "plinko" ? "Plinko" : target === "colorrush" ? "Color Rush Reactor" : target === "chickencrash" ? "Chicken Crash" : target === "keno" ? "Keno" : "Mega Slots 3D";
+    const assets = target === "mines" ? MINES_GAME_ASSETS : target === "dice" ? DICE_GAME_ASSETS : target === "plinko" ? PLINKO_GAME_ASSETS : target === "colorrush" ? COLORRUSH_GAME_ASSETS : target === "chickencrash" ? CHICKEN_CRASH_ASSETS : KENO_GAME_ASSETS;
+    const name = target === "mines" ? "Mines" : target === "dice" ? "Dice" : target === "plinko" ? "Plinko" : target === "colorrush" ? "Color Rush Reactor" : target === "chickencrash" ? "Chicken Crash" : "Keno";
 
     setFadeOut(true);
     setTimeout(() => {
@@ -844,11 +803,7 @@ function App() {
       {screen === "lobby" && (
         <Lobby
           onStartGame={(gameId?: string) => {
-            if (gameId === "neon-dragon") {
-              handleNavigate("game2d", gameId);
-            } else if (gameId === "sevens-deluxe") {
-              handleNavigate("game3_classic", gameId);
-            } else if (gameId === "mines") {
+            if (gameId === "mines") {
               handleNavigate("mines", gameId);
             } else if (gameId === "dice") {
               handleNavigate("dice", gameId);
@@ -860,8 +815,6 @@ function App() {
               handleNavigate("chickencrash", gameId);
             } else if (gameId === "keno") {
               handleNavigate("keno", gameId);
-            } else {
-              handleNavigate("game3d", gameId);
             }
           }}
           onLogout={() => {
@@ -872,24 +825,6 @@ function App() {
             useSlots.getState().resetSessionWin();
           }}
         />
-      )}
-
-      {screen === "game3d" && (
-        <Suspense fallback={null}>
-          <SlotGame3DWrapper onBack={() => handleNavigate("lobby")} />
-        </Suspense>
-      )}
-
-      {screen === "game2d" && (
-        <Suspense fallback={null}>
-          <SlotGame2D onBack={() => handleNavigate("lobby")} />
-        </Suspense>
-      )}
-
-      {screen === "game3_classic" && (
-        <Suspense fallback={null}>
-          <SlotGame3 onBack={() => handleNavigate("lobby")} />
-        </Suspense>
       )}
 
       {screen === "mines" && (
