@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
-type Page = "accounts" | "accounts_history" | "transactions" | "jackpots" | "cashiers" | "promotions" | "downloads";
+type Page = "accounts" | "accounts_history" | "transactions" | "jackpots" | "cashiers" | "promotions" | "downloads" | "api_service";
 
 interface ShopAccount {
   id: number;
@@ -94,6 +94,7 @@ const pageLabels: Record<Page, string> = {
   cashiers: "Cashiers management",
   promotions: "Promotions",
   downloads: "Download materials",
+  api_service: "API Service",
 };
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
@@ -669,6 +670,319 @@ function JackpotsPage({ token, onLogout }: { token: string; onLogout: () => void
   );
 }
 
+function ApiServicePage({ token }: { token: string }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
+
+  const copyToClipboard = (text: string, label: string) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(label);
+      setTimeout(() => setCopied(null), 2000);
+    });
+  };
+
+  const sectionStyle: React.CSSProperties = {
+    background: "#fff", borderRadius: 8, border: "1px solid #e0e0e0",
+    padding: 20, marginBottom: 16,
+  };
+  const titleStyle: React.CSSProperties = {
+    fontSize: "1rem", fontWeight: 700, color: "#333", margin: "0 0 4px",
+    display: "flex", alignItems: "center", gap: 8,
+  };
+  const methodBadge = (method: string): React.CSSProperties => ({
+    display: "inline-block", padding: "2px 8px", borderRadius: 4,
+    fontSize: "0.7rem", fontWeight: 700, color: "#fff", letterSpacing: "0.5px",
+    background: method === "POST" ? "#4caf50" : method === "PUT" ? "#ff9800" : method === "DELETE" ? "#f44336" : "#1976d2",
+  });
+  const codeBlockStyle: React.CSSProperties = {
+    background: "#1e1e2e", color: "#cdd6f4", borderRadius: 6,
+    padding: 14, fontSize: "0.78rem", fontFamily: "'Fira Code', 'Consolas', monospace",
+    overflowX: "auto", position: "relative", lineHeight: 1.6, whiteSpace: "pre",
+  };
+  const paramRow: React.CSSProperties = {
+    display: "flex", gap: 8, padding: "6px 0", borderBottom: "1px solid #f0f0f0",
+    fontSize: "0.82rem", alignItems: "center",
+  };
+  const paramName: React.CSSProperties = { fontWeight: 700, color: "#1976d2", minWidth: 120, fontFamily: "monospace" };
+  const paramType: React.CSSProperties = { color: "#888", minWidth: 70, fontSize: "0.75rem" };
+  const paramDesc: React.CSSProperties = { color: "#555", flex: 1 };
+  const required: React.CSSProperties = { color: "#f44336", fontSize: "0.7rem", fontWeight: 700 };
+  const optional: React.CSSProperties = { color: "#999", fontSize: "0.7rem" };
+  const responseTitle: React.CSSProperties = { fontSize: "0.8rem", fontWeight: 700, color: "#333", margin: "12px 0 6px" };
+
+  const endpoints = [
+    {
+      id: "auth",
+      title: "Authentication",
+      method: "INFO",
+      path: "",
+      desc: "All API requests require a Bearer token in the Authorization header. Use your shop login token.",
+      example: `Authorization: Bearer ${token.substring(0, 20)}...`,
+      noParams: true,
+    },
+    {
+      id: "create",
+      title: "Create Account",
+      method: "POST",
+      path: "/api/shop/accounts",
+      desc: "Create a new player account with an optional initial deposit.",
+      params: [
+        { name: "platform", type: "string", desc: "Platform name (e.g. \"River\", \"Thunder7\")", req: true },
+        { name: "username", type: "string", desc: "Player username or notes", req: false },
+        { name: "purchaseAmount", type: "number", desc: "Initial deposit amount (0 if no deposit)", req: false },
+        { name: "bounceback", type: "boolean", desc: "Enable bounceback (default: true)", req: false },
+      ],
+      example: `curl -X POST "${baseUrl}/api/shop/accounts" \\
+  -H "Authorization: Bearer YOUR_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "platform": "River",
+    "username": "Player1",
+    "purchaseAmount": 50,
+    "bounceback": true
+  }'`,
+      response: `{
+  "id": 1,
+  "accountNumber": "79-12-82-58-94-28",
+  "balance": 50,
+  "platform": "River",
+  "username": "Player1",
+  "purchaseTotal": 50,
+  "redeemTotal": 0,
+  "totalWin": 0,
+  "locked": false,
+  "closed": false
+}`,
+      errors: ["Insufficient shop balance"],
+    },
+    {
+      id: "purchase",
+      title: "Purchase (Deposit to Player)",
+      method: "POST",
+      path: "/api/shop/accounts/:id/purchase",
+      desc: "Add credits to a player account. Deducts from your shop balance.",
+      params: [
+        { name: "id", type: "number", desc: "Account ID (in URL)", req: true },
+        { name: "amount", type: "number", desc: "Amount to deposit (must be > 0)", req: true },
+      ],
+      example: `curl -X POST "${baseUrl}/api/shop/accounts/1/purchase" \\
+  -H "Authorization: Bearer YOUR_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "amount": 25.00 }'`,
+      response: `{
+  "id": 1,
+  "balance": 75.00,
+  "purchaseTotal": 75.00,
+  ...
+}`,
+      errors: ["Insufficient shop balance", "Account is locked", "Account is closed", "Account not found"],
+    },
+    {
+      id: "redeem",
+      title: "Redeem (Withdraw Winnings)",
+      method: "POST",
+      path: "/api/shop/accounts/:id/redeem",
+      desc: "Redeem player winnings. Only deducts from totalWin (not balance). Adds back to shop balance.",
+      params: [
+        { name: "id", type: "number", desc: "Account ID (in URL)", req: true },
+        { name: "amount", type: "number", desc: "Amount to redeem (must be <= totalWin)", req: true },
+      ],
+      example: `curl -X POST "${baseUrl}/api/shop/accounts/1/redeem" \\
+  -H "Authorization: Bearer YOUR_TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "amount": 10.00 }'`,
+      response: `{
+  "id": 1,
+  "totalWin": 11.55,
+  "redeemTotal": 10.00,
+  ...
+}`,
+      errors: ["Insufficient win balance", "Account is locked", "Account is closed"],
+    },
+    {
+      id: "reverse",
+      title: "Reverse (Undo Deposit)",
+      method: "POST",
+      path: "/api/shop/accounts/:id/reverse",
+      desc: "Reverse the last deposit. Only works if the player has NOT played any games since the deposit. Returns the full balance back to the shop.",
+      params: [
+        { name: "id", type: "number", desc: "Account ID (in URL)", req: true },
+      ],
+      example: `curl -X POST "${baseUrl}/api/shop/accounts/1/reverse" \\
+  -H "Authorization: Bearer YOUR_TOKEN"`,
+      response: `{
+  "id": 1,
+  "balance": 0,
+  "purchaseTotal": 25.00,
+  ...
+}`,
+      errors: ["No balance to reverse", "No purchase found to reverse", "Cannot reverse — player has already played"],
+    },
+    {
+      id: "lock",
+      title: "Lock / Unlock Account",
+      method: "PUT",
+      path: "/api/shop/accounts/:id/lock",
+      desc: "Toggle the lock state of a player account. Locked accounts cannot log in or play.",
+      params: [
+        { name: "id", type: "number", desc: "Account ID (in URL)", req: true },
+      ],
+      example: `curl -X PUT "${baseUrl}/api/shop/accounts/1/lock" \\
+  -H "Authorization: Bearer YOUR_TOKEN"`,
+      response: `{ "id": 1, "locked": true, ... }`,
+      errors: ["Account not found"],
+    },
+    {
+      id: "close",
+      title: "Close / Reopen Account",
+      method: "PUT",
+      path: "/api/shop/accounts/:id/close",
+      desc: "Toggle the closed state of a player account. Closed accounts cannot be used.",
+      params: [
+        { name: "id", type: "number", desc: "Account ID (in URL)", req: true },
+      ],
+      example: `curl -X PUT "${baseUrl}/api/shop/accounts/1/close" \\
+  -H "Authorization: Bearer YOUR_TOKEN"`,
+      response: `{ "id": 1, "closed": true, ... }`,
+      errors: ["Account not found"],
+    },
+    {
+      id: "list",
+      title: "List Accounts",
+      method: "GET",
+      path: "/api/shop/accounts",
+      desc: "Get all player accounts for your shop. Optionally search by account number or username.",
+      params: [
+        { name: "search", type: "string", desc: "Search query (in URL query param, optional)", req: false },
+      ],
+      example: `curl "${baseUrl}/api/shop/accounts?search=79-12" \\
+  -H "Authorization: Bearer YOUR_TOKEN"`,
+      response: `[
+  { "id": 1, "accountNumber": "79-12-82-58-94-28", "balance": 50, ... },
+  ...
+]`,
+      errors: [],
+    },
+  ];
+
+  return (
+    <div>
+      <h2 style={{ margin: "0 0 6px", color: "#333", fontSize: "1.2rem" }}>API Service Documentation</h2>
+      <p style={{ color: "#666", fontSize: "0.85rem", margin: "0 0 20px" }}>
+        Use these endpoints to integrate with your systems. All requests require your shop authentication token.
+      </p>
+
+      <div style={sectionStyle}>
+        <div style={titleStyle}>
+          <span style={{ ...methodBadge("GET"), background: "#9c27b0" }}>AUTH</span>
+          Authentication
+        </div>
+        <p style={{ color: "#555", fontSize: "0.85rem", margin: "8px 0" }}>
+          Include your token in the <code style={{ background: "#f5f5f5", padding: "1px 6px", borderRadius: 3 }}>Authorization</code> header for every request:
+        </p>
+        <div style={codeBlockStyle}>
+          <button onClick={() => copyToClipboard(`Authorization: Bearer ${token}`, "auth")} style={{
+            position: "absolute", top: 8, right: 8, background: "rgba(255,255,255,0.1)",
+            border: "1px solid rgba(255,255,255,0.2)", borderRadius: 4, color: "#cdd6f4",
+            padding: "3px 8px", cursor: "pointer", fontSize: "0.7rem",
+          }}>{copied === "auth" ? "Copied!" : "Copy"}</button>
+{`Authorization: Bearer ${token}`}
+        </div>
+        <p style={{ color: "#e65100", fontSize: "0.78rem", margin: "8px 0 0", fontWeight: 600 }}>
+          Keep your token secret. Do not share it publicly.
+        </p>
+      </div>
+
+      {endpoints.filter(e => e.id !== "auth").map(ep => (
+        <div key={ep.id} style={sectionStyle}>
+          <div style={titleStyle}>
+            <span style={methodBadge(ep.method)}>{ep.method}</span>
+            {ep.title}
+          </div>
+          <p style={{ color: "#555", fontSize: "0.85rem", margin: "6px 0" }}>{ep.desc}</p>
+
+          <div style={{
+            background: "#f5f5f5", padding: "8px 14px", borderRadius: 6, fontFamily: "monospace",
+            fontSize: "0.82rem", color: "#333", margin: "8px 0", fontWeight: 600,
+          }}>
+            {ep.method} {ep.path}
+          </div>
+
+          {ep.params && ep.params.length > 0 && (
+            <>
+              <div style={responseTitle}>Parameters</div>
+              <div style={{ border: "1px solid #f0f0f0", borderRadius: 6, padding: "4px 12px" }}>
+                {ep.params.map(p => (
+                  <div key={p.name} style={paramRow}>
+                    <span style={paramName}>{p.name}</span>
+                    <span style={paramType}>{p.type}</span>
+                    <span style={paramDesc}>{p.desc}</span>
+                    <span style={p.req ? required : optional}>{p.req ? "required" : "optional"}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div style={responseTitle}>Example Request</div>
+          <div style={codeBlockStyle}>
+            <button onClick={() => copyToClipboard(ep.example, ep.id)} style={{
+              position: "absolute", top: 8, right: 8, background: "rgba(255,255,255,0.1)",
+              border: "1px solid rgba(255,255,255,0.2)", borderRadius: 4, color: "#cdd6f4",
+              padding: "3px 8px", cursor: "pointer", fontSize: "0.7rem",
+            }}>{copied === ep.id ? "Copied!" : "Copy"}</button>
+{ep.example}
+          </div>
+
+          {ep.response && (
+            <>
+              <div style={responseTitle}>Example Response</div>
+              <div style={{ ...codeBlockStyle, background: "#1a1a2e" }}>
+{ep.response}
+              </div>
+            </>
+          )}
+
+          {ep.errors && ep.errors.length > 0 && (
+            <>
+              <div style={responseTitle}>Possible Errors</div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {ep.errors.map(err => (
+                  <span key={err} style={{
+                    background: "#ffebee", color: "#c62828", padding: "3px 10px",
+                    borderRadius: 4, fontSize: "0.75rem", fontWeight: 600, border: "1px solid #ef9a9a",
+                  }}>{err}</span>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      ))}
+
+      <div style={sectionStyle}>
+        <div style={titleStyle}>
+          <span style={{ ...methodBadge("GET"), background: "#607d8b" }}>NOTE</span>
+          Error Handling
+        </div>
+        <p style={{ color: "#555", fontSize: "0.85rem", margin: "8px 0" }}>
+          All errors return a JSON object with an <code style={{ background: "#f5f5f5", padding: "1px 6px", borderRadius: 3 }}>error</code> field:
+        </p>
+        <div style={{ ...codeBlockStyle, background: "#1a1a2e" }}>
+{`{
+  "error": "Error message description"
+}
+
+HTTP Status Codes:
+  200 - Success
+  400 - Bad request (invalid input, insufficient balance, etc.)
+  401 - Unauthorized (invalid or expired token)
+  404 - Resource not found`}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PlaceholderPage({ title }: { title: string }) {
   return (
     <div style={{ padding: 40, textAlign: "center" }}>
@@ -720,6 +1034,7 @@ export default function ShopDashboard({ token, onLogout }: { token: string; onLo
   const navItems2: { page: Page; label: string }[] = [
     { page: "promotions", label: "Promotions" },
     { page: "downloads", label: "Download materials" },
+    { page: "api_service", label: "API Service" },
   ];
 
   const navLinkStyle = (active: boolean, bold?: boolean): React.CSSProperties => ({
@@ -841,6 +1156,7 @@ export default function ShopDashboard({ token, onLogout }: { token: string; onLo
           {currentPage === "cashiers" && <PlaceholderPage title="Cashiers Management" />}
           {currentPage === "promotions" && <PlaceholderPage title="Promotions" />}
           {currentPage === "downloads" && <PlaceholderPage title="Download Materials" />}
+          {currentPage === "api_service" && <ApiServicePage token={token} />}
         </div>
       </div>
     </div>
