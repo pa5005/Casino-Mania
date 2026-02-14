@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
-import { TotalWinBadge } from "./TotalWinBadge";
+import { GameBadges } from "./GameBadges";
 import BigWinAnimation from "./BigWinAnimation";
 import gsap from "gsap";
 
@@ -816,7 +816,7 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       display: "flex",
       flexDirection: "column",
     }}>
-      <TotalWinBadge />
+      <GameBadges icon="🐉" />
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,

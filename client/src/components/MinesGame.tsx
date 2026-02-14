@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
-import { TotalWinBadge } from "./TotalWinBadge";
+import { GameBadges } from "./GameBadges";
 
 interface TileState {
   revealed: boolean;
@@ -1144,7 +1144,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
 
   return (
     <div style={{ width: "100%", height: "100%", position: "relative", overflow: "hidden", display: "flex", flexDirection: "column", fontFamily: "'Inter', sans-serif", transform: "translateZ(0)" }}>
-      <TotalWinBadge />
+      <GameBadges icon="💣" />
       <div style={{ position: "absolute", inset: 0, backgroundImage: "url(/images/mines/bg.webp)", backgroundSize: "cover", backgroundPosition: "center 40%", filter: "brightness(0.35) saturate(1.2)" }} />
       <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 50% 45%, rgba(10,5,30,0.25) 0%, rgba(0,0,0,0.5) 55%, rgba(0,0,0,0.7) 100%)" }} />
       {renderBgEffects()}

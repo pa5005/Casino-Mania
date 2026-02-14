@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
-import { TotalWinBadge } from "./TotalWinBadge";
+import { GameBadges } from "./GameBadges";
 
 type GameState = "IDLE" | "RUNNING" | "CASHED_OUT" | "CRASHED";
 
@@ -706,7 +706,7 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
       flexDirection: isMobile && !isRotatedMobile ? "column" : "row",
       animation: shaking ? "chickenShake 0.4s ease-in-out" : "none",
     }}>
-      <TotalWinBadge />
+      <GameBadges icon="🐔" />
       <div style={{
         position: "absolute", inset: 0,
         background: "radial-gradient(ellipse at 50% 40%, rgba(10,5,30,0.4) 0%, rgba(10,5,30,0.65) 60%, rgba(5,2,15,0.8) 100%)",

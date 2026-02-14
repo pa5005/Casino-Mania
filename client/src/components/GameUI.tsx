@@ -1,7 +1,7 @@
 import { useEffect, useCallback, useLayoutEffect, useState } from "react";
 import { useSlots, SYMBOL_EMOJIS, PAYOUTS, type Symbol as SlotSymbol, SYMBOLS } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
-import { TotalWinBadge } from "./TotalWinBadge";
+import { GameBadges } from "./GameBadges";
 
 function useResponsiveSize() {
   const getSize = () => {
@@ -116,7 +116,7 @@ export default function GameUI() {
       flexDirection: "column",
     }}>
       <PayTable />
-      <TotalWinBadge />
+      <GameBadges icon="💎" />
 
       <div style={{
         flexShrink: 0,
