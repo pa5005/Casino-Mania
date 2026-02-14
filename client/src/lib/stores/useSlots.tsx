@@ -47,6 +47,7 @@ interface SlotsState {
   autoSpin: boolean;
   spinCount: number;
   accountNumber: string | null;
+  sessionTotalWin: number;
 
   spin: () => void;
   setBet: (bet: number) => void;
@@ -59,6 +60,8 @@ interface SlotsState {
   setAccountNumber: (num: string) => void;
   setBalance: (balance: number) => void;
   syncBalance: (amount: number, game: string, type: "bet" | "win") => Promise<boolean>;
+  addSessionWin: (amount: number) => void;
+  resetSessionWin: () => void;
 }
 
 function getRandomSymbol(): Symbol {
@@ -85,6 +88,7 @@ export const useSlots = create<SlotsState>((set, get) => ({
   autoSpin: false,
   spinCount: 0,
   accountNumber: null,
+  sessionTotalWin: 0,
 
   spin: () => {
     const state = get();
@@ -168,6 +172,8 @@ export const useSlots = create<SlotsState>((set, get) => ({
 
   setAccountNumber: (num: string) => set({ accountNumber: num }),
   setBalance: (balance: number) => set({ balance }),
+  addSessionWin: (amount: number) => set((s) => ({ sessionTotalWin: s.sessionTotalWin + amount })),
+  resetSessionWin: () => set({ sessionTotalWin: 0 }),
   syncBalance: async (amount: number, game: string, type: "bet" | "win") => {
     const state = get();
     if (!state.accountNumber) return false;

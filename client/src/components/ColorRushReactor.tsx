@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
+import { TotalWinBadge } from "./TotalWinBadge";
 
 type GameState = "idle" | "spinning" | "success" | "failure" | "cashed_out";
 
@@ -412,6 +413,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
 
     const winAmount = Math.round(betLockedRef.current * multiplierRef.current * 100) / 100;
     useSlots.getState().syncBalance(winAmount, "Color Rush Reactor", "win");
+    useSlots.getState().addSessionWin(winAmount);
     useSlots.setState({ lastWin: winAmount });
     setLastWinAmount(winAmount);
     setMultiplierHistory(prev => [multiplierRef.current, ...prev].slice(0, 10));
@@ -476,6 +478,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       willChange: shaking ? "transform" : "auto",
       contain: "layout style paint",
     }}>
+      <TotalWinBadge />
       <style>{`
         @keyframes crPulseCore { 0%,100%{transform:scale(0.92);opacity:0.7} 50%{transform:scale(1.08);opacity:1} }
         @keyframes crPulseCoreFast { 0%,100%{transform:scale(0.88);opacity:0.8} 50%{transform:scale(1.12);opacity:1} }

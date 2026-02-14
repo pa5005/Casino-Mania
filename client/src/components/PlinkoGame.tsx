@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
+import { TotalWinBadge } from "./TotalWinBadge";
 
 type Difficulty = "low" | "medium" | "high";
 
@@ -248,6 +249,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
     const tid = window.setTimeout(() => {
       if (!mountedRef.current) return;
       useSlots.getState().syncBalance(winAmount, "Plinko", "win");
+      useSlots.getState().addSessionWin(winAmount);
       useSlots.setState({ lastWin: winAmount });
       playImpact();
 
@@ -792,6 +794,7 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
       animation: shaking ? "plinkoShake 0.3s ease-out" : "none",
       transform: shaking ? undefined : "translateZ(0)",
     }}>
+      <TotalWinBadge />
       {bgParticles.map((p, i) => (
         <div key={i} style={{
           position: "absolute",

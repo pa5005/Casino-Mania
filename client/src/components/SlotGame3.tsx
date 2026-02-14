@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, useLayoutEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
+import { TotalWinBadge } from "./TotalWinBadge";
 import BigWinAnimation from "./BigWinAnimation";
 import gsap from "gsap";
 
@@ -293,6 +294,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
           useSlots.setState({ lastWin: tw2 });
           useSlots.getState().syncBalance(tw2, "Classic Gems", "win");
+          useSlots.getState().addSessionWin(tw2);
 
           const winMultiple = tw2 / bet;
           if (winMultiple >= 15) {
@@ -320,6 +322,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
 
       useSlots.setState({ lastWin: tw });
       useSlots.getState().syncBalance(tw, "Classic Gems", "win");
+      useSlots.getState().addSessionWin(tw);
 
       const winMultiple = tw / bet;
       if (winMultiple >= 15) {
@@ -595,6 +598,7 @@ export default function SlotGame3({ onBack }: { onBack: () => void }) {
       display: "flex",
       flexDirection: "column",
     }}>
+      <TotalWinBadge />
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,

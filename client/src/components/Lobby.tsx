@@ -204,6 +204,7 @@ function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; on
 
 export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?: string) => void; onLogout?: () => void }) {
   const balance = useSlots(state => state.balance);
+  const sessionTotalWin = useSlots(state => state.sessionTotalWin);
   const [activeCategory, setActiveCategory] = useState<CategoryType>("ALL");
   const scrollRef = useRef<HTMLDivElement>(null);
   const lobbyMusicRef = useRef<HTMLAudioElement | null>(null);
@@ -638,7 +639,7 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
               <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "7px", fontWeight: "bold", letterSpacing: "1px" }}>TOTAL WIN</span>
               <span style={{ color: "#FFD700", fontSize: "12px", fontWeight: "bold", textShadow: "0 0 8px rgba(255,215,0,0.3)" }}>
-                $0.00
+                ${sessionTotalWin.toFixed(2)}
               </span>
             </div>
             <span style={{ fontSize: "12px" }}>💰</span>

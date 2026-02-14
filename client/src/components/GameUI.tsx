@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useLayoutEffect, useState } from "react";
 import { useSlots, SYMBOL_EMOJIS, PAYOUTS, type Symbol as SlotSymbol, SYMBOLS } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
+import { TotalWinBadge } from "./TotalWinBadge";
 
 function useResponsiveSize() {
   const getSize = () => {
@@ -81,6 +82,7 @@ export default function GameUI() {
     if (lastWin > 0) {
       playSuccess();
       useSlots.getState().syncBalance(lastWin, "Mega Slots 3D", "win");
+      useSlots.getState().addSessionWin(lastWin);
     }
   }, [lastWin, playSuccess]);
 
@@ -114,6 +116,7 @@ export default function GameUI() {
       flexDirection: "column",
     }}>
       <PayTable />
+      <TotalWinBadge />
 
       <div style={{
         flexShrink: 0,

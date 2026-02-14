@@ -842,6 +842,7 @@ function App() {
             setCasinoAccount(null);
             useSlots.getState().setBalance(0);
             useSlots.getState().setAccountNumber("");
+            useSlots.getState().resetSessionWin();
           }}
         />
       )}

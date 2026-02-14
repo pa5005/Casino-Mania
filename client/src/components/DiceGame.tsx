@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
+import { TotalWinBadge } from "./TotalWinBadge";
 
 const HOUSE_EDGE = 0.04;
 
@@ -227,6 +228,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
 
         if (isWin) {
           useSlots.getState().syncBalance(winAmount, "Dice", "win");
+          useSlots.getState().addSessionWin(winAmount);
           useSlots.setState({ lastWin: winAmount });
           setProfit(winAmount - localBet);
           setShowWinFlash(true);
@@ -379,6 +381,7 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
       animation: bigShake ? "diceShake 0.4s ease-in-out" : "none",
       transform: bigShake ? undefined : "translateZ(0)",
     }}>
+      <TotalWinBadge />
       <div style={{
         position: "absolute", inset: 0,
         backgroundImage: "url(/images/dice-bg.webp)",
