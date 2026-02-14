@@ -36,11 +36,11 @@ const CATEGORIES: { id: CategoryType; label: string; icon: string }[] = [
 ];
 
 const BOTTOM_FEATURES = [
-  { icon: "💎", label: "HIGH ROLLER" },
-  { icon: "🎡", label: "DAILY WHEEL" },
-  { icon: "🎁", label: "SPECIAL OFFER" },
-  { icon: "👑", label: "VIP CLUB" },
-  { icon: "🍀", label: "LUCKY STREAK" },
+  { icon: "🎩", label: "HIGH ROLLER", gradient: "linear-gradient(135deg, #6a1fb2, #9b30ff)", glow: "rgba(155,48,255,0.5)", accent: "#c77dff" },
+  { icon: "🎡", label: "DAILY WHEEL", gradient: "linear-gradient(135deg, #ff6b00, #ffd700)", glow: "rgba(255,215,0,0.5)", accent: "#ffd700", hasTimer: true },
+  { icon: "🧨", label: "SPECIAL OFFER", gradient: "linear-gradient(135deg, #e63946, #ff6b6b)", glow: "rgba(230,57,70,0.5)", accent: "#ff6b6b" },
+  { icon: "👑", label: "VIP CLUB", gradient: "linear-gradient(135deg, #b8860b, #ffd700)", glow: "rgba(255,215,0,0.5)", accent: "#ffd700" },
+  { icon: "🎰", label: "LUCKY STREAK", gradient: "linear-gradient(135deg, #00b4d8, #00ff88)", glow: "rgba(0,180,216,0.5)", accent: "#00ff88" },
 ];
 
 function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; onPlay: () => void; index: number; playerCount: number }) {
@@ -214,6 +214,10 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
 
   const [onlinePlayers, setOnlinePlayers] = useState(() => Math.floor(2500 + Math.random() * 1000));
   const [toastWin, setToastWin] = useState<{ player: string; amount: string; game: string; visible: boolean } | null>(null);
+  const [wheelTimer, setWheelTimer] = useState(() => {
+    const h = Math.floor(Math.random() * 6) + 1;
+    return h * 3600 + Math.floor(Math.random() * 3600);
+  });
 
   const particles = useMemo(() => {
     const colors = ["#FFD700", "#00bfff"];
@@ -265,6 +269,13 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
         return Math.max(2400, Math.min(3600, prev + change));
       });
     }, 3000 + Math.random() * 2000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setWheelTimer(prev => prev <= 0 ? 21600 : prev - 1);
+    }, 1000);
     return () => clearInterval(interval);
   }, []);
 
@@ -918,58 +929,137 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
         </div>
 
         <div style={{
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: "clamp(8px, 3vw, 24px)",
-          padding: "6px 12px",
-          background: "linear-gradient(180deg, rgba(8,4,32,0.7) 0%, rgba(5,3,16,0.75) 100%)",
-          borderTop: "1px solid rgba(138,43,226,0.3)",
-          backdropFilter: "blur(15px)",
+          position: "relative",
           flexShrink: 0,
+          overflow: "hidden",
         }}>
-          {BOTTOM_FEATURES.map((feat, i) => (
-            <div
-              key={i}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "2px",
-                cursor: "pointer",
-                opacity: 0.6,
-                transition: "opacity 0.2s ease",
-              }}
-              onMouseEnter={e => (e.currentTarget.style.opacity = "1")}
-              onMouseLeave={e => (e.currentTarget.style.opacity = "0.6")}
-            >
-              <div style={{
-                width: "30px",
-                height: "30px",
-                borderRadius: "8px",
-                background: "rgba(138,43,226,0.12)",
-                border: "1px solid rgba(138,43,226,0.2)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "14px",
-                animation: "iconGlow 3s ease-in-out infinite",
-                animationDelay: `${i * 0.4}s`,
-              }}>
-                {feat.icon}
+          <div style={{
+            position: "absolute",
+            top: 0, left: "5%", right: "5%", height: "2px",
+            background: "linear-gradient(90deg, transparent, #00bfff, #8a2be2, #00bfff, transparent)",
+            boxShadow: "0 0 12px rgba(0,191,255,0.6), 0 0 30px rgba(0,191,255,0.3)",
+            borderRadius: "1px",
+            zIndex: 2,
+          }} />
+
+          <div style={{
+            position: "absolute",
+            top: 0, left: 0, right: 0, height: "1px",
+            background: "linear-gradient(90deg, transparent 3%, rgba(0,191,255,0.15) 15%, rgba(138,43,226,0.2) 50%, rgba(0,191,255,0.15) 85%, transparent 97%)",
+            zIndex: 1,
+          }} />
+
+          <div style={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "flex-end",
+            gap: "clamp(12px, 4vw, 40px)",
+            padding: "14px 20px 10px",
+            background: "linear-gradient(180deg, rgba(4,2,20,0.85) 0%, rgba(8,4,32,0.9) 40%, rgba(3,1,15,0.95) 100%)",
+            backdropFilter: "blur(20px)",
+          }}>
+            {BOTTOM_FEATURES.map((feat, i) => (
+              <div
+                key={i}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: "6px",
+                  cursor: "pointer",
+                  transition: "all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)",
+                  position: "relative",
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.transform = "translateY(-4px) scale(1.08)";
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.transform = "translateY(0) scale(1)";
+                }}
+              >
+                <div style={{
+                  position: "relative",
+                  width: "clamp(52px, 7vw, 72px)",
+                  height: "clamp(52px, 7vw, 72px)",
+                  borderRadius: "16px",
+                  background: feat.gradient,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: "clamp(24px, 3.5vw, 34px)",
+                  boxShadow: `0 4px 20px ${feat.glow}, 0 0 40px ${feat.glow.replace("0.5", "0.15")}, inset 0 1px 0 rgba(255,255,255,0.2)`,
+                  border: "1px solid rgba(255,255,255,0.15)",
+                  animation: "featureFloat 3s ease-in-out infinite",
+                  animationDelay: `${i * 0.3}s`,
+                  overflow: "hidden",
+                }}>
+                  <div style={{
+                    position: "absolute",
+                    top: 0, left: 0, right: 0, height: "50%",
+                    background: "linear-gradient(180deg, rgba(255,255,255,0.15), transparent)",
+                    borderRadius: "16px 16px 0 0",
+                    pointerEvents: "none",
+                  }} />
+                  {feat.icon}
+
+                  {"hasTimer" in feat && feat.hasTimer && (
+                    <div style={{
+                      position: "absolute",
+                      bottom: "-2px",
+                      left: "50%",
+                      transform: "translateX(-50%)",
+                      background: "rgba(0,0,0,0.85)",
+                      border: "1px solid rgba(255,215,0,0.4)",
+                      borderRadius: "8px",
+                      padding: "1px 6px",
+                      fontSize: "8px",
+                      fontWeight: "bold",
+                      color: "#ffd700",
+                      whiteSpace: "nowrap",
+                      letterSpacing: "0.5px",
+                      zIndex: 3,
+                      textShadow: "0 0 4px rgba(255,215,0,0.4)",
+                    }}>
+                      {`${String(Math.floor(wheelTimer / 3600)).padStart(2, "0")}:${String(Math.floor((wheelTimer % 3600) / 60)).padStart(2, "0")}:${String(wheelTimer % 60).padStart(2, "0")}`}
+                    </div>
+                  )}
+                </div>
+
+                <div style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: "1px",
+                }}>
+                  <span style={{
+                    color: feat.accent,
+                    fontSize: "clamp(8px, 1.2vw, 11px)",
+                    fontWeight: "900",
+                    letterSpacing: "1px",
+                    textAlign: "center",
+                    whiteSpace: "nowrap",
+                    textShadow: `0 0 8px ${feat.glow.replace("0.5", "0.3")}`,
+                  }}>
+                    {feat.label}
+                  </span>
+                </div>
+
+                <div style={{
+                  position: "absolute",
+                  top: "-3px",
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  width: "4px",
+                  height: "4px",
+                  borderRadius: "50%",
+                  background: feat.accent,
+                  boxShadow: `0 0 6px ${feat.accent}, 0 0 12px ${feat.glow}`,
+                  animation: "dotPulse 2s ease-in-out infinite",
+                  animationDelay: `${i * 0.5}s`,
+                }} />
               </div>
-              <span style={{
-                color: "rgba(255,255,255,0.45)",
-                fontSize: "7px",
-                fontWeight: "bold",
-                letterSpacing: "0.5px",
-                textAlign: "center",
-                whiteSpace: "nowrap",
-              }}>
-                {feat.label}
-              </span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
@@ -1082,6 +1172,14 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
         @keyframes iconGlow {
           0%, 100% { box-shadow: 0 0 0px rgba(138,43,226,0); }
           50% { box-shadow: 0 0 12px rgba(138,43,226,0.3), 0 0 4px rgba(0,191,255,0.2); }
+        }
+        @keyframes featureFloat {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-3px); }
+        }
+        @keyframes dotPulse {
+          0%, 100% { opacity: 1; transform: translateX(-50%) scale(1); }
+          50% { opacity: 0.4; transform: translateX(-50%) scale(0.5); }
         }
       `}</style>
     </div>
