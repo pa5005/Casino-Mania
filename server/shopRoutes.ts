@@ -195,6 +195,10 @@ router.post("/accounts/:id/redeem", requireShopAuth, async (req: Request, res: R
     .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
   if (!account) return res.status(404).json({ error: "Account not found" });
 
+  if (amount > (account.totalWin || 0)) {
+    return res.status(400).json({ error: "Insufficient win balance" });
+  }
+
   const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
   if (!shop) return res.status(404).json({ error: "Shop not found" });
 
@@ -204,7 +208,7 @@ router.post("/accounts/:id/redeem", requireShopAuth, async (req: Request, res: R
   await db.update(shops).set({ balance: shopBalanceAfter }).where(eq(shops.id, shopId));
 
   const [updated] = await db.update(shopAccounts).set({
-    balance: account.balance - amount,
+    totalWin: (account.totalWin || 0) - amount,
     redeemTotal: account.redeemTotal + amount,
   }).where(eq(shopAccounts.id, accountId)).returning();
 

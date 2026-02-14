@@ -30,6 +30,7 @@ router.post("/login", async (req: Request, res: Response) => {
     id: account.id,
     accountNumber: account.accountNumber,
     balance: account.balance,
+    totalWin: account.totalWin,
     username: account.username,
   });
 });
@@ -59,6 +60,7 @@ router.get("/me", async (req: Request, res: Response) => {
     id: account.id,
     accountNumber: account.accountNumber,
     balance: account.balance,
+    totalWin: account.totalWin,
     username: account.username,
   });
 });
@@ -136,6 +138,12 @@ router.post("/update-balance", async (req: Request, res: Response) => {
       return res.json({ balance: newBalance });
     }
 
+    const newTotalWin = Math.round(((account.totalWin || 0) + amount) * 100) / 100;
+
+    await db.update(shopAccounts)
+      .set({ totalWin: newTotalWin })
+      .where(eq(shopAccounts.accountNumber, accountNumber));
+
     await db.insert(spinsLogs).values({
       shopId: account.shopId,
       accountLogin: accountNumber,
@@ -146,7 +154,7 @@ router.post("/update-balance", async (req: Request, res: Response) => {
       event: "win",
     });
 
-    return res.json({ balance: currentBalance });
+    return res.json({ balance: currentBalance, totalWin: newTotalWin });
   } catch (err) {
     console.error("update-balance error:", err);
     return res.status(500).json({ error: "Internal server error" });

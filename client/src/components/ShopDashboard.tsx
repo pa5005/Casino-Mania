@@ -11,6 +11,7 @@ interface ShopAccount {
   balance: number;
   purchaseTotal: number;
   redeemTotal: number;
+  totalWin: number;
   state: string;
   locked: boolean;
   closed: boolean;
@@ -458,7 +459,7 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
         <Modal title={`Redeem from account ${redeemModal.accountNumber}`} onClose={() => setRedeemModal(null)}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ color: "#666", fontSize: "0.85rem" }}>
-              Current balance: <strong style={{ color: GREEN }}>{formatMoney(redeemModal.balance)}</strong>
+              Redeemable wins: <strong style={{ color: GREEN }}>{formatMoney(redeemModal.totalWin || 0)}</strong>
             </div>
             <input
               style={{ border: "1px solid #ddd", borderRadius: 6, padding: "10px 14px", fontSize: "0.9rem", outline: "none", width: "100%", boxSizing: "border-box" }}

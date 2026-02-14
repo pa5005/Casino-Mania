@@ -107,6 +107,7 @@ export const shopAccounts = pgTable("shop_accounts", {
   balance: doublePrecision("balance").notNull().default(0),
   purchaseTotal: doublePrecision("purchase_total").notNull().default(0),
   redeemTotal: doublePrecision("redeem_total").notNull().default(0),
+  totalWin: doublePrecision("total_win").notNull().default(0),
   state: varchar("state", { length: 20 }).notNull().default("Offline"),
   locked: boolean("locked").notNull().default(false),
   closed: boolean("closed").notNull().default(false),
