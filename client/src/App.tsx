@@ -325,11 +325,12 @@ function RotatePhoneOverlay() {
 
   useEffect(() => {
     const check = () => setIsPortrait(window.innerHeight > window.innerWidth);
+    const onOrient = () => setTimeout(check, 300);
     window.addEventListener("resize", check);
-    window.addEventListener("orientationchange", () => setTimeout(check, 300));
+    window.addEventListener("orientationchange", onOrient);
     return () => {
       window.removeEventListener("resize", check);
-      window.removeEventListener("orientationchange", check);
+      window.removeEventListener("orientationchange", onOrient);
     };
   }, []);
 
@@ -405,12 +406,10 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
   const [isMobile] = useState(() => {
     return window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
   });
-  const [showSlideUp, setShowSlideUp] = useState(false);
-  const preventScrollRef = useRef<((e: TouchEvent) => void) | null>(null);
-  const fullscreenHeightRef = useRef(0);
-  const handledRef = useRef(false);
+  const [showOverlay, setShowOverlay] = useState(false);
   const onBarHiddenRef = useRef(onBarHidden);
   onBarHiddenRef.current = onBarHidden;
+  const doneRef = useRef(false);
 
   useEffect(() => {
     if (!isMobile) {
@@ -418,90 +417,76 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
       return;
     }
 
+    const alreadyDone = sessionStorage.getItem("swipe_done") === "1";
+    if (alreadyDone) {
+      doneRef.current = true;
+      onBarHiddenRef.current?.(true);
+      window.scrollTo(0, 1);
+      return;
+    }
+
+    const outerH = window.outerHeight || window.screen.availHeight || window.screen.height;
+    const innerH = window.innerHeight;
+    const barVisible = (outerH - innerH) > 40;
+
+    if (!barVisible) {
+      doneRef.current = true;
+      sessionStorage.setItem("swipe_done", "1");
+      onBarHiddenRef.current?.(true);
+      return;
+    }
+
+    setShowOverlay(true);
+    onBarHiddenRef.current?.(false);
+
     const body = document.body;
     const spacer = document.getElementById('scroll-spacer');
+    body.classList.remove('locked');
+    body.classList.add('scrollable');
+    if (spacer) spacer.style.display = 'block';
+    window.scrollTo(0, 0);
 
-    const enableScroll = () => {
-      handledRef.current = false;
-      setShowSlideUp(true);
-      onBarHiddenRef.current?.(false);
-
-      if (preventScrollRef.current) {
-        document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
-        preventScrollRef.current = null;
-      }
-
-      body.classList.remove('locked');
-      body.classList.add('scrollable');
-      if (spacer) spacer.style.display = 'block';
-
-      window.scrollTo(0, 0);
-    };
-
-    const lockScreen = () => {
-      handledRef.current = true;
-
+    const finishSwipe = () => {
+      doneRef.current = true;
+      sessionStorage.setItem("swipe_done", "1");
       body.classList.remove('scrollable');
       body.classList.add('locked');
       if (spacer) spacer.style.display = 'none';
-
       window.scrollTo(0, 0);
-
-      fullscreenHeightRef.current = window.innerHeight;
-
-      setShowSlideUp(false);
+      setShowOverlay(false);
       onBarHiddenRef.current?.(true);
-
-      if (preventScrollRef.current) {
-        document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
-      }
-      const prevent = (e: TouchEvent) => {
-        const t = e.target as HTMLElement;
-        if (t?.closest?.('[data-allow-scroll]') || t?.closest?.('.scrollable-content')) return;
-        e.preventDefault();
-      };
-      preventScrollRef.current = prevent;
-      document.addEventListener('touchmove', prevent, { passive: false });
     };
-
-    enableScroll();
 
     const onScroll = () => {
-      if (window.scrollY > 5 && !handledRef.current) {
-        setTimeout(lockScreen, 350);
-      }
-    };
-
-    const onResize = () => {
-      if (!handledRef.current) return;
-      const currentH = window.innerHeight;
-      const savedH = fullscreenHeightRef.current;
-      if (savedH > 0 && currentH < savedH - 50) {
-        enableScroll();
-      } else if (currentH > savedH) {
-        fullscreenHeightRef.current = currentH;
+      if (window.scrollY > 5 && !doneRef.current) {
+        setTimeout(finishSwipe, 350);
       }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize);
+
+    const autoHide = setTimeout(() => {
+      if (!doneRef.current) finishSwipe();
+    }, 8000);
 
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
-      if (preventScrollRef.current) {
-        document.removeEventListener('touchmove', preventScrollRef.current as EventListener);
-      }
+      clearTimeout(autoHide);
       body.classList.remove('scrollable');
       body.classList.add('locked');
       if (spacer) spacer.style.display = 'none';
     };
   }, [isMobile]);
 
-  if (!isMobile || !showSlideUp) return null;
+  if (!isMobile || !showOverlay) return null;
 
   return (
     <div
+      onClick={() => {
+        if (!doneRef.current) {
+          window.scrollTo({ top: 1, behavior: "smooth" });
+        }
+      }}
       style={{
         position: "fixed",
         top: 0,
@@ -509,14 +494,13 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
         width: "100%",
         height: "100%",
         zIndex: 10000,
-        background: "rgba(0, 0, 0, 0.88)",
+        background: "rgba(0, 0, 0, 0.85)",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
         fontFamily: "'Inter', sans-serif",
         gap: "10px",
-        pointerEvents: "none",
       }}
     >
       <div style={{
@@ -525,26 +509,29 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
         alignItems: "center",
         animation: "swipeHandAnim 1.8s ease-in-out infinite",
       }}>
-        <svg width="44" height="80" viewBox="0 0 44 80" fill="none" style={{ filter: "drop-shadow(0 0 12px rgba(255,255,255,0.4))" }}>
+        <svg width="36" height="60" viewBox="0 0 44 80" fill="none" style={{ filter: "drop-shadow(0 0 12px rgba(255,255,255,0.4))" }}>
           <path d="M22 0L14 10H20V30H24V10H30L22 0Z" fill="white" fillOpacity="0.9"/>
           <path d="M22 76C22 76 17 71 17 66V48C17 46.6 18.1 45.5 19.5 45.5H24.5C25.9 45.5 27 46.6 27 48V66C27 71 22 76 22 76Z" fill="white" fillOpacity="0.85"/>
-          <path d="M13 70V60C13 58.6 14.1 57.5 15.5 57.5C16.9 57.5 18 58.6 18 60V70" fill="white" fillOpacity="0.65"/>
-          <path d="M26 70V60C26 58.6 27.1 57.5 28.5 57.5C29.9 57.5 31 58.6 31 60V70" fill="white" fillOpacity="0.65"/>
-          <path d="M8 68V63C8 61.6 9.1 60.5 10.5 60.5C11.9 60.5 13 61.6 13 63V68" fill="white" fillOpacity="0.45"/>
-          <path d="M31 68V63C31 61.6 32.1 60.5 33.5 60.5C34.9 60.5 36 61.6 36 63V68" fill="white" fillOpacity="0.45"/>
         </svg>
       </div>
 
       <div style={{
-        fontSize: "clamp(18px, 5vw, 26px)",
+        fontSize: "clamp(14px, 4vw, 20px)",
         fontWeight: 800,
         color: "white",
         textAlign: "center",
-        letterSpacing: "3px",
+        letterSpacing: "2px",
         textShadow: "0 0 25px rgba(255,255,255,0.4)",
-        marginTop: "6px",
       }}>
-        Slide up to jump screen.
+        SWIPE UP FOR FULLSCREEN
+      </div>
+
+      <div style={{
+        fontSize: "11px",
+        color: "rgba(255,255,255,0.4)",
+        marginTop: "4px",
+      }}>
+        Tap anywhere or swipe up
       </div>
 
       <style>{`

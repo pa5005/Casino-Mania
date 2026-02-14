@@ -43,7 +43,7 @@ const BOTTOM_FEATURES = [
   { icon: "🎰", label: "LUCKY STREAK", gradient: "linear-gradient(135deg, #00b4d8, #00ff88)", glow: "rgba(0,180,216,0.5)", accent: "#00ff88" },
 ];
 
-function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; onPlay: () => void; index: number; playerCount: number }) {
+function GameCardItem({ game, onPlay, index, playerCount, compact }: { game: GameCard; onPlay: () => void; index: number; playerCount: number; compact?: boolean }) {
   const [hover, setHover] = useState(false);
   const [visible, setVisible] = useState(false);
 
@@ -62,14 +62,16 @@ function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; on
     return () => clearTimeout(timer);
   }, [index]);
 
+  const cardW = compact ? "clamp(110px, 18vw, 140px)" : "clamp(180px, 22vw, 260px)";
+
   return (
     <div
       style={{
         position: "relative",
-        width: "clamp(180px, 22vw, 260px)",
-        minWidth: "clamp(180px, 22vw, 260px)",
+        width: cardW,
+        minWidth: cardW,
         aspectRatio: "3/4",
-        borderRadius: "16px",
+        borderRadius: compact ? "10px" : "16px",
         overflow: "hidden",
         cursor: game.playable ? "pointer" : "default",
         transition: "all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1)",
@@ -125,17 +127,17 @@ function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; on
         {game.tag && (
           <div style={{
             position: "absolute",
-            top: "8px",
-            right: "8px",
+            top: compact ? "4px" : "8px",
+            right: compact ? "4px" : "8px",
             background: game.tag === "TOP"
               ? "linear-gradient(135deg, #FFD700, #FF8C00)"
               : "linear-gradient(135deg, #8a2be2, #6a1fb2)",
             color: "#fff",
-            fontSize: "9px",
+            fontSize: compact ? "7px" : "9px",
             fontWeight: "bold",
-            padding: "3px 8px",
-            borderRadius: "10px",
-            letterSpacing: "1px",
+            padding: compact ? "2px 5px" : "3px 8px",
+            borderRadius: compact ? "7px" : "10px",
+            letterSpacing: compact ? "0.5px" : "1px",
             boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
           }}>
             {game.tag}
@@ -165,12 +167,12 @@ function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; on
           position: "absolute",
           bottom: 0, left: 0, right: 0,
           background: "linear-gradient(to top, rgba(5,5,16,0.95) 0%, rgba(5,5,16,0.6) 50%, transparent 100%)",
-          padding: "30px 10px 10px",
+          padding: compact ? "16px 6px 6px" : "30px 10px 10px",
           textAlign: "center",
         }}>
           <div style={{
             color: "#fff",
-            fontSize: "clamp(11px, 1.5vw, 14px)",
+            fontSize: compact ? "9px" : "clamp(11px, 1.5vw, 14px)",
             fontWeight: "bold",
             textShadow: "0 0 10px rgba(0,191,255,0.4), 0 2px 6px rgba(0,0,0,0.8)",
             lineHeight: "1.2",
@@ -181,21 +183,21 @@ function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; on
 
         <div style={{
           position: "absolute",
-          bottom: "6px",
-          left: "6px",
+          bottom: compact ? "3px" : "6px",
+          left: compact ? "3px" : "6px",
           display: "flex",
           alignItems: "center",
-          gap: "3px",
+          gap: "2px",
           background: "rgba(0,0,0,0.6)",
           backdropFilter: "blur(4px)",
-          borderRadius: "10px",
-          padding: "2px 7px",
+          borderRadius: compact ? "8px" : "10px",
+          padding: compact ? "1px 4px" : "2px 7px",
           border: "1px solid rgba(255,140,0,0.2)",
           zIndex: 3,
         }}>
-          <span style={{ fontSize: "8px" }}>🔥</span>
-          <span style={{ color: "#FFD700", fontSize: "8px", fontWeight: "bold" }}>{playerCount}</span>
-          <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "7px" }}>playing</span>
+          <span style={{ fontSize: compact ? "6px" : "8px" }}>🔥</span>
+          <span style={{ color: "#FFD700", fontSize: compact ? "6px" : "8px", fontWeight: "bold" }}>{playerCount}</span>
+          {!compact && <span style={{ color: "rgba(255,255,255,0.5)", fontSize: "7px" }}>playing</span>}
         </div>
       </div>
     </div>
@@ -205,6 +207,26 @@ function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; on
 export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?: string) => void; onLogout?: () => void }) {
   const balance = useSlots(state => state.balance);
   const sessionTotalWin = useSlots(state => state.sessionTotalWin);
+  const [isMobileLandscape, setIsMobileLandscape] = useState(() => {
+    const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    return touch && window.innerWidth > window.innerHeight && window.innerHeight <= 550;
+  });
+
+  useEffect(() => {
+    const check = () => {
+      const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      setIsMobileLandscape(touch && window.innerWidth > window.innerHeight && window.innerHeight <= 550);
+    };
+    const onOrient = () => setTimeout(check, 300);
+    window.addEventListener("resize", check);
+    window.addEventListener("orientationchange", onOrient);
+    return () => {
+      window.removeEventListener("resize", check);
+      window.removeEventListener("orientationchange", onOrient);
+    };
+  }, []);
+
+  const ml = isMobileLandscape;
   const [activeCategory, setActiveCategory] = useState<CategoryType>("ALL");
   const scrollRef = useRef<HTMLDivElement>(null);
   const lobbyMusicRef = useRef<HTMLAudioElement | null>(null);
@@ -512,11 +534,11 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
         <div style={{
           display: "flex",
           alignItems: "center",
-          padding: "6px 12px",
+          padding: ml ? "3px 8px" : "6px 12px",
           background: "linear-gradient(180deg, rgba(8,4,32,0.75) 0%, rgba(6,4,20,0.7) 100%)",
           borderBottom: "1px solid rgba(138,43,226,0.3)",
           backdropFilter: "blur(20px)",
-          gap: "8px",
+          gap: ml ? "4px" : "8px",
           transform: topBarReady ? "translateY(0)" : "translateY(-30px)",
           opacity: topBarReady ? 1 : 0,
           transition: "all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)",
@@ -525,23 +547,23 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
           <div style={{
             display: "flex",
             alignItems: "center",
-            gap: "8px",
+            gap: ml ? "4px" : "8px",
             flex: "0 0 auto",
           }}>
             <div style={{
-              width: "28px",
-              height: "28px",
+              width: ml ? "22px" : "28px",
+              height: ml ? "22px" : "28px",
               borderRadius: "50%",
               background: "linear-gradient(135deg, #8a2be2, #6a1fb2)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              fontSize: "14px",
+              fontSize: ml ? "11px" : "14px",
               border: "1px solid rgba(138,43,226,0.5)",
             }}>
               👤
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+            {!ml && <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
               <span style={{ color: "#fff", fontSize: "10px", fontWeight: "bold", letterSpacing: "0.5px" }}>Guest</span>
               <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                 <div style={{
@@ -560,23 +582,23 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
                 </div>
                 <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "8px", fontWeight: "bold" }}>LV 1</span>
               </div>
-            </div>
+            </div>}
           </div>
 
           <div style={{
             display: "flex",
             alignItems: "center",
-            gap: "6px",
+            gap: ml ? "3px" : "6px",
             background: "rgba(255,255,255,0.04)",
             border: "1px solid rgba(255,215,0,0.15)",
-            borderRadius: "16px",
-            padding: "4px 12px",
+            borderRadius: ml ? "12px" : "16px",
+            padding: ml ? "2px 8px" : "4px 12px",
             marginLeft: "auto",
           }}>
-            <span style={{ fontSize: "12px" }}>🪙</span>
+            <span style={{ fontSize: ml ? "10px" : "12px" }}>🪙</span>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "7px", fontWeight: "bold", letterSpacing: "1px" }}>ENTRIES</span>
-              <span style={{ color: "#FFD700", fontSize: "12px", fontWeight: "bold" }}>
+              <span style={{ color: "rgba(255,255,255,0.4)", fontSize: ml ? "5px" : "7px", fontWeight: "bold", letterSpacing: "1px" }}>ENTRIES</span>
+              <span style={{ color: "#FFD700", fontSize: ml ? "10px" : "12px", fontWeight: "bold" }}>
                 ${balance.toFixed(2)}
               </span>
             </div>
@@ -585,23 +607,23 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
           <div style={{
             display: "flex",
             alignItems: "center",
-            gap: "5px",
+            gap: ml ? "3px" : "5px",
             background: "rgba(46,204,113,0.08)",
             border: "1px solid rgba(46,204,113,0.2)",
-            borderRadius: "16px",
-            padding: "4px 10px",
+            borderRadius: ml ? "12px" : "16px",
+            padding: ml ? "2px 6px" : "4px 10px",
           }}>
             <div style={{
-              width: "7px",
-              height: "7px",
+              width: ml ? "5px" : "7px",
+              height: ml ? "5px" : "7px",
               borderRadius: "50%",
               background: "#2ecc71",
               boxShadow: "0 0 6px #2ecc71, 0 0 12px rgba(46,204,113,0.4)",
               animation: "onlinePulse 2s ease-in-out infinite",
             }} />
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "6px", fontWeight: "bold", letterSpacing: "1px" }}>ONLINE</span>
-              <span style={{ color: "#2ecc71", fontSize: "11px", fontWeight: "bold" }}>
+              <span style={{ color: "rgba(255,255,255,0.4)", fontSize: ml ? "5px" : "6px", fontWeight: "bold", letterSpacing: "1px" }}>ONLINE</span>
+              <span style={{ color: "#2ecc71", fontSize: ml ? "9px" : "11px", fontWeight: "bold" }}>
                 {onlinePlayers.toLocaleString()}
               </span>
             </div>
@@ -612,9 +634,9 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
             textAlign: "center",
           }}>
             <div style={{
-              fontSize: "clamp(14px, 2.5vh, 22px)",
+              fontSize: ml ? "12px" : "clamp(14px, 2.5vh, 22px)",
               fontWeight: "900",
-              letterSpacing: "3px",
+              letterSpacing: ml ? "2px" : "3px",
               background: "linear-gradient(135deg, #FFD700 0%, #FF8C00 25%, #FFD700 50%, #fff 60%, #FFD700 75%, #FF8C00 100%)",
               backgroundSize: "300% 100%",
               WebkitBackgroundClip: "text",
@@ -629,26 +651,26 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
           <div style={{
             display: "flex",
             alignItems: "center",
-            gap: "6px",
+            gap: ml ? "3px" : "6px",
             background: "rgba(255,255,255,0.04)",
             border: "1px solid rgba(0,191,255,0.15)",
-            borderRadius: "16px",
-            padding: "4px 12px",
+            borderRadius: ml ? "12px" : "16px",
+            padding: ml ? "2px 8px" : "4px 12px",
             marginRight: "auto",
           }}>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "7px", fontWeight: "bold", letterSpacing: "1px" }}>TOTAL WIN</span>
-              <span style={{ color: "#FFD700", fontSize: "12px", fontWeight: "bold", textShadow: "0 0 8px rgba(255,215,0,0.3)" }}>
+              <span style={{ color: "rgba(255,255,255,0.4)", fontSize: ml ? "5px" : "7px", fontWeight: "bold", letterSpacing: "1px" }}>TOTAL WIN</span>
+              <span style={{ color: "#FFD700", fontSize: ml ? "10px" : "12px", fontWeight: "bold", textShadow: "0 0 8px rgba(255,215,0,0.3)" }}>
                 ${sessionTotalWin.toFixed(2)}
               </span>
             </div>
-            <span style={{ fontSize: "12px" }}>💰</span>
+            <span style={{ fontSize: ml ? "10px" : "12px" }}>💰</span>
           </div>
 
           <div style={{
             display: "flex",
             alignItems: "center",
-            gap: "6px",
+            gap: ml ? "3px" : "6px",
             flex: "0 0 auto",
           }}>
             <button onClick={() => {
@@ -667,14 +689,14 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
               background: musicMuted ? "rgba(231,76,60,0.12)" : "rgba(46,204,113,0.12)",
               border: musicMuted ? "1px solid rgba(231,76,60,0.25)" : "1px solid rgba(46,204,113,0.25)",
               borderRadius: "50%",
-              width: "28px",
-              height: "28px",
+              width: ml ? "22px" : "28px",
+              height: ml ? "22px" : "28px",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               cursor: "pointer",
               color: "#fff",
-              fontSize: "12px",
+              fontSize: ml ? "10px" : "12px",
               padding: 0,
               transition: "all 0.3s ease",
             }}>
@@ -684,14 +706,14 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
               background: "rgba(231,76,60,0.12)",
               border: "1px solid rgba(231,76,60,0.25)",
               borderRadius: "50%",
-              width: "28px",
-              height: "28px",
+              width: ml ? "22px" : "28px",
+              height: ml ? "22px" : "28px",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               cursor: "pointer",
               color: "#fff",
-              fontSize: "12px",
+              fontSize: ml ? "10px" : "12px",
               padding: 0,
               transition: "all 0.3s ease",
             }}>
@@ -707,13 +729,13 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
           position: "relative",
         }}>
           <div style={{
-            width: "54px",
-            minWidth: "54px",
+            width: ml ? "38px" : "54px",
+            minWidth: ml ? "38px" : "54px",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            paddingTop: "12px",
-            gap: "4px",
+            paddingTop: ml ? "4px" : "12px",
+            gap: ml ? "2px" : "4px",
             background: "linear-gradient(180deg, rgba(8,4,32,0.6) 0%, rgba(5,3,16,0.4) 100%)",
             borderRight: "1px solid rgba(138,43,226,0.25)",
             flexShrink: 0,
@@ -725,20 +747,20 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
                   key={cat.id}
                   onClick={() => setActiveCategory(cat.id)}
                   style={{
-                    width: "42px",
-                    height: "42px",
+                    width: ml ? "30px" : "42px",
+                    height: ml ? "30px" : "42px",
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: "2px",
+                    gap: "1px",
                     background: isActive
                       ? "linear-gradient(135deg, rgba(138,43,226,0.3), rgba(0,191,255,0.15))"
                       : "transparent",
                     border: isActive
                       ? "1px solid rgba(138,43,226,0.5)"
                       : "1px solid transparent",
-                    borderRadius: "10px",
+                    borderRadius: ml ? "8px" : "10px",
                     cursor: "pointer",
                     transition: "all 0.25s ease",
                     position: "relative",
@@ -759,8 +781,8 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
                       boxShadow: "0 0 6px #8a2be2",
                     }} />
                   )}
-                  <span style={{ fontSize: "16px", lineHeight: "1" }}>{cat.icon}</span>
-                  <span style={{ fontSize: "6px", fontWeight: "bold", letterSpacing: "0.5px" }}>{cat.label}</span>
+                  <span style={{ fontSize: ml ? "12px" : "16px", lineHeight: "1" }}>{cat.icon}</span>
+                  <span style={{ fontSize: ml ? "5px" : "6px", fontWeight: "bold", letterSpacing: "0.5px" }}>{cat.label}</span>
                 </button>
               );
             })}
@@ -777,7 +799,7 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
               overflow: "hidden",
               background: "rgba(0,0,0,0.3)",
               borderBottom: "1px solid rgba(255,215,0,0.15)",
-              padding: "4px 0",
+              padding: ml ? "2px 0" : "4px 0",
               flexShrink: 0,
             }}>
               <div style={{
@@ -796,7 +818,7 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
             </div>
 
             <div style={{
-              padding: "10px 16px 6px",
+              padding: ml ? "4px 10px 2px" : "10px 16px 6px",
               flexShrink: 0,
             }}>
               <div style={{
@@ -906,10 +928,10 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
                 className="scrollable-content"
                 style={{
                   display: "flex",
-                  gap: "14px",
+                  gap: ml ? "8px" : "14px",
                   overflowX: "auto",
                   overflowY: "hidden",
-                  padding: "8px 20px",
+                  padding: ml ? "4px 12px" : "8px 20px",
                   scrollBehavior: "smooth",
                   width: "100%",
                   alignItems: "center",
@@ -924,6 +946,7 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
                     index={i}
                     onPlay={() => onStartGame(game.id)}
                     playerCount={playerCounts[game.id]}
+                    compact={ml}
                   />
                 ))}
               </div>
@@ -956,8 +979,8 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
             display: "flex",
             justifyContent: "center",
             alignItems: "flex-end",
-            gap: "clamp(12px, 4vw, 40px)",
-            padding: "14px 20px 10px",
+            gap: ml ? "clamp(6px, 2vw, 16px)" : "clamp(12px, 4vw, 40px)",
+            padding: ml ? "6px 10px 4px" : "14px 20px 10px",
             background: "linear-gradient(180deg, rgba(4,2,20,0.85) 0%, rgba(8,4,32,0.9) 40%, rgba(3,1,15,0.95) 100%)",
             backdropFilter: "blur(20px)",
           }}>
@@ -968,7 +991,7 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
-                  gap: "6px",
+                  gap: ml ? "2px" : "6px",
                   cursor: "pointer",
                   transition: "all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)",
                   position: "relative",
@@ -982,14 +1005,14 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
               >
                 <div style={{
                   position: "relative",
-                  width: "clamp(52px, 7vw, 72px)",
-                  height: "clamp(52px, 7vw, 72px)",
-                  borderRadius: "16px",
+                  width: ml ? "clamp(32px, 5vw, 42px)" : "clamp(52px, 7vw, 72px)",
+                  height: ml ? "clamp(32px, 5vw, 42px)" : "clamp(52px, 7vw, 72px)",
+                  borderRadius: ml ? "10px" : "16px",
                   background: feat.gradient,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  fontSize: "clamp(24px, 3.5vw, 34px)",
+                  fontSize: ml ? "clamp(16px, 2.5vw, 22px)" : "clamp(24px, 3.5vw, 34px)",
                   boxShadow: `0 4px 20px ${feat.glow}, 0 0 40px ${feat.glow.replace("0.5", "0.15")}, inset 0 1px 0 rgba(255,255,255,0.2)`,
                   border: "1px solid rgba(255,255,255,0.15)",
                   animation: "featureFloat 3s ease-in-out infinite",
@@ -1036,9 +1059,9 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
                 }}>
                   <span style={{
                     color: feat.accent,
-                    fontSize: "clamp(8px, 1.2vw, 11px)",
+                    fontSize: ml ? "clamp(6px, 1vw, 8px)" : "clamp(8px, 1.2vw, 11px)",
                     fontWeight: "900",
-                    letterSpacing: "1px",
+                    letterSpacing: ml ? "0.5px" : "1px",
                     textAlign: "center",
                     whiteSpace: "nowrap",
                     textShadow: `0 0 8px ${feat.glow.replace("0.5", "0.3")}`,
