@@ -120,6 +120,40 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
+interface Toast {
+  id: number;
+  message: string;
+  type: "success" | "error" | "warning";
+}
+
+let toastId = 0;
+
+function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
+  if (toasts.length === 0) return null;
+  return (
+    <div style={{ position: "fixed", top: 16, right: 16, zIndex: 99999, display: "flex", flexDirection: "column", gap: 8, maxWidth: 400 }}>
+      {toasts.map(t => (
+        <div key={t.id} onClick={() => onDismiss(t.id)} style={{
+          padding: "12px 20px",
+          borderRadius: 8,
+          background: t.type === "success" ? "#e8f5e9" : t.type === "error" ? "#ffebee" : "#fff8e1",
+          color: t.type === "success" ? "#2e7d32" : t.type === "error" ? "#c62828" : "#f57f17",
+          border: `1px solid ${t.type === "success" ? "#a5d6a7" : t.type === "error" ? "#ef9a9a" : "#ffe082"}`,
+          boxShadow: "0 4px 16px rgba(0,0,0,0.15)",
+          fontSize: "0.85rem",
+          fontWeight: 600,
+          cursor: "pointer",
+          animation: "shopToastIn 0.3s ease-out",
+          fontFamily: "'Inter', Arial, sans-serif",
+        }}>
+          {t.type === "success" ? "\u2705 " : t.type === "error" ? "\u274c " : "\u26a0\ufe0f "}{t.message}
+        </div>
+      ))}
+      <style>{`@keyframes shopToastIn { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:translateX(0); } }`}</style>
+    </div>
+  );
+}
+
 function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; onLogout: () => void; onRefreshBalance: () => void }) {
   const [accounts, setAccounts] = useState<ShopAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -131,13 +165,25 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
   const [purchaseModal, setPurchaseModal] = useState<ShopAccount | null>(null);
   const [redeemModal, setRedeemModal] = useState<ShopAccount | null>(null);
   const [modalAmount, setModalAmount] = useState("");
+  const [toasts, setToasts] = useState<Toast[]>([]);
+
+  const addToast = useCallback((message: string, type: "success" | "error" | "warning") => {
+    const id = ++toastId;
+    setToasts(prev => [...prev.slice(-4), { id, message, type }]);
+    setTimeout(() => setToasts(prev => prev.filter(t => t.id !== id)), 4000);
+  }, []);
+
+  const dismissToast = useCallback((id: number) => {
+    setToasts(prev => prev.filter(t => t.id !== id));
+  }, []);
 
   const onLogoutRef = useRef(onLogout);
   onLogoutRef.current = onLogout;
 
   const handleErr = useCallback((err: any) => {
-    if (err?.message === "SESSION_EXPIRED") onLogoutRef.current();
-  }, []);
+    if (err?.message === "SESSION_EXPIRED") { onLogoutRef.current(); return; }
+    addToast(err?.message || "Operation failed", "error");
+  }, [addToast]);
 
   const fetchAccounts = useCallback(async (s?: string) => {
     setLoading(true);
@@ -161,13 +207,15 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
   const handleSearch = () => fetchAccounts(search);
 
   const handleCreateAccount = async () => {
+    const amt = parseFloat(purchaseAmount) || 0;
+    if (amt < 0) { addToast("Invalid purchase amount", "error"); return; }
     try {
       await shopFetch("/accounts", token, {
         method: "POST",
         body: JSON.stringify({
           platform: selectedPlatform,
           username: username || null,
-          purchaseAmount: parseFloat(purchaseAmount) || 0,
+          purchaseAmount: amt,
           bounceback,
         }),
       });
@@ -175,18 +223,20 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
       setUsername("");
       fetchAccounts();
       onRefreshBalance();
+      addToast("Account created successfully" + (amt > 0 ? ` with $${amt.toFixed(2)} deposit` : ""), "success");
     } catch (e) { handleErr(e); }
   };
 
   const handlePurchase = async () => {
-    if (!purchaseModal || !modalAmount) return;
+    if (!purchaseModal || !modalAmount) { addToast("Please enter an amount", "warning"); return; }
     const amt = parseFloat(modalAmount);
-    if (isNaN(amt) || amt <= 0) return;
+    if (isNaN(amt) || amt <= 0) { addToast("Please enter a valid amount greater than 0", "error"); return; }
     try {
       await shopFetch(`/accounts/${purchaseModal.id}/purchase`, token, {
         method: "POST",
         body: JSON.stringify({ amount: amt }),
       });
+      addToast(`Purchase of $${amt.toFixed(2)} completed for ${purchaseModal.accountNumber}`, "success");
       setPurchaseModal(null);
       setModalAmount("");
       fetchAccounts();
@@ -195,14 +245,19 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
   };
 
   const handleRedeem = async () => {
-    if (!redeemModal || !modalAmount) return;
+    if (!redeemModal || !modalAmount) { addToast("Please enter an amount", "warning"); return; }
     const amt = parseFloat(modalAmount);
-    if (isNaN(amt) || amt <= 0) return;
+    if (isNaN(amt) || amt <= 0) { addToast("Please enter a valid amount greater than 0", "error"); return; }
+    if (amt > (redeemModal.totalWin || 0)) {
+      addToast(`Insufficient win balance. Available: $${formatMoney(redeemModal.totalWin || 0)}`, "error");
+      return;
+    }
     try {
       await shopFetch(`/accounts/${redeemModal.id}/redeem`, token, {
         method: "POST",
         body: JSON.stringify({ amount: amt }),
       });
+      addToast(`Redeemed $${amt.toFixed(2)} from ${redeemModal.accountNumber}`, "success");
       setRedeemModal(null);
       setModalAmount("");
       fetchAccounts();
@@ -214,36 +269,41 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
     try {
       await shopFetch(`/accounts/${account.id}/lock`, token, { method: "PUT" });
       fetchAccounts();
+      addToast(`Account ${account.accountNumber} ${account.locked ? "unlocked" : "locked"}`, "success");
     } catch (e) { handleErr(e); }
   };
 
   const handleClose = async (account: ShopAccount) => {
+    if (!account.closed && account.balance > 0) {
+      addToast("Cannot close account with remaining balance. Redeem or reverse first.", "error");
+      return;
+    }
     try {
       await shopFetch(`/accounts/${account.id}/close`, token, { method: "PUT" });
       fetchAccounts();
+      addToast(`Account ${account.accountNumber} ${account.closed ? "reopened" : "closed"}`, "success");
     } catch (e) { handleErr(e); }
   };
 
   const handlePassword = async (account: ShopAccount) => {
     try {
       await shopFetch(`/accounts/${account.id}/password`, token, { method: "PUT" });
-      alert("Password reset successful");
+      addToast("Password reset successful", "success");
     } catch (e) { handleErr(e); }
   };
 
   const handleReverse = async (account: ShopAccount) => {
     if (account.balance <= 0) {
-      alert("No balance to reverse");
+      addToast("No balance to reverse", "warning");
       return;
     }
     if (!confirm(`Reverse $${formatMoney(account.balance)} from account ${account.accountNumber}?\n\nThis will only work if the player has NOT played yet.`)) return;
     try {
       await shopFetch(`/accounts/${account.id}/reverse`, token, { method: "POST" });
+      addToast(`Reversed $${formatMoney(account.balance)} from ${account.accountNumber}`, "success");
       fetchAccounts();
       onRefreshBalance();
-    } catch (e: any) {
-      alert(e?.message || "Reverse failed");
-    }
+    } catch (e) { handleErr(e); }
   };
 
   const inputStyle: React.CSSProperties = {
@@ -269,6 +329,7 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
 
   return (
     <div>
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       <div style={{ display: "flex", gap: 16, marginBottom: 20, flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 400, background: "#fff", border: "1px solid #e0e0e0", borderRadius: 8, padding: 20 }}>
           <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#333", marginBottom: 8 }}>Platform</div>

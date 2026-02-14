@@ -154,8 +154,19 @@ router.post("/accounts/:id/purchase", requireShopAuth, async (req: Request, res:
     .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
   if (!account) return res.status(404).json({ error: "Account not found" });
 
+  if (account.locked) {
+    return res.status(400).json({ error: "Account is locked" });
+  }
+  if (account.closed) {
+    return res.status(400).json({ error: "Account is closed" });
+  }
+
   const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
   if (!shop) return res.status(404).json({ error: "Shop not found" });
+
+  if (shop.balance < amount) {
+    return res.status(400).json({ error: "Insufficient shop balance" });
+  }
 
   const shopBalanceBefore = shop.balance;
   const shopBalanceAfter = shopBalanceBefore - amount;
@@ -195,8 +206,15 @@ router.post("/accounts/:id/redeem", requireShopAuth, async (req: Request, res: R
     .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
   if (!account) return res.status(404).json({ error: "Account not found" });
 
+  if (account.locked) {
+    return res.status(400).json({ error: "Account is locked" });
+  }
+  if (account.closed) {
+    return res.status(400).json({ error: "Account is closed" });
+  }
+
   if (amount > (account.totalWin || 0)) {
-    return res.status(400).json({ error: "Insufficient win balance" });
+    return res.status(400).json({ error: `Insufficient win balance. Available: $${(account.totalWin || 0).toFixed(2)}` });
   }
 
   const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
