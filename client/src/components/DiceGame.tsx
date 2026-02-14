@@ -1,7 +1,6 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
-import { GameBadges } from "./GameBadges";
 
 const HOUSE_EDGE = 0.04;
 
@@ -376,7 +375,6 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
       animation: bigShake ? "diceShake 0.4s ease-in-out" : "none",
       transform: bigShake ? undefined : "translateZ(0)",
     }}>
-      <GameBadges icon="🎲" />
       <div style={{
         position: "absolute", inset: 0,
         backgroundImage: "url(/images/dice-bg.webp)",

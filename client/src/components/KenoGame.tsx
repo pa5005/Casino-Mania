@@ -1,7 +1,6 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
-import { GameBadges } from "./GameBadges";
 
 type Difficulty = "classic" | "medium" | "hard";
 type AutoSpeed = "normal" | "fast" | "turbo";
@@ -415,7 +414,6 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
       display: "flex", flexDirection: "column",
       animation: bigShake ? "kenoShake 0.4s ease-in-out" : "none",
     }}>
-      <GameBadges icon="🎯" />
       <style>{`
         @keyframes kenoNumberPop {
           0% { transform: scale(1); }

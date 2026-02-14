@@ -1,7 +1,6 @@
 import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { useSlots } from "../lib/stores/useSlots";
 import { useAudio } from "../lib/stores/useAudio";
-import { GameBadges } from "./GameBadges";
 
 type GameState = "idle" | "spinning" | "success" | "failure" | "cashed_out";
 
@@ -470,7 +469,6 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
       willChange: shaking ? "transform" : "auto",
       contain: "layout style paint",
     }}>
-      <GameBadges icon="🌈" />
       <style>{`
         @keyframes crPulseCore { 0%,100%{transform:scale(0.92);opacity:0.7} 50%{transform:scale(1.08);opacity:1} }
         @keyframes crPulseCoreFast { 0%,100%{transform:scale(0.88);opacity:0.8} 50%{transform:scale(1.12);opacity:1} }
