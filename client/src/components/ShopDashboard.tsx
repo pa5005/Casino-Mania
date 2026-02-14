@@ -231,6 +231,21 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
     } catch (e) { handleErr(e); }
   };
 
+  const handleReverse = async (account: ShopAccount) => {
+    if (account.balance <= 0) {
+      alert("No balance to reverse");
+      return;
+    }
+    if (!confirm(`Reverse $${formatMoney(account.balance)} from account ${account.accountNumber}?\n\nThis will only work if the player has NOT played yet.`)) return;
+    try {
+      await shopFetch(`/accounts/${account.id}/reverse`, token, { method: "POST" });
+      fetchAccounts();
+      onRefreshBalance();
+    } catch (e: any) {
+      alert(e?.message || "Reverse failed");
+    }
+  };
+
   const inputStyle: React.CSSProperties = {
     border: "1px solid #ddd", borderRadius: 6, padding: "8px 12px",
     fontSize: "0.85rem", outline: "none", boxSizing: "border-box",
@@ -415,7 +430,7 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
                     </div>
                   </td>
                   <td style={tdStyle}><button style={btnSmall(BLUE)}>Promo</button></td>
-                  <td style={tdStyle}><button style={btnSmall("#fff", "#333")}>Reverse</button></td>
+                  <td style={tdStyle}><button onClick={() => handleReverse(acc)} style={btnSmall("#fff", "#333")}>Reverse</button></td>
                   <td style={tdStyle}>
                     <input type="checkbox" checked={acc.locked} onChange={() => handleLock(acc)} style={{ cursor: "pointer" }} />
                   </td>

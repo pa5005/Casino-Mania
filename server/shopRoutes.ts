@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { createHmac, randomBytes } from "crypto";
 import { db } from "./db";
-import { shops, shopAccounts, transactions, jackpotsHistory } from "@shared/schema";
+import { shops, shopAccounts, transactions, jackpotsHistory, spinsLogs } from "@shared/schema";
 import { eq, desc, sql, like, and, or, gte, lte } from "drizzle-orm";
 
 const router = Router();
@@ -219,6 +219,75 @@ router.post("/accounts/:id/redeem", requireShopAuth, async (req: Request, res: R
     balanceBefore: shopBalanceBefore,
     balanceAfter: shopBalanceAfter,
     description: `Redeem of $${amount.toFixed(2)} from account ${account.accountNumber}`,
+    fromLogin: account.accountNumber,
+    toLogin: shopLogin,
+  });
+
+  return res.json(updated);
+});
+
+router.post("/accounts/:id/reverse", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const shopLogin = (req as any).shopLogin;
+  const accountId = parseInt(req.params.id as string);
+
+  const [account] = await db.select().from(shopAccounts)
+    .where(and(eq(shopAccounts.id, accountId), eq(shopAccounts.shopId, shopId)));
+  if (!account) return res.status(404).json({ error: "Account not found" });
+
+  if (account.balance <= 0) {
+    return res.status(400).json({ error: "No balance to reverse" });
+  }
+
+  const lastPurchase = await db.select().from(transactions)
+    .where(and(
+      eq(transactions.shopId, shopId),
+      eq(transactions.toLogin, account.accountNumber),
+      eq(transactions.type, "purchase"),
+    ))
+    .orderBy(desc(transactions.createdAt))
+    .limit(1);
+
+  if (lastPurchase.length === 0) {
+    return res.status(400).json({ error: "No purchase found to reverse" });
+  }
+
+  const purchaseTime = lastPurchase[0].createdAt;
+
+  const betsAfterPurchase = await db.select({ count: sql<number>`count(*)` })
+    .from(spinsLogs)
+    .where(and(
+      eq(spinsLogs.accountLogin, account.accountNumber),
+      eq(spinsLogs.event, "bet"),
+      gte(spinsLogs.createdAt, purchaseTime),
+    ));
+
+  if (betsAfterPurchase[0] && Number(betsAfterPurchase[0].count) > 0) {
+    return res.status(400).json({ error: "Cannot reverse — player has already played" });
+  }
+
+  const reverseAmount = account.balance;
+
+  const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
+  if (!shop) return res.status(404).json({ error: "Shop not found" });
+
+  const shopBalanceBefore = shop.balance;
+  const shopBalanceAfter = shopBalanceBefore + reverseAmount;
+
+  await db.update(shops).set({ balance: shopBalanceAfter }).where(eq(shops.id, shopId));
+
+  const [updated] = await db.update(shopAccounts).set({
+    balance: 0,
+    purchaseTotal: Math.max(0, account.purchaseTotal - reverseAmount),
+  }).where(eq(shopAccounts.id, accountId)).returning();
+
+  await db.insert(transactions).values({
+    shopId,
+    type: "reverse",
+    amount: reverseAmount,
+    balanceBefore: shopBalanceBefore,
+    balanceAfter: shopBalanceAfter,
+    description: `Reverse of $${reverseAmount.toFixed(2)} from account ${account.accountNumber}`,
     fromLogin: account.accountNumber,
     toLogin: shopLogin,
   });
