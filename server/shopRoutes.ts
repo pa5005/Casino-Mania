@@ -7,13 +7,13 @@ import { eq, desc, sql, like, and, or, gte, lte } from "drizzle-orm";
 const router = Router();
 const TOKEN_SECRET = process.env.SESSION_SECRET || "pos-fallback-secret-key";
 
-function signToken(payload: { id: number; login: string; type: string }): string {
+function signToken(payload: { id: number; login: string; type: string; role?: string }): string {
   const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const sig = createHmac("sha256", TOKEN_SECRET).update(data).digest("base64url");
   return `${data}.${sig}`;
 }
 
-function verifyToken(token: string): { id: number; login: string; type: string } | null {
+function verifyToken(token: string): { id: number; login: string; type: string; role?: string } | null {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [data, sig] = parts;
@@ -52,6 +52,7 @@ async function requireShopAuth(req: Request, res: Response, next: Function) {
   (req as any).shopId = decoded.id;
   (req as any).shopLogin = decoded.login;
   (req as any).shopType = decoded.type;
+  (req as any).shopRole = decoded.role || "shop";
   next();
 }
 
@@ -68,11 +69,33 @@ router.post("/login", async (req: Request, res: Response) => {
   return res.json({ token, login: shop.login, type: shop.type, balance: shop.balance });
 });
 
+router.post("/cashier-login", async (req: Request, res: Response) => {
+  const { login, password } = req.body;
+  if (!login || !password) {
+    return res.status(400).json({ error: "Login and password required" });
+  }
+  const [cashier] = await db.select().from(cashiers).where(eq(cashiers.login, login));
+  if (!cashier) {
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+  const hashedPassword = createHmac("sha256", TOKEN_SECRET).update(password).digest("hex");
+  if (cashier.password !== hashedPassword) {
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+  const [shop] = await db.select().from(shops).where(eq(shops.id, cashier.shopId));
+  if (!shop) {
+    return res.status(401).json({ error: "Parent shop not found" });
+  }
+  const token = signToken({ id: shop.id, login: cashier.login, type: shop.type, role: "cashier" });
+  return res.json({ token, login: cashier.login, type: shop.type, balance: shop.balance, role: "cashier" });
+});
+
 router.get("/me", requireShopAuth, async (req: Request, res: Response) => {
   const shopId = (req as any).shopId;
   const [shop] = await db.select().from(shops).where(eq(shops.id, shopId));
   if (!shop) return res.status(404).json({ error: "Shop not found" });
-  return res.json({ login: shop.login, type: shop.type, balance: shop.balance });
+  const role = (req as any).shopRole || "shop";
+  return res.json({ login: (req as any).shopLogin, type: shop.type, balance: shop.balance, role });
 });
 
 router.get("/accounts", requireShopAuth, async (req: Request, res: Response) => {

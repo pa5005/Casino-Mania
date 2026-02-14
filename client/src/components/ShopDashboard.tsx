@@ -1239,7 +1239,8 @@ function PlaceholderPage({ title }: { title: string }) {
   );
 }
 
-export default function ShopDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
+export default function ShopDashboard({ token, onLogout, role = "shop" }: { token: string; onLogout: () => void; role?: string }) {
+  const isCashier = role === "cashier";
   const [shopInfo, setShopInfo] = useState<ShopInfo | null>(null);
   const [currentPage, setCurrentPage] = useState<Page>("accounts");
   const [dateTime, setDateTime] = useState(getCurrentDateTime());
@@ -1270,19 +1271,29 @@ export default function ShopDashboard({ token, onLogout }: { token: string; onLo
     shopFetch("/me", token).then((data) => setShopInfo(data)).catch(handleErr);
   }, [token, handleErr]);
 
-  const navItems: { page: Page; label: string; bold?: boolean }[] = [
-    { page: "accounts", label: "Accounts management", bold: true },
-    { page: "accounts_history", label: "Accounts history" },
-    { page: "transactions", label: "Transactions history" },
-    { page: "jackpots", label: "Jackpots history" },
-    { page: "cashiers", label: "Cashiers management" },
-  ];
+  const navItems: { page: Page; label: string; bold?: boolean }[] = isCashier
+    ? [
+        { page: "accounts", label: "Accounts management", bold: true },
+        { page: "accounts_history", label: "Accounts history" },
+      ]
+    : [
+        { page: "accounts", label: "Accounts management", bold: true },
+        { page: "accounts_history", label: "Accounts history" },
+        { page: "transactions", label: "Transactions history" },
+        { page: "jackpots", label: "Jackpots history" },
+        { page: "cashiers", label: "Cashiers management" },
+      ];
 
-  const navItems2: { page: Page; label: string }[] = [
-    { page: "promotions", label: "Promotions" },
-    { page: "downloads", label: "Download materials" },
-    { page: "api_service", label: "API Service" },
-  ];
+  const navItems2: { page: Page; label: string }[] = isCashier
+    ? [
+        { page: "promotions", label: "Promotions" },
+        { page: "downloads", label: "Download materials" },
+      ]
+    : [
+        { page: "promotions", label: "Promotions" },
+        { page: "downloads", label: "Download materials" },
+        { page: "api_service", label: "API Service" },
+      ];
 
   const navLinkStyle = (active: boolean, bold?: boolean): React.CSSProperties => ({
     display: "block", padding: "7px 12px",

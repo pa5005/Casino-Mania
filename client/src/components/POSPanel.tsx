@@ -279,11 +279,25 @@ function LoginPage({ onLogin }: { onLogin: (token: string, username: string, rol
         body: JSON.stringify({ login: username, password }),
       });
       const shopData = await shopRes.json();
-      if (!shopRes.ok) throw new Error(shopData.error || "Invalid credentials");
-      const role = shopData.type === "Shop" ? "shop" : "distributor";
-      localStorage.setItem("pos_token", shopData.token);
-      localStorage.setItem("pos_role", role);
-      onLogin(shopData.token, shopData.login, role);
+      if (shopRes.ok && shopData.token) {
+        const role = shopData.type === "Shop" ? "shop" : "distributor";
+        localStorage.setItem("pos_token", shopData.token);
+        localStorage.setItem("pos_role", role);
+        onLogin(shopData.token, shopData.login, role);
+        return;
+      }
+    } catch {}
+    try {
+      const cashierRes = await fetch("/api/shop/cashier-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login: username, password }),
+      });
+      const cashierData = await cashierRes.json();
+      if (!cashierRes.ok) throw new Error(cashierData.error || "Invalid credentials");
+      localStorage.setItem("pos_token", cashierData.token);
+      localStorage.setItem("pos_role", "cashier");
+      onLogin(cashierData.token, cashierData.login, "cashier");
     } catch (err: any) {
       setError(err.message || "Invalid credentials");
     } finally {
@@ -2062,10 +2076,10 @@ export default function POSPanel() {
     return <LoginPage onLogin={handleLogin} />;
   }
 
-  if (role === "shop") {
+  if (role === "shop" || role === "cashier") {
     return (
       <Suspense fallback={<div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100vh", background: "#f5f5f5", fontFamily: "'Inter', sans-serif", color: "#666" }}>Loading...</div>}>
-        <ShopDashboard token={token} onLogout={handleLogout} />
+        <ShopDashboard token={token} onLogout={handleLogout} role={role} />
       </Suspense>
     );
   }
