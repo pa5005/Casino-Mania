@@ -113,29 +113,40 @@ router.post("/update-balance", async (req: Request, res: Response) => {
 
     const currentBalance = account.balance;
 
-    if (type === "bet" && currentBalance < amount) {
-      return res.status(400).json({ error: "Insufficient balance" });
+    if (type === "bet") {
+      if (currentBalance < amount) {
+        return res.status(400).json({ error: "Insufficient balance" });
+      }
+      const newBalance = Math.round((currentBalance - amount) * 100) / 100;
+
+      await db.update(shopAccounts)
+        .set({ balance: newBalance })
+        .where(eq(shopAccounts.accountNumber, accountNumber));
+
+      await db.insert(spinsLogs).values({
+        shopId: account.shopId,
+        accountLogin: accountNumber,
+        game,
+        betAmount: amount,
+        winAmount: 0,
+        balanceAfter: newBalance,
+        event: "bet",
+      });
+
+      return res.json({ balance: newBalance });
     }
-
-    const newBalance = type === "bet"
-      ? Math.round((currentBalance - amount) * 100) / 100
-      : Math.round((currentBalance + amount) * 100) / 100;
-
-    await db.update(shopAccounts)
-      .set({ balance: newBalance })
-      .where(eq(shopAccounts.accountNumber, accountNumber));
 
     await db.insert(spinsLogs).values({
       shopId: account.shopId,
       accountLogin: accountNumber,
       game,
-      betAmount: type === "bet" ? amount : 0,
-      winAmount: type === "win" ? amount : 0,
-      balanceAfter: newBalance,
-      event: type,
+      betAmount: 0,
+      winAmount: amount,
+      balanceAfter: currentBalance,
+      event: "win",
     });
 
-    return res.json({ balance: newBalance });
+    return res.json({ balance: currentBalance });
   } catch (err) {
     console.error("update-balance error:", err);
     return res.status(500).json({ error: "Internal server error" });

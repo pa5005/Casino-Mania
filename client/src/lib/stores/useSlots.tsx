@@ -123,7 +123,6 @@ export const useSlots = create<SlotsState>((set, get) => ({
       spinning: false,
       visibleSymbols: result,
       lastWin: winAmount,
-      balance: state.balance + winAmount,
     });
   },
 
@@ -190,7 +189,9 @@ export const useSlots = create<SlotsState>((set, get) => ({
       });
       const data = await res.json();
       if (res.ok) {
-        set({ balance: data.balance });
+        if (type === "bet") {
+          set({ balance: data.balance });
+        }
         return true;
       }
       console.error("syncBalance error:", data.error);
