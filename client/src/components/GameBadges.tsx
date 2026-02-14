@@ -7,19 +7,19 @@ interface GameBadgesProps {
 
 export function GameBadges({ icon = "🎮" }: GameBadgesProps) {
   const balance = useSlots(s => s.balance);
-  const sessionTotalWin = useSlots(s => s.sessionTotalWin);
+  const totalWin = useSlots(s => s.totalWin);
   const [glowing, setGlowing] = useState(false);
-  const prevWinRef = useRef(sessionTotalWin);
+  const prevWinRef = useRef(totalWin);
 
   useEffect(() => {
-    if (sessionTotalWin > prevWinRef.current) {
+    if (totalWin > prevWinRef.current) {
       setGlowing(true);
       const t = setTimeout(() => setGlowing(false), 800);
-      prevWinRef.current = sessionTotalWin;
+      prevWinRef.current = totalWin;
       return () => clearTimeout(t);
     }
-    prevWinRef.current = sessionTotalWin;
-  }, [sessionTotalWin]);
+    prevWinRef.current = totalWin;
+  }, [totalWin]);
 
   return (
     <>
@@ -81,7 +81,7 @@ export function GameBadges({ icon = "🎮" }: GameBadgesProps) {
             letterSpacing: "0.3px",
             animation: glowing ? "gbWinGlow 0.4s ease-in-out 2" : "none",
           }}>
-            ${sessionTotalWin.toFixed(2)}
+            ${totalWin.toFixed(2)}
           </span>
         </div>
       </div>
