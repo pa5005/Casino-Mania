@@ -231,10 +231,10 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
   }, []);
 
   const auroraWaves = useMemo(() => [
-    { width: "55%", height: "28%", x: "15%", y: "20%", color: "rgba(138,43,226,0.06)", blur: 100, duration: 20, index: 0 },
-    { width: "50%", height: "25%", x: "55%", y: "55%", color: "rgba(0,191,255,0.04)", blur: 110, duration: 18, index: 1 },
-    { width: "45%", height: "22%", x: "35%", y: "70%", color: "rgba(255,0,255,0.03)", blur: 90, duration: 22, index: 2 },
-    { width: "40%", height: "20%", x: "70%", y: "15%", color: "rgba(255,215,0,0.02)", blur: 80, duration: 25, index: 3 },
+    { width: "55%", height: "28%", x: "15%", y: "20%", color: "rgba(138,43,226,0.15)", blur: 100, duration: 20, index: 0 },
+    { width: "50%", height: "25%", x: "55%", y: "55%", color: "rgba(0,191,255,0.10)", blur: 110, duration: 18, index: 1 },
+    { width: "45%", height: "22%", x: "35%", y: "70%", color: "rgba(255,0,255,0.08)", blur: 90, duration: 22, index: 2 },
+    { width: "40%", height: "20%", x: "70%", y: "15%", color: "rgba(255,215,0,0.06)", blur: 80, duration: 25, index: 3 },
   ], []);
 
   const gameNames = useMemo(() => GAMES.map(g => g.title), []);
@@ -372,9 +372,11 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
-        background: "radial-gradient(ellipse at 20% 20%, #1a2870 0%, transparent 50%), radial-gradient(ellipse at 80% 30%, #2a1560 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, #351045 0%, transparent 50%), radial-gradient(ellipse at 30% 60%, #0c0830 0%, transparent 60%), #080420",
-        backgroundSize: "200% 200%",
-        animation: "bgMorph 24s ease-in-out infinite alternate",
+        backgroundImage: "url(/images/lobby-bg.png)",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
+        backgroundRepeat: "no-repeat",
+        animation: "bgSlow 30s ease-in-out infinite alternate",
         pointerEvents: "none",
         zIndex: 0,
       }} />
@@ -382,7 +384,9 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
-        backgroundImage: "repeating-linear-gradient(0deg, rgba(138,43,226,0.03) 0px, rgba(138,43,226,0.03) 1px, transparent 1px, transparent 30px), repeating-linear-gradient(60deg, rgba(138,43,226,0.03) 0px, rgba(138,43,226,0.03) 1px, transparent 1px, transparent 30px), repeating-linear-gradient(120deg, rgba(138,43,226,0.03) 0px, rgba(138,43,226,0.03) 1px, transparent 1px, transparent 30px)",
+        backgroundImage: "radial-gradient(ellipse at 20% 20%, rgba(26,40,112,0.4) 0%, transparent 50%), radial-gradient(ellipse at 80% 30%, rgba(42,21,96,0.35) 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, rgba(53,16,69,0.3) 0%, transparent 50%)",
+        backgroundSize: "200% 200%",
+        animation: "bgMorph 24s ease-in-out infinite alternate",
         pointerEvents: "none",
         zIndex: 1,
       }} />
@@ -407,7 +411,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
-        background: "radial-gradient(ellipse at 50% 0%, rgba(138,43,226,0.08) 0%, transparent 55%), radial-gradient(ellipse at 15% 100%, rgba(0,191,255,0.04) 0%, transparent 50%), radial-gradient(ellipse at 85% 100%, rgba(255,0,255,0.03) 0%, transparent 50%)",
+        background: "radial-gradient(ellipse at 50% 0%, rgba(138,43,226,0.18) 0%, transparent 55%), radial-gradient(ellipse at 15% 100%, rgba(0,191,255,0.12) 0%, transparent 50%), radial-gradient(ellipse at 85% 100%, rgba(255,0,255,0.08) 0%, transparent 50%)",
         pointerEvents: "none",
         zIndex: 3,
       }} />
@@ -443,14 +447,16 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       <div style={{
         position: "absolute",
         top: 0, left: 0, width: "2px", height: "100%",
-        background: "linear-gradient(180deg, transparent 0%, rgba(138,43,226,0.1) 20%, rgba(138,43,226,0.1) 80%, transparent 100%)",
+        background: "linear-gradient(180deg, transparent 0%, rgba(138,43,226,0.2) 20%, rgba(138,43,226,0.15) 80%, transparent 100%)",
+        boxShadow: "0 0 15px rgba(138,43,226,0.15)",
         pointerEvents: "none",
         zIndex: 6,
       }} />
       <div style={{
         position: "absolute",
         top: 0, right: 0, width: "2px", height: "100%",
-        background: "linear-gradient(180deg, transparent 0%, rgba(0,191,255,0.08) 20%, rgba(0,191,255,0.08) 80%, transparent 100%)",
+        background: "linear-gradient(180deg, transparent 0%, rgba(0,191,255,0.15) 20%, rgba(0,191,255,0.12) 80%, transparent 100%)",
+        boxShadow: "0 0 15px rgba(0,191,255,0.1)",
         pointerEvents: "none",
         zIndex: 6,
       }} />
@@ -495,9 +501,9 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
           display: "flex",
           alignItems: "center",
           padding: "6px 12px",
-          background: "linear-gradient(180deg, rgba(15,10,35,0.95) 0%, rgba(10,8,25,0.9) 100%)",
-          borderBottom: "1px solid rgba(138,43,226,0.2)",
-          backdropFilter: "blur(15px)",
+          background: "linear-gradient(180deg, rgba(8,4,32,0.75) 0%, rgba(6,4,20,0.7) 100%)",
+          borderBottom: "1px solid rgba(138,43,226,0.3)",
+          backdropFilter: "blur(20px)",
           gap: "8px",
           transform: topBarReady ? "translateY(0)" : "translateY(-30px)",
           opacity: topBarReady ? 1 : 0,
@@ -694,8 +700,8 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             alignItems: "center",
             paddingTop: "12px",
             gap: "4px",
-            background: "linear-gradient(180deg, rgba(10,8,25,0.8) 0%, rgba(5,5,16,0.6) 100%)",
-            borderRight: "1px solid rgba(138,43,226,0.15)",
+            background: "linear-gradient(180deg, rgba(8,4,32,0.6) 0%, rgba(5,3,16,0.4) 100%)",
+            borderRight: "1px solid rgba(138,43,226,0.25)",
             flexShrink: 0,
           }}>
             {CATEGORIES.map(cat => {
@@ -755,8 +761,8 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
           }}>
             <div style={{
               overflow: "hidden",
-              background: "rgba(0,0,0,0.4)",
-              borderBottom: "1px solid rgba(255,215,0,0.1)",
+              background: "rgba(0,0,0,0.3)",
+              borderBottom: "1px solid rgba(255,215,0,0.15)",
               padding: "4px 0",
               flexShrink: 0,
             }}>
@@ -917,8 +923,9 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
           alignItems: "center",
           gap: "clamp(8px, 3vw, 24px)",
           padding: "6px 12px",
-          background: "linear-gradient(180deg, rgba(10,8,25,0.9) 0%, rgba(5,5,16,0.95) 100%)",
-          borderTop: "1px solid rgba(138,43,226,0.15)",
+          background: "linear-gradient(180deg, rgba(8,4,32,0.7) 0%, rgba(5,3,16,0.75) 100%)",
+          borderTop: "1px solid rgba(138,43,226,0.3)",
+          backdropFilter: "blur(15px)",
           flexShrink: 0,
         }}>
           {BOTTOM_FEATURES.map((feat, i) => (
@@ -1008,6 +1015,12 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
         }
         .scrollable-content::-webkit-scrollbar {
           display: none;
+        }
+        @keyframes bgSlow {
+          0% { transform: scale(1) translate(0, 0); }
+          33% { transform: scale(1.05) translate(-1%, -1%); }
+          66% { transform: scale(1.03) translate(1%, 0.5%); }
+          100% { transform: scale(1.07) translate(-0.5%, 1%); }
         }
         @keyframes bgMorph {
           0% { background-position: 0% 0%; }
