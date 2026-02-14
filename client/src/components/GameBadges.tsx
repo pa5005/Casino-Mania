@@ -24,33 +24,35 @@ export function GameBadges({ icon = "🎮" }: GameBadgesProps) {
   return (
     <>
       <style>{`
-        @keyframes gbPulse {
-          0% { box-shadow: 0 0 8px rgba(46,204,113,0.6), 0 0 20px rgba(46,204,113,0.3); }
-          50% { box-shadow: 0 0 16px rgba(46,204,113,0.9), 0 0 35px rgba(46,204,113,0.5); }
-          100% { box-shadow: 0 0 8px rgba(46,204,113,0.6), 0 0 20px rgba(46,204,113,0.3); }
+        @keyframes gbWinGlow {
+          0% { text-shadow: 0 0 6px rgba(46,204,113,0.5); }
+          50% { text-shadow: 0 0 14px rgba(46,204,113,0.9), 0 0 25px rgba(46,204,113,0.4); }
+          100% { text-shadow: 0 0 6px rgba(46,204,113,0.5); }
         }
       `}</style>
 
       <div style={{
         position: "fixed",
-        top: 8,
-        right: 8,
+        top: 6,
+        right: 6,
         zIndex: 500,
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
         pointerEvents: "none",
+        display: "flex",
+        alignItems: "center",
+        background: "rgba(8,18,35,0.93)",
+        border: "1px solid rgba(255,215,0,0.3)",
+        borderRadius: 22,
+        padding: "4px 6px",
+        gap: 0,
+        backdropFilter: "blur(12px)",
+        boxShadow: "0 2px 14px rgba(0,0,0,0.5)",
       }}>
         <div style={{
-          background: "rgba(10,22,40,0.92)",
-          border: "1px solid rgba(255,215,0,0.4)",
-          borderRadius: 18,
-          padding: "5px 12px 5px 8px",
           display: "flex",
           alignItems: "center",
-          gap: 5,
-          backdropFilter: "blur(10px)",
-          boxShadow: "0 2px 12px rgba(0,0,0,0.4)",
+          gap: 4,
+          padding: "2px 8px 2px 4px",
+          borderRight: "1px solid rgba(255,255,255,0.1)",
         }}>
           <span style={{ fontSize: 13, lineHeight: 1 }}>{icon}</span>
           <span style={{
@@ -64,32 +66,24 @@ export function GameBadges({ icon = "🎮" }: GameBadgesProps) {
           </span>
         </div>
 
-        {sessionTotalWin > 0 && (
-          <div style={{
-            background: "rgba(10,22,40,0.92)",
-            border: glowing ? "1px solid rgba(46,204,113,0.7)" : "1px solid rgba(46,204,113,0.3)",
-            borderRadius: 18,
-            padding: "5px 12px 5px 8px",
-            display: "flex",
-            alignItems: "center",
-            gap: 5,
-            backdropFilter: "blur(10px)",
-            boxShadow: "0 2px 12px rgba(0,0,0,0.4)",
-            animation: glowing ? "gbPulse 0.4s ease-in-out 2" : "none",
-            transition: "border-color 0.3s ease",
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 4,
+          padding: "2px 4px 2px 8px",
+        }}>
+          <span style={{ fontSize: 13, lineHeight: 1 }}>🏆</span>
+          <span style={{
+            color: "#2ecc71",
+            fontSize: 12,
+            fontWeight: 700,
+            fontFamily: "'Inter', sans-serif",
+            letterSpacing: "0.3px",
+            animation: glowing ? "gbWinGlow 0.4s ease-in-out 2" : "none",
           }}>
-            <span style={{ fontSize: 13, lineHeight: 1 }}>🏆</span>
-            <span style={{
-              color: "#2ecc71",
-              fontSize: 12,
-              fontWeight: 700,
-              fontFamily: "'Inter', sans-serif",
-              letterSpacing: "0.3px",
-            }}>
-              ${sessionTotalWin.toFixed(2)}
-            </span>
-          </div>
-        )}
+            ${sessionTotalWin.toFixed(2)}
+          </span>
+        </div>
       </div>
     </>
   );

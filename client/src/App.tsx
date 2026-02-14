@@ -410,6 +410,13 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
   const onBarHiddenRef = useRef(onBarHidden);
   onBarHiddenRef.current = onBarHidden;
   const doneRef = useRef(false);
+  const lastHiddenHeightRef = useRef(0);
+
+  const checkBarVisible = () => {
+    const outerH = window.outerHeight || window.screen.availHeight || window.screen.height;
+    const innerH = window.innerHeight;
+    return (outerH - innerH) > 40;
+  };
 
   useEffect(() => {
     if (!isMobile) {
@@ -417,38 +424,23 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
       return;
     }
 
-    const alreadyDone = sessionStorage.getItem("swipe_done") === "1";
-    if (alreadyDone) {
-      doneRef.current = true;
-      onBarHiddenRef.current?.(true);
-      window.scrollTo(0, 1);
-      return;
-    }
-
-    const outerH = window.outerHeight || window.screen.availHeight || window.screen.height;
-    const innerH = window.innerHeight;
-    const barVisible = (outerH - innerH) > 40;
-
-    if (!barVisible) {
-      doneRef.current = true;
-      sessionStorage.setItem("swipe_done", "1");
-      onBarHiddenRef.current?.(true);
-      return;
-    }
-
-    setShowOverlay(true);
-    onBarHiddenRef.current?.(false);
-
     const body = document.body;
     const spacer = document.getElementById('scroll-spacer');
-    body.classList.remove('locked');
-    body.classList.add('scrollable');
-    if (spacer) spacer.style.display = 'block';
-    window.scrollTo(0, 0);
+
+    const showPrompt = () => {
+      doneRef.current = false;
+      setShowOverlay(true);
+      onBarHiddenRef.current?.(false);
+      body.classList.remove('locked');
+      body.classList.add('scrollable');
+      if (spacer) spacer.style.display = 'block';
+      window.scrollTo(0, 0);
+    };
 
     const finishSwipe = () => {
+      if (doneRef.current) return;
       doneRef.current = true;
-      sessionStorage.setItem("swipe_done", "1");
+      lastHiddenHeightRef.current = window.innerHeight;
       body.classList.remove('scrollable');
       body.classList.add('locked');
       if (spacer) spacer.style.display = 'none';
@@ -456,6 +448,14 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
       setShowOverlay(false);
       onBarHiddenRef.current?.(true);
     };
+
+    if (!checkBarVisible()) {
+      doneRef.current = true;
+      lastHiddenHeightRef.current = window.innerHeight;
+      onBarHiddenRef.current?.(true);
+    } else {
+      showPrompt();
+    }
 
     const onScroll = () => {
       if (window.scrollY > 5 && !doneRef.current) {
@@ -465,13 +465,50 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
 
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    const autoHide = setTimeout(() => {
-      if (!doneRef.current) finishSwipe();
-    }, 8000);
+    const autoHideRef = { id: 0 as any };
+    if (!doneRef.current) {
+      autoHideRef.id = setTimeout(() => {
+        if (!doneRef.current) finishSwipe();
+      }, 8000);
+    }
+
+    const onResize = () => {
+      if (doneRef.current && checkBarVisible()) {
+        const diff = Math.abs(window.innerHeight - lastHiddenHeightRef.current);
+        if (diff > 30) {
+          clearTimeout(autoHideRef.id);
+          showPrompt();
+          autoHideRef.id = setTimeout(() => {
+            if (!doneRef.current) finishSwipe();
+          }, 8000);
+        }
+      } else if (!doneRef.current && !checkBarVisible()) {
+        finishSwipe();
+      }
+    };
+
+    window.addEventListener('resize', onResize);
+
+    const recheck = setInterval(() => {
+      if (doneRef.current && checkBarVisible()) {
+        const diff = Math.abs(window.innerHeight - lastHiddenHeightRef.current);
+        if (diff > 30) {
+          clearTimeout(autoHideRef.id);
+          showPrompt();
+          autoHideRef.id = setTimeout(() => {
+            if (!doneRef.current) finishSwipe();
+          }, 8000);
+        }
+      } else if (!doneRef.current && !checkBarVisible()) {
+        finishSwipe();
+      }
+    }, 2000);
 
     return () => {
       window.removeEventListener('scroll', onScroll);
-      clearTimeout(autoHide);
+      window.removeEventListener('resize', onResize);
+      clearTimeout(autoHideRef.id);
+      clearInterval(recheck);
       body.classList.remove('scrollable');
       body.classList.add('locked');
       if (spacer) spacer.style.display = 'none';
@@ -523,7 +560,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
         letterSpacing: "2px",
         textShadow: "0 0 25px rgba(255,255,255,0.4)",
       }}>
-        SWIPE UP FOR FULLSCREEN
+        SLIDE UP TO HIDE BAR
       </div>
 
       <div style={{
@@ -531,7 +568,7 @@ function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) =
         color: "rgba(255,255,255,0.4)",
         marginTop: "4px",
       }}>
-        Tap anywhere or swipe up
+        Tap anywhere or slide up
       </div>
 
       <style>{`
