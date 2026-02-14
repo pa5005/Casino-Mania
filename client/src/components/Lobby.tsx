@@ -216,30 +216,25 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
   const [toastWin, setToastWin] = useState<{ player: string; amount: string; game: string; visible: boolean } | null>(null);
 
   const particles = useMemo(() => {
-    const colors = ["#FFD700", "#8a2be2", "#00bfff", "#ff00ff", "#FFD700", "#00bfff"];
-    return Array.from({ length: 28 }, () => ({
-      left: Math.random() * 100,
-      size: 2 + Math.random() * 3,
-      color: colors[Math.floor(Math.random() * colors.length)],
-      duration: 8 + Math.random() * 12,
-      delay: Math.random() * 10,
-      drift: -20 + Math.random() * 40,
-      opacity: 0.3 + Math.random() * 0.5,
+    const colors = ["#FFD700", "#00bfff"];
+    return Array.from({ length: 14 }, (_, i) => ({
+      left: 5 + Math.random() * 90,
+      size: 3 + Math.random() * 5,
+      color: colors[i % 2],
+      duration: 15 + Math.random() * 10,
+      delay: Math.random() * 12,
+      drift: -30 + Math.random() * 60,
+      opacity: 0.4 + Math.random() * 0.4,
+      pulseDuration: 3 + Math.random() * 2,
+      pulseDelay: Math.random() * 3,
     }));
   }, []);
 
-  const lightRays = useMemo(() => [
-    { left: "15%", width: "1.5%", color: "rgba(138,43,226,0.06)", skew: -8, duration: 6, delay: 0 },
-    { left: "35%", width: "2%", color: "rgba(0,191,255,0.05)", skew: 5, duration: 8, delay: 1.5 },
-    { left: "55%", width: "1%", color: "rgba(255,215,0,0.04)", skew: -3, duration: 7, delay: 3 },
-    { left: "75%", width: "2.5%", color: "rgba(255,105,180,0.05)", skew: 6, duration: 9, delay: 2 },
-    { left: "90%", width: "1.5%", color: "rgba(138,43,226,0.04)", skew: -5, duration: 10, delay: 4 },
-  ], []);
-
-  const glowOrbs = useMemo(() => [
-    { size: 350, color: "rgba(138,43,226,0.06)", x: 20, y: 30, duration: 20 },
-    { size: 280, color: "rgba(0,191,255,0.04)", x: 70, y: 60, duration: 25 },
-    { size: 220, color: "rgba(255,0,255,0.03)", x: 50, y: 20, duration: 18 },
+  const auroraWaves = useMemo(() => [
+    { width: "55%", height: "28%", x: "15%", y: "20%", color: "rgba(138,43,226,0.06)", blur: 100, duration: 20, index: 0 },
+    { width: "50%", height: "25%", x: "55%", y: "55%", color: "rgba(0,191,255,0.04)", blur: 110, duration: 18, index: 1 },
+    { width: "45%", height: "22%", x: "35%", y: "70%", color: "rgba(255,0,255,0.03)", blur: 90, duration: 22, index: 2 },
+    { width: "40%", height: "20%", x: "70%", y: "15%", color: "rgba(255,215,0,0.02)", blur: 80, duration: 25, index: 3 },
   ], []);
 
   const gameNames = useMemo(() => GAMES.map(g => g.title), []);
@@ -369,7 +364,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       height: "100%",
       position: "relative",
       overflow: "hidden",
-      background: "#050510",
+      background: "#080420",
       fontFamily: "'Inter', sans-serif",
       display: "flex",
       flexDirection: "column",
@@ -377,9 +372,9 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
-        background: "linear-gradient(135deg, #050510 0%, #0a0a2e 50%, #0d0520 100%)",
-        animation: "bgShift 12s ease-in-out infinite alternate",
-        backgroundSize: "400% 400%",
+        background: "radial-gradient(ellipse at 20% 20%, #0c1445 0%, transparent 50%), radial-gradient(ellipse at 80% 30%, #120a30 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, #1a0525 0%, transparent 50%), radial-gradient(ellipse at 30% 60%, #080420 0%, transparent 60%), #080420",
+        backgroundSize: "200% 200%",
+        animation: "bgMorph 24s ease-in-out infinite alternate",
         pointerEvents: "none",
         zIndex: 0,
       }} />
@@ -387,9 +382,34 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
-        background: "radial-gradient(ellipse at 30% 20%, rgba(138,43,226,0.08) 0%, transparent 50%), radial-gradient(ellipse at 70% 80%, rgba(0,191,255,0.05) 0%, transparent 50%)",
+        backgroundImage: "repeating-linear-gradient(0deg, rgba(138,43,226,0.03) 0px, rgba(138,43,226,0.03) 1px, transparent 1px, transparent 30px), repeating-linear-gradient(60deg, rgba(138,43,226,0.03) 0px, rgba(138,43,226,0.03) 1px, transparent 1px, transparent 30px), repeating-linear-gradient(120deg, rgba(138,43,226,0.03) 0px, rgba(138,43,226,0.03) 1px, transparent 1px, transparent 30px)",
         pointerEvents: "none",
         zIndex: 1,
+      }} />
+
+      {auroraWaves.map((wave) => (
+        <div key={`aurora-${wave.index}`} style={{
+          position: "absolute",
+          left: wave.x,
+          top: wave.y,
+          width: wave.width,
+          height: wave.height,
+          borderRadius: "50%",
+          background: wave.color,
+          filter: `blur(${wave.blur}px)`,
+          animation: `auroraFloat${wave.index} ${wave.duration}s ease-in-out infinite alternate`,
+          zIndex: 2,
+          pointerEvents: "none",
+          willChange: "transform",
+        }} />
+      ))}
+
+      <div style={{
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
+        background: "radial-gradient(ellipse at 50% 0%, rgba(138,43,226,0.08) 0%, transparent 55%), radial-gradient(ellipse at 15% 100%, rgba(0,191,255,0.04) 0%, transparent 50%), radial-gradient(ellipse at 85% 100%, rgba(255,0,255,0.03) 0%, transparent 50%)",
+        pointerEvents: "none",
+        zIndex: 3,
       }} />
 
       {particles.map((p, i) => (
@@ -402,45 +422,45 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
           borderRadius: "50%",
           background: p.color,
           opacity: p.opacity,
-          boxShadow: `0 0 ${p.size * 2}px ${p.color}`,
-          animation: `particleFloat ${p.duration}s linear ${p.delay}s infinite`,
-          zIndex: 2,
+          boxShadow: `0 0 ${p.size * 3}px ${p.color}, 0 0 ${p.size * 1.5}px ${p.color}`,
+          animation: `particleDrift ${p.duration}s cubic-bezier(0.45, 0.05, 0.55, 0.95) ${p.delay}s infinite, particlePulse ${p.pulseDuration}s ease-in-out ${p.pulseDelay}s infinite`,
+          zIndex: 4,
           pointerEvents: "none",
+          willChange: "transform",
           ["--drift" as string]: `${p.drift}px`,
         }} />
       ))}
 
-      {lightRays.map((ray, i) => (
-        <div key={`ray-${i}`} style={{
-          position: "absolute",
-          top: 0,
-          left: ray.left,
-          width: ray.width,
-          height: "100%",
-          background: `linear-gradient(180deg, transparent 0%, ${ray.color} 30%, ${ray.color} 70%, transparent 100%)`,
-          transform: `skewX(${ray.skew}deg)`,
-          animation: `lightRayPulse ${ray.duration}s ease-in-out ${ray.delay}s infinite`,
-          zIndex: 2,
-          pointerEvents: "none",
-        }} />
-      ))}
+      <div style={{
+        position: "absolute",
+        top: 0, left: 0, right: 0, bottom: 0,
+        backgroundImage: "repeating-linear-gradient(0deg, transparent 0px, transparent 1px, rgba(0,0,0,0.03) 1px, rgba(0,0,0,0.03) 2px)",
+        animation: "scanScroll 4s linear infinite",
+        pointerEvents: "none",
+        zIndex: 5,
+      }} />
 
-      {glowOrbs.map((orb, i) => (
-        <div key={`orb-${i}`} style={{
-          position: "absolute",
-          left: `${orb.x}%`,
-          top: `${orb.y}%`,
-          width: `${orb.size}px`,
-          height: `${orb.size}px`,
-          borderRadius: "50%",
-          background: orb.color,
-          filter: `blur(${orb.size / 3}px)`,
-          animation: `orbFloat${i} ${orb.duration}s ease-in-out infinite alternate`,
-          zIndex: 2,
-          pointerEvents: "none",
-          transform: "translate(-50%, -50%)",
-        }} />
-      ))}
+      <div style={{
+        position: "absolute",
+        top: 0, left: 0, width: "2px", height: "100%",
+        background: "linear-gradient(180deg, transparent 0%, rgba(138,43,226,0.1) 20%, rgba(138,43,226,0.1) 80%, transparent 100%)",
+        pointerEvents: "none",
+        zIndex: 6,
+      }} />
+      <div style={{
+        position: "absolute",
+        top: 0, right: 0, width: "2px", height: "100%",
+        background: "linear-gradient(180deg, transparent 0%, rgba(0,191,255,0.08) 20%, rgba(0,191,255,0.08) 80%, transparent 100%)",
+        pointerEvents: "none",
+        zIndex: 6,
+      }} />
+      <div style={{
+        position: "absolute",
+        bottom: 0, left: 0, right: 0, height: "2px",
+        background: "linear-gradient(90deg, transparent, rgba(120,30,180,0.06), rgba(120,30,180,0.06), transparent)",
+        pointerEvents: "none",
+        zIndex: 6,
+      }} />
 
       <div style={{
         position: "absolute",
@@ -789,7 +809,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
                 position: "absolute",
                 left: 0, top: 0, bottom: 0,
                 width: "30px",
-                background: "linear-gradient(to right, rgba(5,5,16,0.95), transparent)",
+                background: "linear-gradient(to right, rgba(8,4,32,0.95), transparent)",
                 zIndex: 20,
                 pointerEvents: "none",
               }} />
@@ -797,7 +817,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
                 position: "absolute",
                 right: 0, top: 0, bottom: 0,
                 width: "30px",
-                background: "linear-gradient(to left, rgba(5,5,16,0.95), transparent)",
+                background: "linear-gradient(to left, rgba(8,4,32,0.95), transparent)",
                 zIndex: 20,
                 pointerEvents: "none",
               }} />
@@ -989,32 +1009,46 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
         .scrollable-content::-webkit-scrollbar {
           display: none;
         }
-        @keyframes bgShift {
+        @keyframes bgMorph {
           0% { background-position: 0% 0%; }
-          50% { background-position: 100% 100%; }
-          100% { background-position: 0% 100%; }
+          25% { background-position: 50% 30%; }
+          50% { background-position: 100% 50%; }
+          75% { background-position: 60% 80%; }
+          100% { background-position: 20% 100%; }
         }
-        @keyframes particleFloat {
+        @keyframes auroraFloat0 {
+          0% { transform: translate(0px, 0px) scale(1); }
+          50% { transform: translate(60px, -30px) scale(1.1); }
+          100% { transform: translate(-40px, 20px) scale(0.95); }
+        }
+        @keyframes auroraFloat1 {
+          0% { transform: translate(0px, 0px) scale(1); }
+          50% { transform: translate(-50px, 25px) scale(1.05); }
+          100% { transform: translate(30px, -15px) scale(0.9); }
+        }
+        @keyframes auroraFloat2 {
+          0% { transform: translate(0px, 0px) scale(0.95); }
+          50% { transform: translate(40px, 30px) scale(1.1); }
+          100% { transform: translate(-30px, -20px) scale(1); }
+        }
+        @keyframes auroraFloat3 {
+          0% { transform: translate(0px, 0px) scale(1.05); }
+          50% { transform: translate(-35px, -25px) scale(0.9); }
+          100% { transform: translate(45px, 15px) scale(1); }
+        }
+        @keyframes particleDrift {
           0% { transform: translateY(0) translateX(0); opacity: 0; }
-          10% { opacity: 1; }
-          90% { opacity: 1; }
+          8% { opacity: 1; }
+          92% { opacity: 1; }
           100% { transform: translateY(-100vh) translateX(var(--drift, 0px)); opacity: 0; }
         }
-        @keyframes lightRayPulse {
-          0%, 100% { opacity: 0; }
-          50% { opacity: 1; }
+        @keyframes particlePulse {
+          0%, 100% { transform: scale(0.8); }
+          50% { transform: scale(1.2); }
         }
-        @keyframes orbFloat0 {
-          0% { transform: translate(-50%, -50%) translate(0px, 0px); }
-          100% { transform: translate(-50%, -50%) translate(60px, -40px); }
-        }
-        @keyframes orbFloat1 {
-          0% { transform: translate(-50%, -50%) translate(0px, 0px); }
-          100% { transform: translate(-50%, -50%) translate(-50px, 30px); }
-        }
-        @keyframes orbFloat2 {
-          0% { transform: translate(-50%, -50%) translate(0px, 0px); }
-          100% { transform: translate(-50%, -50%) translate(40px, 50px); }
+        @keyframes scanScroll {
+          0% { transform: translateY(0); }
+          100% { transform: translateY(4px); }
         }
         @keyframes neonShimmer {
           0% { left: -20%; }
