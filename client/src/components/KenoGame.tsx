@@ -217,10 +217,6 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
 
     if (picks.size === 0) return;
 
-    if (useAudio.getState().isMuted) {
-      useAudio.getState().toggleMute();
-    }
-
     const betSuccess = await useSlots.getState().syncBalance(currentBet, "Keno", "bet");
     if (!betSuccess) return;
     setDrawing(true);

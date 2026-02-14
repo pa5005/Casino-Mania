@@ -93,13 +93,6 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     };
   }, []);
 
-  const autoUnmute = useCallback(() => {
-    const m = useAudio.getState().isMuted;
-    if (m) {
-      useAudio.getState().toggleMute();
-    }
-  }, []);
-
   const safeTilesCount = TOTAL_TILES - mineCount;
   const safeRatio = safeRevealed / safeTilesCount;
   const isHighRisk = safeRatio >= 0.6;
@@ -248,7 +241,6 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
 
   const startGame = useCallback(async () => {
     if (bet > balance || bet <= 0) return;
-    autoUnmute();
     const success = await useSlots.getState().syncBalance(bet, "Mines", "bet");
     if (!success) return;
     betLockedRef.current = bet;
@@ -273,11 +265,10 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
     setParticleBursts([]);
     setShockwaves([]);
     playWhoosh();
-  }, [bet, balance, mineCount, playWhoosh, autoUnmute]);
+  }, [bet, balance, mineCount, playWhoosh]);
 
   const handleTileClick = useCallback((index: number) => {
     if (!gameActive || gameOver || tiles[index].revealed || clickLockRef.current) return;
-    autoUnmute();
     clickLockRef.current = true;
     addTimeout(() => { clickLockRef.current = false; }, 250);
 
@@ -338,7 +329,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
         addTimeout(() => setShowWinOverlay(false), 3000);
       }
     }
-  }, [gameActive, gameOver, tiles, safeRevealed, mineCount, playHit, playSuccess, playImpact, playPegTick, playWin, playBigWin, playCoinExplosion, autoUnmute, addTimeout, spawnParticleBurst, spawnShockwave, spawnGoldenRain]);
+  }, [gameActive, gameOver, tiles, safeRevealed, mineCount, playHit, playSuccess, playImpact, playPegTick, playWin, playBigWin, playCoinExplosion, addTimeout, spawnParticleBurst, spawnShockwave, spawnGoldenRain]);
 
   const handleCashout = useCallback(async () => {
     if (!gameActive || safeRevealed === 0) return;

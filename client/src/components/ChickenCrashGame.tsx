@@ -181,10 +181,6 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
     const currentBet = useSlots.getState().bet;
     if (currentBet > currentBalance || currentBet <= 0) return;
 
-    if (useAudio.getState().isMuted) {
-      useAudio.getState().toggleMute();
-    }
-
     bettingLockRef.current = true;
     const betSuccess = await useSlots.getState().syncBalance(currentBet, "Chicken Crash", "bet");
     if (!betSuccess) { bettingLockRef.current = false; return; }

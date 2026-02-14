@@ -130,8 +130,6 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const floatingIdRef = useRef(0);
   const toastIdRef = useRef(0);
   const autoIntervalRef = useRef<number | null>(null);
-  const hasUnmutedRef = useRef(false);
-
   const multipliers = useMemo(() => {
     return MULTIPLIER_TABLES[difficulty][rows] || MULTIPLIER_TABLES[difficulty][16];
   }, [difficulty, rows]);
@@ -202,11 +200,6 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const dropBall = useCallback(async () => {
     const currentBalance = useSlots.getState().balance;
     if (bet > currentBalance || bet <= 0) return;
-
-    if (!hasUnmutedRef.current && useAudio.getState().isMuted) {
-      useAudio.getState().toggleMute();
-      hasUnmutedRef.current = true;
-    }
 
     const success = await useSlots.getState().syncBalance(bet, "Plinko", "bet");
     if (!success) return;

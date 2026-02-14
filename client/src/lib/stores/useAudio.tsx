@@ -128,7 +128,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   backgroundMusic: null,
   hitSound: null,
   successSound: null,
-  isMuted: true,
+  isMuted: false,
   soundsReady: false,
 
   reelSpinSound: null,
@@ -490,6 +490,10 @@ export const useAudio = create<AudioState>((set, get) => ({
         gain.connect(ctx.destination);
         osc.start(0);
         osc.stop(ctx.currentTime + 0.01);
+      }
+
+      if (get().isMuted) {
+        set({ isMuted: false });
       }
 
       if (!get().soundsReady) {

@@ -155,12 +155,6 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     return arcPath(0, 359.99, TRACK_OUTER, TRACK_INNER);
   }, []);
 
-  const autoUnmute = useCallback(() => {
-    if (useAudio.getState().isMuted) {
-      useAudio.getState().toggleMute();
-    }
-  }, []);
-
   const generateSafeZoneStart = useCallback((round: number, currentAngle: number) => {
     if (round > 0 && Math.random() < 0.45) {
       const offset = 120 + Math.random() * 100;
@@ -173,8 +167,6 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     if (gameStateRef.current !== "idle" && gameStateRef.current !== "cashed_out" && gameStateRef.current !== "failure") return;
     const { balance: currentBal, bet: currentBet } = useSlots.getState();
     if (currentBet > currentBal || currentBet <= 0) return;
-    autoUnmute();
-
     const betSuccess = await useSlots.getState().syncBalance(currentBet, "Color Rush Reactor", "bet");
     if (!betSuccess) return;
 
@@ -248,7 +240,7 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
     };
 
     rafRef.current = requestAnimationFrame(animate);
-  }, [autoUnmute, playReelSpin, playWhoosh]);
+  }, [playReelSpin, playWhoosh]);
 
   const hitProcessingRef = useRef(false);
 

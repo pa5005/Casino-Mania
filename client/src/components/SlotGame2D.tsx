@@ -289,9 +289,6 @@ export default function SlotGame2D({ onBack }: { onBack: () => void }) {
       img.src = sym.src;
     });
     useAudio.getState().initSlotSounds();
-    if (useAudio.getState().isMuted) {
-      useAudio.getState().toggleMute();
-    }
   }, []);
 
   const triggerReelStopEffect = useCallback((reelIdx: number) => {

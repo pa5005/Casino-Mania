@@ -155,11 +155,6 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
     const currentBalance = useSlots.getState().balance;
     if (bet > currentBalance || bet <= 0) return;
 
-    const muteState = useAudio.getState().isMuted;
-    if (muteState) {
-      useAudio.getState().toggleMute();
-    }
-
     const success = await useSlots.getState().syncBalance(bet, "Dice", "bet");
     if (!success) return;
     setRolling(true);
