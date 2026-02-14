@@ -2,9 +2,13 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
-const isPOS = window.location.pathname.startsWith("/pos");
+const path = window.location.pathname;
 
-if (isPOS) {
+if (path.startsWith("/master")) {
+  import("./components/MasterDashboard").then(({ default: MasterDashboard }) => {
+    createRoot(document.getElementById("root")!).render(<MasterDashboard />);
+  });
+} else if (path.startsWith("/pos")) {
   import("./components/POSPanel").then(({ default: POSPanel }) => {
     createRoot(document.getElementById("root")!).render(<POSPanel />);
   });

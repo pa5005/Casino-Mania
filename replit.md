@@ -2,7 +2,14 @@
 
 ## Overview
 
-This is a professional casino slots platform built as a full-stack web application. Features 9 games: 3D Mega Slots (Three.js), Neon Dragon 2D slots (25 paylines), Classic Gems 5×3 slots, Mines (5×5 grid), Dice (Roll Over), Plinko (pyramid peg board), Color Rush Reactor (timing-based risk game with rotating indicator and safe zone), Chicken Crash (crash-style game with cartoon chicken flying upward, SVG animations, 96% RTP), and Keno (8×5 grid with 40 numbers, pick 1-10, draw 10, 3 difficulty modes, payout multipliers with 4% house edge). The frontend runs entirely client-side for gameplay logic while the backend provides an Express server with PostgreSQL database support via Drizzle ORM. The app is called "MEGA SLOTS" and includes features like adjustable bets, auto-spin, a pay table, 4 persistent jackpots, glassmorphism design, and background music/sound effects.
+This is a professional casino slots platform built as a full-stack web application. Features 6 games: Mines (5×5 grid), Dice (Roll Over), Plinko (pyramid peg board), Color Rush Reactor (timing-based risk game), Chicken Crash (crash-style game, 96% RTP), and Keno (8×5 grid, 3 difficulty modes). The app is called "MEGA SLOTS" with glassmorphism design and background music/sound effects.
+
+### Administration Hierarchy
+- **Master Dashboard** (`/master`): Top-level admin controlling everything — distributors, shops, cashiers, players, games, transactions, spins, jackpots. Login: master/Master123! (auto-seeded). Route: `/api/master`.
+- **POS Admin** (`/pos`): Distributor-level admin managing shops (CRUD, deposit/withdraw, statistics). Route: `/api/pos`.
+- **Shop Dashboard** (`/pos` with shop login): Shop-level admin managing player accounts, cashiers, transactions, jackpots, API service. Route: `/api/shop`.
+- **Cashier Dashboard** (`/pos` with cashier login): Limited shop dashboard — only account management + account history. Cashiers created by shops.
+- **Casino** (`/`): Player-facing casino with PIN login (account number), 6 games, balance/totalWin tracking.
 
 ## User Preferences
 
