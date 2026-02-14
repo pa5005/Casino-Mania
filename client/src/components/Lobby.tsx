@@ -372,7 +372,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
       <div style={{
         position: "absolute",
         top: 0, left: 0, right: 0, bottom: 0,
-        background: "radial-gradient(ellipse at 20% 20%, #0c1445 0%, transparent 50%), radial-gradient(ellipse at 80% 30%, #120a30 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, #1a0525 0%, transparent 50%), radial-gradient(ellipse at 30% 60%, #080420 0%, transparent 60%), #080420",
+        background: "radial-gradient(ellipse at 20% 20%, #1a2870 0%, transparent 50%), radial-gradient(ellipse at 80% 30%, #2a1560 0%, transparent 50%), radial-gradient(ellipse at 50% 80%, #351045 0%, transparent 50%), radial-gradient(ellipse at 30% 60%, #0c0830 0%, transparent 60%), #080420",
         backgroundSize: "200% 200%",
         animation: "bgMorph 24s ease-in-out infinite alternate",
         pointerEvents: "none",
