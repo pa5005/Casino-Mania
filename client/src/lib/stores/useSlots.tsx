@@ -48,6 +48,7 @@ interface SlotsState {
   spinCount: number;
   accountNumber: string | null;
   sessionTotalWin: number;
+  totalWin: number;
 
   spin: () => void;
   setBet: (bet: number) => void;
@@ -59,6 +60,7 @@ interface SlotsState {
   finishSpin: () => void;
   setAccountNumber: (num: string) => void;
   setBalance: (balance: number) => void;
+  setTotalWin: (totalWin: number) => void;
   syncBalance: (amount: number, game: string, type: "bet" | "win") => Promise<boolean>;
   addSessionWin: (amount: number) => void;
   resetSessionWin: () => void;
@@ -89,6 +91,7 @@ export const useSlots = create<SlotsState>((set, get) => ({
   spinCount: 0,
   accountNumber: null,
   sessionTotalWin: 0,
+  totalWin: 0,
 
   spin: () => {
     const state = get();
@@ -171,7 +174,8 @@ export const useSlots = create<SlotsState>((set, get) => ({
 
   setAccountNumber: (num: string) => set({ accountNumber: num }),
   setBalance: (balance: number) => set({ balance }),
-  addSessionWin: (amount: number) => set((s) => ({ sessionTotalWin: s.sessionTotalWin + amount })),
+  setTotalWin: (totalWin: number) => set({ totalWin }),
+  addSessionWin: (amount: number) => set((s) => ({ sessionTotalWin: s.sessionTotalWin + amount, totalWin: s.totalWin + amount })),
   resetSessionWin: () => set({ sessionTotalWin: 0 }),
   syncBalance: async (amount: number, game: string, type: "bet" | "win") => {
     const state = get();

@@ -588,6 +588,7 @@ function App() {
           setCasinoAccount(data);
           useSlots.getState().setAccountNumber(data.accountNumber);
           useSlots.getState().setBalance(data.balance);
+          useSlots.getState().setTotalWin(data.totalWin || 0);
         } else {
           localStorage.removeItem("casino_account_number");
         }
@@ -744,6 +745,7 @@ function App() {
       setCasinoAccount(data);
       useSlots.getState().setAccountNumber(data.accountNumber);
       useSlots.getState().setBalance(data.balance);
+      useSlots.getState().setTotalWin(data.totalWin || 0);
     }} />;
   }
 

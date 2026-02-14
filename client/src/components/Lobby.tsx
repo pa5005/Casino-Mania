@@ -202,7 +202,7 @@ function GameCardItem({ game, onPlay, index, playerCount, compact }: { game: Gam
 
 export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?: string) => void; onLogout?: () => void }) {
   const balance = useSlots(state => state.balance);
-  const sessionTotalWin = useSlots(state => state.sessionTotalWin);
+  const totalWin = useSlots(state => state.totalWin);
   const [isMobileLandscape, setIsMobileLandscape] = useState(() => {
     const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     return touch && window.innerWidth > window.innerHeight && window.innerHeight <= 550;
@@ -666,7 +666,7 @@ export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
               <span style={{ color: "rgba(255,255,255,0.4)", fontSize: ml ? "5px" : "7px", fontWeight: "bold", letterSpacing: "1px" }}>TOTAL WIN</span>
               <span style={{ color: "#FFD700", fontSize: ml ? "10px" : "12px", fontWeight: "bold", textShadow: "0 0 8px rgba(255,215,0,0.3)" }}>
-                ${sessionTotalWin.toFixed(2)}
+                ${totalWin.toFixed(2)}
               </span>
             </div>
             <span style={{ fontSize: ml ? "10px" : "12px" }}>💰</span>
