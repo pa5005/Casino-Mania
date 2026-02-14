@@ -23,8 +23,8 @@ const bwBufferCache = new Map<string, AudioBuffer>();
 const bwActiveNodes: AudioBufferSourceNode[] = [];
 
 function getBwCtx(): AudioContext {
-  if (!bwAudioCtx) bwAudioCtx = new AudioContext();
-  if (bwAudioCtx.state === "suspended") bwAudioCtx.resume();
+  if (!bwAudioCtx) bwAudioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+  if (bwAudioCtx.state === "suspended") bwAudioCtx.resume().catch(() => {});
   return bwAudioCtx;
 }
 

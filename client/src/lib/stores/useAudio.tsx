@@ -1,15 +1,22 @@
 import { create } from "zustand";
 
 let audioCtx: AudioContext | null = null;
+let mobileUnlocked = false;
 
 function getAudioContext(): AudioContext {
   if (!audioCtx) {
-    audioCtx = new AudioContext();
+    audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
   }
   if (audioCtx.state === "suspended") {
-    audioCtx.resume();
+    audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+function ensureResumed() {
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
 }
 
 const bufferCache = new Map<string, AudioBuffer>();
@@ -30,6 +37,7 @@ async function loadBuffer(src: string): Promise<AudioBuffer | null> {
 
 function playBuffer(src: string, volume: number, isMuted: boolean) {
   if (isMuted) return;
+  ensureResumed();
   const buf = bufferCache.get(src);
   if (!buf) {
     loadBuffer(src).then(loaded => {
@@ -41,14 +49,16 @@ function playBuffer(src: string, volume: number, isMuted: boolean) {
 }
 
 function playBufferDirect(buf: AudioBuffer, volume: number) {
-  const ctx = getAudioContext();
-  const source = ctx.createBufferSource();
-  source.buffer = buf;
-  const gain = ctx.createGain();
-  gain.gain.value = volume;
-  source.connect(gain);
-  gain.connect(ctx.destination);
-  source.start(0);
+  try {
+    const ctx = getAudioContext();
+    const source = ctx.createBufferSource();
+    source.buffer = buf;
+    const gain = ctx.createGain();
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.start(0);
+  } catch {}
 }
 
 const SOUNDS = {
@@ -141,7 +151,7 @@ export const useAudio = create<AudioState>((set, get) => ({
     set({ isMuted: !isMuted });
     if (isMuted) {
       const ctx = getAudioContext();
-      if (ctx.state === "suspended") ctx.resume();
+      ctx.resume().catch(() => {});
       if (!get().soundsReady) {
         Promise.all(Object.values(SOUNDS).map(src => loadBuffer(src))).then(() => {
           set({ soundsReady: true });
@@ -220,6 +230,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playPegTick: (row: number, totalRows: number, streakCount?: number) => {
     const { isMuted } = get();
     if (isMuted) return;
+    ensureResumed();
     try {
       const ctx = getAudioContext();
       const streakBonus = (streakCount && streakCount >= 3) ? (streakCount - 2) * 50 : 0;
@@ -260,6 +271,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playWhooshVariant: () => {
     const { isMuted } = get();
     if (isMuted) return;
+    ensureResumed();
     const rate = 0.9 + Math.random() * 0.2;
     const buf = bufferCache.get(SOUNDS.whoosh);
     if (!buf) {
@@ -292,6 +304,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playCrashTakeoff: () => {
     const { isMuted } = get();
     if (isMuted) return;
+    ensureResumed();
     try {
       const ctx = getAudioContext();
       const osc = ctx.createOscillator();
@@ -324,6 +337,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playCrashRising: (multiplier: number) => {
     const { isMuted } = get();
     if (isMuted) return;
+    ensureResumed();
     try {
       const ctx = getAudioContext();
       const freq = 300 + Math.min(multiplier * 80, 1200);
@@ -344,6 +358,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playCrashTick: () => {
     const { isMuted } = get();
     if (isMuted) return;
+    ensureResumed();
     try {
       const ctx = getAudioContext();
       const osc = ctx.createOscillator();
@@ -363,6 +378,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playCrashPanic: () => {
     const { isMuted } = get();
     if (isMuted) return;
+    ensureResumed();
     try {
       const ctx = getAudioContext();
       for (let i = 0; i < 4; i++) {
@@ -399,6 +415,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playCrashBoom: () => {
     const { isMuted } = get();
     if (isMuted) return;
+    ensureResumed();
     try {
       const ctx = getAudioContext();
       const bufSize = ctx.sampleRate * 0.5;
@@ -438,6 +455,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playCrashCashout: () => {
     const { isMuted } = get();
     if (isMuted) return;
+    ensureResumed();
     try {
       const ctx = getAudioContext();
       const notes = [523, 659, 784, 1047];
@@ -463,13 +481,16 @@ export const useAudio = create<AudioState>((set, get) => ({
       if (ctx.state === "suspended") {
         ctx.resume();
       }
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(0);
-      osc.stop(ctx.currentTime + 0.01);
+      if (!mobileUnlocked) {
+        mobileUnlocked = true;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(0);
+        osc.stop(ctx.currentTime + 0.01);
+      }
 
       if (!get().soundsReady) {
         Promise.all(Object.values(SOUNDS).map(src => loadBuffer(src))).then(() => {

@@ -651,14 +651,17 @@ function App() {
 
   useEffect(() => {
     const unlockAudio = () => {
-      if (audioUnlockedRef.current) return;
-      audioUnlockedRef.current = true;
       useAudio.getState().unlockAudioForMobile();
+      if (!audioUnlockedRef.current) {
+        audioUnlockedRef.current = true;
+      }
     };
-    document.addEventListener("touchstart", unlockAudio, { once: true, passive: true });
-    document.addEventListener("click", unlockAudio, { once: true });
+    document.addEventListener("touchstart", unlockAudio, { passive: true });
+    document.addEventListener("touchend", unlockAudio, { passive: true });
+    document.addEventListener("click", unlockAudio);
     return () => {
       document.removeEventListener("touchstart", unlockAudio);
+      document.removeEventListener("touchend", unlockAudio);
       document.removeEventListener("click", unlockAudio);
     };
   }, []);
