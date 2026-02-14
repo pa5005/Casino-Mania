@@ -362,7 +362,7 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
               <th style={thStyle}>Account #</th>
               <th style={thStyle}>Username/Notes</th>
               <th style={thStyle}>Created</th>
-              <th style={thStyle}>Balance</th>
+              <th style={thStyle}>Balance / Total Win</th>
               <th style={thStyle}>State</th>
               <th style={thStyle}>Purchase / Redeem</th>
               <th style={thStyle}>Promo</th>
@@ -396,7 +396,7 @@ function AccountsPage({ token, onLogout, onRefreshBalance }: { token: string; on
                   </td>
                   <td style={tdStyle}>{acc.username || "—"}</td>
                   <td style={{ ...tdStyle, color: "#888", fontSize: "0.8rem" }}>{formatDate(acc.createdAt)}</td>
-                  <td style={{ ...tdStyle, fontWeight: 700, color: acc.balance > 0 ? GREEN : "#333" }}>{formatMoney(acc.balance)} / 0.00</td>
+                  <td style={{ ...tdStyle, fontWeight: 700, color: acc.balance > 0 ? GREEN : "#333" }}>{formatMoney(acc.balance)} / {formatMoney(acc.totalWin)}</td>
                   <td style={tdStyle}>
                     {acc.closed ? (
                       <span style={{ background: "#ffebee", color: RED, padding: "3px 8px", borderRadius: 10, fontSize: "0.75rem", fontWeight: 600 }}>Closed</span>
