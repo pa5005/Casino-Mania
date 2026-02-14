@@ -115,6 +115,16 @@ export const shopAccounts = pgTable("shop_accounts", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const cashiers = pgTable("cashiers", {
+  id: serial("id").primaryKey(),
+  shopId: integer("shop_id").notNull(),
+  login: varchar("login", { length: 100 }).notNull(),
+  password: varchar("password", { length: 255 }).notNull(),
+  name: varchar("name", { length: 200 }),
+  allowedIp: text("allowed_ip"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const insertShopSchema = createInsertSchema(shops).pick({
   login: true,
   password: true,
@@ -127,3 +137,4 @@ export type Transaction = typeof transactions.$inferSelect;
 export type SpinLog = typeof spinsLogs.$inferSelect;
 export type JackpotHistory = typeof jackpotsHistory.$inferSelect;
 export type ShopAccount = typeof shopAccounts.$inferSelect;
+export type Cashier = typeof cashiers.$inferSelect;
