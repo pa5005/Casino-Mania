@@ -839,7 +839,7 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
   const renderTopBar = (compact: boolean) => {
     const pad = compact ? "3px 5px" : mob ? "8px 12px" : "10px 16px";
     const fs = compact ? "10px" : mob ? "13px" : "14px";
-    const bfs = compact ? "12px" : mob ? "15px" : "18px";
+    const bfs = compact ? "9px" : mob ? "11px" : "13px";
     return (
       <div style={{
         display: "flex", justifyContent: "space-between", alignItems: "center",
@@ -866,15 +866,15 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
           <div style={{
             background: "linear-gradient(135deg, rgba(20,12,50,0.9), rgba(30,16,65,0.9))",
             border: "1px solid rgba(255,215,0,0.5)", borderRadius: "30px",
-            padding: compact ? "3px 10px" : mob ? "6px 14px" : "8px 20px",
-            display: "flex", alignItems: "center", gap: compact ? "5px" : "8px",
+            padding: compact ? "2px 8px" : mob ? "5px 11px" : "6px 15px",
+            display: "flex", alignItems: "center", gap: compact ? "4px" : "6px",
             boxShadow: "0 4px 16px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,215,0,0.1)",
             backdropFilter: "blur(12px)",
           }}>
-            <span style={{ fontSize: compact ? "11px" : mob ? "14px" : "16px" }}>💰</span>
+            <span style={{ fontSize: compact ? "9px" : mob ? "11px" : "13px" }}>💰</span>
             <span style={{ color: "#ffd700", fontSize: bfs, fontWeight: 800, textShadow: "0 0 12px rgba(255,215,0,0.5)" }}>${balance.toFixed(2)}</span>
-            <span style={{ width: "1px", height: compact ? "14px" : "18px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
-            <span style={{ fontSize: compact ? "11px" : mob ? "14px" : "16px" }}>🏆</span>
+            <span style={{ width: "1px", height: compact ? "11px" : "14px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+            <span style={{ fontSize: compact ? "9px" : mob ? "11px" : "13px" }}>🏆</span>
             <span style={{ color: "#2ecc71", fontSize: bfs, fontWeight: 800, textShadow: "0 0 12px rgba(46,204,113,0.5)" }}>${totalWin.toFixed(2)}</span>
           </div>
           {renderSoundToggle(compact ? "26px" : mob ? "34px" : "36px")}

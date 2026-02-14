@@ -571,18 +571,18 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
             <div style={{
               background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
               border: "1px solid rgba(255,215,0,0.4)", borderRadius: "20px",
-              padding: isRotatedMobile ? "3px 10px" : "5px 14px",
-              display: "flex", alignItems: "center", gap: "5px",
+              padding: isRotatedMobile ? "2px 8px" : "4px 11px",
+              display: "flex", alignItems: "center", gap: "4px",
               animation: balancePulse ? "crBalPulse 0.6s ease-out" : "none",
               minHeight: "40px",
             }}>
-              <span style={{ fontSize: isRotatedMobile ? "0.75rem" : "0.9rem" }}>💰</span>
-              <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "0.75rem" : "0.9rem", fontWeight: "bold" }}>
+              <span style={{ fontSize: isRotatedMobile ? "0.6rem" : "0.75rem" }}>💰</span>
+              <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "0.6rem" : "0.75rem", fontWeight: "bold" }}>
                 ${balance.toFixed(2)}
               </span>
-              <span style={{ width: "1px", height: "14px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
-              <span style={{ fontSize: isRotatedMobile ? "0.75rem" : "0.9rem" }}>🏆</span>
-              <span style={{ color: "#2ecc71", fontSize: isRotatedMobile ? "0.75rem" : "0.9rem", fontWeight: "bold" }}>
+              <span style={{ width: "1px", height: "11px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+              <span style={{ fontSize: isRotatedMobile ? "0.6rem" : "0.75rem" }}>🏆</span>
+              <span style={{ color: "#2ecc71", fontSize: isRotatedMobile ? "0.6rem" : "0.75rem", fontWeight: "bold" }}>
                 ${totalWin.toFixed(2)}
               </span>
             </div>

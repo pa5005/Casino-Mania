@@ -762,20 +762,20 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
             background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
             border: "1px solid rgba(255,215,0,0.4)",
             borderRadius: isMobile ? "10px" : "14px",
-            padding: isMobile ? "6px 10px" : "8px 14px",
+            padding: isMobile ? "5px 8px" : "6px 11px",
             display: "flex",
             alignItems: "center",
-            gap: "6px",
+            gap: "5px",
             flex: 1,
             animation: balancePulse ? "chickenBalancePulse 0.6s ease-out" : "none",
           }}>
-            <span style={{ fontSize: "0.9rem" }}>💰</span>
-            <span style={{ color: "#ffd700", fontSize: isMobile ? "0.85rem" : "0.95rem", fontWeight: "bold" }}>
+            <span style={{ fontSize: "0.75rem" }}>💰</span>
+            <span style={{ color: "#ffd700", fontSize: isMobile ? "0.7rem" : "0.8rem", fontWeight: "bold" }}>
               ${balance.toFixed(2)}
             </span>
-            <span style={{ width: "1px", height: "16px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
-            <span style={{ fontSize: "0.9rem" }}>🏆</span>
-            <span style={{ color: "#2ecc71", fontSize: isMobile ? "0.85rem" : "0.95rem", fontWeight: "bold" }}>
+            <span style={{ width: "1px", height: "13px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+            <span style={{ fontSize: "0.75rem" }}>🏆</span>
+            <span style={{ color: "#2ecc71", fontSize: isMobile ? "0.7rem" : "0.8rem", fontWeight: "bold" }}>
               ${totalWin.toFixed(2)}
             </span>
           </div>

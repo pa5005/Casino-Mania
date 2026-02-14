@@ -569,18 +569,18 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
       <div style={{
         position: "relative", zIndex: 10, height: "100%",
         display: "flex", flexDirection: "column",
-        padding: rm ? "6px 10px" : mob ? "10px 14px" : "16px 24px",
+        padding: rm ? "4px 6px" : mob ? "8px 10px" : "16px 24px",
       }}>
         <div style={{
           display: "flex", justifyContent: "space-between", alignItems: "center",
-          marginBottom: rm ? "6px" : "10px", flexShrink: 0, gap: "8px",
+          marginBottom: rm ? "4px" : "6px", flexShrink: 0, gap: "8px",
         }}>
           <button onClick={onBack} style={{
             background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)",
-            borderRadius: "10px", color: "#fff", padding: mob ? "10px 18px" : "8px 16px",
+            borderRadius: "10px", color: "#fff", padding: rm ? "6px 10px" : mob ? "8px 14px" : "8px 16px",
             fontSize: mob ? "1rem" : "0.875rem", cursor: "pointer",
             display: "flex", alignItems: "center", gap: "8px",
-            minHeight: "44px", minWidth: "44px", transition: "box-shadow 0.2s",
+            minHeight: rm ? "34px" : "44px", minWidth: "44px", transition: "box-shadow 0.2s",
           }}>
             <span style={{ fontSize: mob ? "1.375rem" : "1.125rem", lineHeight: 1 }}>&#8592;</span>
             <span style={{ fontWeight: 600 }}>Lobby</span>
@@ -601,26 +601,26 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
             <div style={{
               background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
               border: "1px solid rgba(255,215,0,0.4)", borderRadius: "20px",
-              padding: rm ? "4px 12px" : "6px 16px",
-              display: "flex", alignItems: "center", gap: "6px",
+              padding: rm ? "3px 9px" : "5px 12px",
+              display: "flex", alignItems: "center", gap: "5px",
               animation: balancePulse ? "kenoBalancePulse 0.6s ease-out" : "none",
               minHeight: "44px",
             }}>
-              <span style={{ fontSize: rm ? "0.8rem" : "0.95rem" }}>💰</span>
-              <span style={{ color: "#ffd700", fontSize: rm ? "0.8rem" : "0.95rem", fontWeight: "bold" }}>
+              <span style={{ fontSize: rm ? "0.65rem" : "0.8rem" }}>💰</span>
+              <span style={{ color: "#ffd700", fontSize: rm ? "0.65rem" : "0.8rem", fontWeight: "bold" }}>
                 ${balance.toFixed(2)}
               </span>
-              <span style={{ width: "1px", height: "16px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
-              <span style={{ fontSize: rm ? "0.8rem" : "0.95rem" }}>🏆</span>
-              <span style={{ color: "#2ecc71", fontSize: rm ? "0.8rem" : "0.95rem", fontWeight: "bold" }}>
+              <span style={{ width: "1px", height: "13px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+              <span style={{ fontSize: rm ? "0.65rem" : "0.8rem" }}>🏆</span>
+              <span style={{ color: "#2ecc71", fontSize: rm ? "0.65rem" : "0.8rem", fontWeight: "bold" }}>
                 ${totalWin.toFixed(2)}
               </span>
             </div>
 
             <button onClick={toggleMute} style={{
               background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)",
-              borderRadius: "10px", color: "#fff", padding: "8px", cursor: "pointer",
-              fontSize: "1.2rem", minHeight: "44px", minWidth: "44px",
+              borderRadius: "10px", color: "#fff", padding: rm ? "4px" : "8px", cursor: "pointer",
+              fontSize: rm ? "0.9rem" : "1.2rem", minHeight: rm ? "34px" : "44px", minWidth: rm ? "34px" : "44px",
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
               {isMuted ? "🔇" : "🔊"}
@@ -631,7 +631,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
         {history.length > 0 && (
           <div style={{
             display: "flex", gap: "6px", flexWrap: "nowrap", overflowX: "auto",
-            marginBottom: rm ? "4px" : "8px", flexShrink: 0,
+            marginBottom: rm ? "3px" : "6px", flexShrink: 0,
             scrollbarWidth: "none", WebkitOverflowScrolling: "touch", padding: "2px 0",
           }}>
             {history.slice(0, rm ? 8 : 12).map((h, i) => (
@@ -655,7 +655,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
         <div style={{
           flex: 1, display: "flex",
           flexDirection: mob ? "column-reverse" : "row",
-          gap: rm ? "8px" : mob ? "10px" : "16px",
+          gap: rm ? "6px" : mob ? "8px" : "16px",
           minHeight: 0,
         }}>
           <div style={{
@@ -673,12 +673,12 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
                   if (!isAuto) stopAuto();
                   playBetChange();
                 }} style={{
-                  flex: 1, padding: rm ? "8px" : "10px", border: "none", cursor: "pointer",
+                  flex: 1, padding: rm ? "6px" : "10px", border: "none", cursor: "pointer",
                   fontWeight: "bold", fontSize: rm ? "0.7rem" : "0.85rem",
                   background: (mode === "Manual" && !autoMode) || (mode === "Auto" && autoMode)
                     ? "linear-gradient(135deg, #8a2be2, #6a1b9a)" : "transparent",
                   color: (mode === "Manual" && !autoMode) || (mode === "Auto" && autoMode) ? "#fff" : "rgba(255,255,255,0.5)",
-                  transition: "all 0.3s ease", minHeight: "44px",
+                  transition: "all 0.3s ease", minHeight: rm ? "34px" : mob ? "38px" : "44px",
                 }}>
                   {mode}
                 </button>
@@ -706,7 +706,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
 
             <div style={{
               background: "rgba(15,10,35,0.85)", borderRadius: "10px",
-              border: "1px solid rgba(255,255,255,0.1)", padding: rm ? "8px" : "12px",
+              border: "1px solid rgba(255,255,255,0.1)", padding: rm ? "6px" : "8px",
             }}>
               <div style={{ fontSize: rm ? "0.65rem" : "0.75rem", color: "rgba(255,255,255,0.5)", marginBottom: "6px", fontWeight: 600 }}>
                 BET AMOUNT
@@ -716,7 +716,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
                   style={{
                     background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)",
                     borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: drawing ? "not-allowed" : "pointer",
-                    fontWeight: "bold", fontSize: "0.8rem", minHeight: "44px", minWidth: "44px",
+                    fontWeight: "bold", fontSize: "0.8rem", minHeight: rm ? "34px" : mob ? "38px" : "44px", minWidth: rm ? "34px" : mob ? "38px" : "44px",
                     opacity: drawing ? 0.5 : 1,
                   }}>
                   ½
@@ -731,7 +731,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
                   style={{
                     background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)",
                     borderRadius: "8px", color: "#fff", padding: "6px 10px", cursor: drawing ? "not-allowed" : "pointer",
-                    fontWeight: "bold", fontSize: "0.8rem", minHeight: "44px", minWidth: "44px",
+                    fontWeight: "bold", fontSize: "0.8rem", minHeight: rm ? "34px" : mob ? "38px" : "44px", minWidth: rm ? "34px" : mob ? "38px" : "44px",
                     opacity: drawing ? 0.5 : 1,
                   }}>
                   2×
@@ -741,7 +741,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
 
             <div style={{
               background: "rgba(15,10,35,0.85)", borderRadius: "10px",
-              border: "1px solid rgba(255,255,255,0.1)", padding: rm ? "8px" : "12px",
+              border: "1px solid rgba(255,255,255,0.1)", padding: rm ? "6px" : "8px",
             }}>
               <div style={{ fontSize: rm ? "0.65rem" : "0.75rem", color: "rgba(255,255,255,0.5)", marginBottom: "6px", fontWeight: 600 }}>
                 DIFFICULTY
@@ -770,7 +770,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
 
             <div style={{
               background: "rgba(15,10,35,0.85)", borderRadius: "10px",
-              border: "1px solid rgba(255,255,255,0.1)", padding: rm ? "8px" : "12px",
+              border: "1px solid rgba(255,255,255,0.1)", padding: rm ? "6px" : "8px",
             }}>
               <div style={{ fontSize: rm ? "0.65rem" : "0.75rem", color: "rgba(255,255,255,0.5)", marginBottom: "6px", fontWeight: 600 }}>
                 PICK COUNT: {pickCount}
@@ -785,7 +785,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
                     playBetChange();
                   }} disabled={drawing}
                     style={{
-                      width: rm ? "28px" : "32px", height: rm ? "28px" : "32px",
+                      width: rm ? "24px" : "32px", height: rm ? "24px" : "32px",
                       border: "none", borderRadius: "6px", cursor: drawing ? "not-allowed" : "pointer",
                       fontWeight: "bold", fontSize: rm ? "0.65rem" : "0.75rem",
                       background: pickCount === n ? "linear-gradient(135deg, #8a2be2, #6a1b9a)" : "rgba(255,255,255,0.06)",
@@ -802,21 +802,21 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
             <div style={{ display: "flex", gap: "6px" }}>
               <button onClick={randomPick} disabled={drawing}
                 style={{
-                  flex: 1, padding: "10px", border: "1px solid rgba(138,43,226,0.4)",
+                  flex: 1, padding: rm ? "6px" : "10px", border: "1px solid rgba(138,43,226,0.4)",
                   borderRadius: "8px", cursor: drawing ? "not-allowed" : "pointer",
                   fontWeight: "bold", fontSize: rm ? "0.7rem" : "0.8rem",
                   background: "rgba(138,43,226,0.2)", color: "#bb86fc",
-                  minHeight: "44px", opacity: drawing ? 0.5 : 1,
+                  minHeight: rm ? "34px" : mob ? "38px" : "44px", opacity: drawing ? 0.5 : 1,
                 }}>
                 🎲 Random
               </button>
               <button onClick={clearTable} disabled={drawing}
                 style={{
-                  flex: 1, padding: "10px", border: "1px solid rgba(255,255,255,0.15)",
+                  flex: 1, padding: rm ? "6px" : "10px", border: "1px solid rgba(255,255,255,0.15)",
                   borderRadius: "8px", cursor: drawing ? "not-allowed" : "pointer",
                   fontWeight: "bold", fontSize: rm ? "0.7rem" : "0.8rem",
                   background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.6)",
-                  minHeight: "44px", opacity: drawing ? 0.5 : 1,
+                  minHeight: rm ? "34px" : mob ? "38px" : "44px", opacity: drawing ? 0.5 : 1,
                 }}>
                 ✕ Clear
               </button>
@@ -825,7 +825,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
             <button onClick={handleBet}
               disabled={drawing && !autoMode}
               style={{
-                width: "100%", padding: rm ? "12px" : "14px",
+                width: "100%", padding: rm ? "8px" : "14px",
                 border: "none", borderRadius: "10px", cursor: (drawing && !autoMode) ? "not-allowed" : "pointer",
                 fontWeight: "900", fontSize: rm ? "0.9rem" : "1.1rem",
                 background: autoMode && autoRunning
@@ -833,7 +833,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
                   : (drawing && !autoMode)
                     ? "rgba(255,255,255,0.1)"
                     : "linear-gradient(135deg, #2ecc71, #27ae60)",
-                color: "#fff", minHeight: "48px",
+                color: "#fff", minHeight: rm ? "40px" : "48px",
                 boxShadow: (drawing && !autoMode) ? "none" : "0 4px 15px rgba(46,204,113,0.3)",
                 textTransform: "uppercase", letterSpacing: "1px",
                 opacity: (drawing && !autoMode) ? 0.5 : 1,
@@ -877,11 +877,11 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
               flex: 1, display: "grid",
               gridTemplateColumns: `repeat(${GRID_COLS}, 1fr)`,
               gridTemplateRows: `repeat(${GRID_ROWS}, 1fr)`,
-              gap: rm ? "4px" : mob ? "5px" : "6px",
-              padding: rm ? "6px" : mob ? "8px" : "12px",
+              gap: rm ? "3px" : mob ? "4px" : "6px",
+              padding: rm ? "4px" : mob ? "6px" : "12px",
               background: "rgba(15,10,35,0.6)", borderRadius: "12px",
               border: "1px solid rgba(255,255,255,0.08)",
-              minHeight: mob ? "200px" : "0",
+              minHeight: rm ? "180px" : mob ? "200px" : "0",
             }}>
               {Array.from({ length: TOTAL_NUMBERS }, (_, i) => {
                 const num = i + 1;
@@ -914,12 +914,12 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
                       background: bg, border: `1px solid ${borderColor}`,
                       borderRadius: rm ? "6px" : "8px",
                       color: textColor, fontWeight: "bold",
-                      fontSize: rm ? "0.7rem" : mob ? "0.8rem" : "0.9rem",
+                      fontSize: rm ? "0.6rem" : mob ? "0.7rem" : "0.9rem",
                       cursor: drawing || gameOver ? "default" : "pointer",
                       display: "flex", alignItems: "center", justifyContent: "center",
                       position: "relative", overflow: "hidden",
                       transition: "all 0.15s ease",
-                      minHeight: rm ? "28px" : "36px",
+                      minHeight: rm ? "24px" : mob ? "30px" : "36px",
                       animation: isAnimating ? "kenoNumberPop 0.3s ease-out" : (extraStyle.animation || "none"),
                       ...(!isAnimating ? {} : {}),
                     }}>
@@ -940,7 +940,7 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
             {actualPickCount > 0 && (
               <div style={{
                 display: "flex", gap: "4px", flexWrap: "wrap",
-                padding: rm ? "4px 6px" : "6px 10px",
+                padding: rm ? "3px 4px" : "6px 10px",
                 background: "rgba(15,10,35,0.7)", borderRadius: "8px",
                 border: "1px solid rgba(255,255,255,0.08)",
               }}>

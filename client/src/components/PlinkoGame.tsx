@@ -994,26 +994,26 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                 background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
                 border: "1px solid rgba(255,215,0,0.4)",
                 borderRadius: "20px",
-                padding: "6px 14px",
+                padding: "5px 11px",
                 display: "flex",
                 alignItems: "center",
-                gap: "6px",
+                gap: "5px",
                 animation: balancePulse ? "plinkoBalancePulse 0.6s ease-out" : "none",
               }}>
-                <span style={{ fontSize: "14px" }}>💰</span>
+                <span style={{ fontSize: "12px" }}>💰</span>
                 <span style={{
                   color: "#ffd700",
                   fontWeight: 700,
-                  fontSize: isRotatedMobile ? "12px" : "14px",
+                  fontSize: isRotatedMobile ? "10px" : "12px",
                 }}>
                   ${balance.toFixed(2)}
                 </span>
-                <span style={{ width: "1px", height: "16px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
-                <span style={{ fontSize: "14px" }}>🏆</span>
+                <span style={{ width: "1px", height: "13px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+                <span style={{ fontSize: "12px" }}>🏆</span>
                 <span style={{
                   color: "#2ecc71",
                   fontWeight: 700,
-                  fontSize: isRotatedMobile ? "12px" : "14px",
+                  fontSize: isRotatedMobile ? "10px" : "12px",
                 }}>
                   ${totalWin.toFixed(2)}
                 </span>

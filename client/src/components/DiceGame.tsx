@@ -475,26 +475,26 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
               background: "linear-gradient(135deg, rgba(15,8,40,0.92), rgba(25,12,55,0.92))",
               border: "1px solid rgba(255,215,0,0.4)",
               borderRadius: "20px",
-              padding: isRotatedMobile ? "4px 12px" : "6px 16px",
+              padding: isRotatedMobile ? "3px 9px" : "5px 12px",
               display: "flex",
               alignItems: "center",
-              gap: "6px",
+              gap: "5px",
               animation: balancePulse ? "diceBalancePulse 0.6s ease-out" : "none",
               minHeight: "44px",
             }}>
-              <span style={{ fontSize: isRotatedMobile ? "0.8rem" : "0.95rem" }}>💰</span>
+              <span style={{ fontSize: isRotatedMobile ? "0.65rem" : "0.8rem" }}>💰</span>
               <span style={{
                 color: "#ffd700",
-                fontSize: isRotatedMobile ? "0.8rem" : "0.95rem",
+                fontSize: isRotatedMobile ? "0.65rem" : "0.8rem",
                 fontWeight: "bold",
               }}>
                 ${balance.toFixed(2)}
               </span>
-              <span style={{ width: "1px", height: "16px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
-              <span style={{ fontSize: isRotatedMobile ? "0.8rem" : "0.95rem" }}>🏆</span>
+              <span style={{ width: "1px", height: "13px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+              <span style={{ fontSize: isRotatedMobile ? "0.65rem" : "0.8rem" }}>🏆</span>
               <span style={{
                 color: "#2ecc71",
-                fontSize: isRotatedMobile ? "0.8rem" : "0.95rem",
+                fontSize: isRotatedMobile ? "0.65rem" : "0.8rem",
                 fontWeight: "bold",
               }}>
                 ${totalWin.toFixed(2)}
