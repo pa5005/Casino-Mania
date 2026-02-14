@@ -202,7 +202,7 @@ function GameCardItem({ game, onPlay, index, playerCount }: { game: GameCard; on
   );
 }
 
-export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) => void }) {
+export default function Lobby({ onStartGame, onLogout }: { onStartGame: (gameId?: string) => void; onLogout?: () => void }) {
   const balance = useSlots(state => state.balance);
   const [activeCategory, setActiveCategory] = useState<CategoryType>("ALL");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -575,7 +575,9 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             <span style={{ fontSize: "12px" }}>🪙</span>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
               <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "7px", fontWeight: "bold", letterSpacing: "1px" }}>ENTRIES</span>
-              <span style={{ color: "#FFD700", fontSize: "12px", fontWeight: "bold" }}>1,000</span>
+              <span style={{ color: "#FFD700", fontSize: "12px", fontWeight: "bold" }}>
+                ${balance.toFixed(2)}
+              </span>
             </div>
           </div>
 
@@ -636,7 +638,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
               <span style={{ color: "rgba(255,255,255,0.4)", fontSize: "7px", fontWeight: "bold", letterSpacing: "1px" }}>TOTAL WIN</span>
               <span style={{ color: "#FFD700", fontSize: "12px", fontWeight: "bold", textShadow: "0 0 8px rgba(255,215,0,0.3)" }}>
-                ${balance.toFixed(2)}
+                $0.00
               </span>
             </div>
             <span style={{ fontSize: "12px" }}>💰</span>
@@ -677,9 +679,9 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
             }}>
               {musicMuted ? "🔇" : "🔊"}
             </button>
-            <button style={{
-              background: "rgba(255,255,255,0.05)",
-              border: "1px solid rgba(255,255,255,0.12)",
+            <button onClick={() => onLogout && onLogout()} style={{
+              background: "rgba(231,76,60,0.12)",
+              border: "1px solid rgba(231,76,60,0.25)",
               borderRadius: "50%",
               width: "28px",
               height: "28px",
@@ -692,7 +694,7 @@ export default function Lobby({ onStartGame }: { onStartGame: (gameId?: string) 
               padding: 0,
               transition: "all 0.3s ease",
             }}>
-              ⚙️
+              🚪
             </button>
           </div>
         </div>

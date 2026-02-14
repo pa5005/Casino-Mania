@@ -752,6 +752,12 @@ function App() {
               handleNavigate("game3d", gameId);
             }
           }}
+          onLogout={() => {
+            localStorage.removeItem("casino_account_number");
+            setCasinoAccount(null);
+            useSlots.getState().setBalance(0);
+            useSlots.getState().setAccountNumber("");
+          }}
         />
       )}
 
