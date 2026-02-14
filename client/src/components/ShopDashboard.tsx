@@ -670,6 +670,253 @@ function JackpotsPage({ token, onLogout }: { token: string; onLogout: () => void
   );
 }
 
+interface CashierItem {
+  id: number;
+  shopId: number;
+  login: string;
+  name: string | null;
+  allowedIp: string | null;
+  createdAt: string;
+}
+
+function CashiersPage({ token, onLogout, shopLogin }: { token: string; onLogout: () => void; shopLogin: string }) {
+  const [cashiersList, setCashiersList] = useState<CashierItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [editCashier, setEditCashier] = useState<CashierItem | null>(null);
+
+  const [formLogin, setFormLogin] = useState("");
+  const [formPassword, setFormPassword] = useState("");
+  const [formRepeat, setFormRepeat] = useState("");
+  const [formName, setFormName] = useState("");
+  const [formIp, setFormIp] = useState("");
+  const [formError, setFormError] = useState("");
+
+  const fetchCashiers = useCallback(async () => {
+    try {
+      const data = await shopFetch("/cashiers", token);
+      setCashiersList(data);
+    } catch (err: any) {
+      if (err?.message === "SESSION_EXPIRED") onLogout();
+    } finally {
+      setLoading(false);
+    }
+  }, [token, onLogout]);
+
+  useEffect(() => { fetchCashiers(); }, [fetchCashiers]);
+
+  const resetForm = () => {
+    setFormLogin(""); setFormPassword(""); setFormRepeat("");
+    setFormName(""); setFormIp(""); setFormError("");
+  };
+
+  const openCreate = () => {
+    resetForm();
+    setEditCashier(null);
+    setShowCreate(true);
+  };
+
+  const openEdit = (c: CashierItem) => {
+    setEditCashier(c);
+    setFormLogin(c.login);
+    setFormPassword(""); setFormRepeat("");
+    setFormName(c.name || "");
+    setFormIp(c.allowedIp || "");
+    setFormError("");
+    setShowCreate(true);
+  };
+
+  const handleSubmit = async () => {
+    setFormError("");
+    if (!editCashier) {
+      if (!formLogin.trim()) { setFormError("Login is required"); return; }
+      if (!formPassword) { setFormError("Password is required"); return; }
+      if (formPassword.length < 8) { setFormError("Min 8 characters & 1 uppercase"); return; }
+      if (!/[A-Z]/.test(formPassword)) { setFormError("Password must contain at least 1 uppercase letter"); return; }
+      if (formPassword !== formRepeat) { setFormError("Passwords do not match"); return; }
+      try {
+        await shopFetch("/cashiers", token, {
+          method: "POST",
+          body: JSON.stringify({
+            login: formLogin.trim(),
+            password: formPassword,
+            name: formName.trim(),
+            allowedIp: formIp.trim(),
+          }),
+        });
+        setShowCreate(false);
+        resetForm();
+        fetchCashiers();
+      } catch (err: any) {
+        if (err?.message === "SESSION_EXPIRED") onLogout();
+        else setFormError(err?.message || "Failed to create cashier");
+      }
+    } else {
+      if (formPassword) {
+        if (formPassword.length < 8) { setFormError("Min 8 characters & 1 uppercase"); return; }
+        if (!/[A-Z]/.test(formPassword)) { setFormError("Password must contain at least 1 uppercase letter"); return; }
+        if (formPassword !== formRepeat) { setFormError("Passwords do not match"); return; }
+      }
+      try {
+        await shopFetch(`/cashiers/${editCashier.id}`, token, {
+          method: "PUT",
+          body: JSON.stringify({
+            password: formPassword || undefined,
+            name: formName.trim(),
+            allowedIp: formIp.trim(),
+          }),
+        });
+        setShowCreate(false);
+        setEditCashier(null);
+        resetForm();
+        fetchCashiers();
+      } catch (err: any) {
+        if (err?.message === "SESSION_EXPIRED") onLogout();
+        else setFormError(err?.message || "Failed to update cashier");
+      }
+    }
+  };
+
+  const handleDelete = async (c: CashierItem) => {
+    if (!confirm(`Delete cashier "${c.login}"?`)) return;
+    try {
+      await shopFetch(`/cashiers/${c.id}`, token, { method: "DELETE" });
+      fetchCashiers();
+    } catch (err: any) {
+      if (err?.message === "SESSION_EXPIRED") onLogout();
+    }
+  };
+
+  const thStyle: React.CSSProperties = {
+    padding: "10px 14px", textAlign: "left", fontWeight: 600,
+    fontSize: "0.82rem", color: "#fff", background: "#3d6b3d",
+    borderBottom: "2px solid #2e5a2e",
+  };
+  const tdStyle: React.CSSProperties = {
+    padding: "10px 14px", fontSize: "0.82rem", color: "#333",
+    borderBottom: "1px solid #eee",
+  };
+  const inputStyle: React.CSSProperties = {
+    padding: "7px 10px", border: "1px solid #ccc", borderRadius: 4,
+    fontSize: "0.85rem", width: "100%", boxSizing: "border-box",
+  };
+  const labelStyle: React.CSSProperties = {
+    fontSize: "0.82rem", fontWeight: 600, color: "#555",
+    textAlign: "right", minWidth: 130, paddingRight: 8,
+  };
+  const btnBlue: React.CSSProperties = {
+    padding: "7px 18px", background: BLUE, color: "#fff",
+    border: "none", borderRadius: 4, cursor: "pointer", fontWeight: 600, fontSize: "0.82rem",
+  };
+  const btnGray: React.CSSProperties = {
+    padding: "7px 18px", background: "#e0e0e0", color: "#333",
+    border: "none", borderRadius: 4, cursor: "pointer", fontWeight: 600, fontSize: "0.82rem",
+  };
+
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+        <h2 style={{ margin: 0, color: "#333", fontSize: "1.1rem" }}>Cashiers Management</h2>
+        <button onClick={openCreate} style={btnBlue}>+ Create Cashier</button>
+      </div>
+
+      <div style={{ background: "#fff", borderRadius: 8, border: "1px solid #e0e0e0", overflow: "hidden" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={thStyle}>Login</th>
+              <th style={thStyle}>Name</th>
+              <th style={thStyle}>Allowed IP</th>
+              <th style={{ ...thStyle, textAlign: "center" }}>Manage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#999" }}>Loading...</td></tr>
+            ) : cashiersList.length === 0 ? (
+              <tr><td colSpan={4} style={{ ...tdStyle, textAlign: "center", color: "#999" }}>No cashiers found</td></tr>
+            ) : cashiersList.map(c => (
+              <tr key={c.id} style={{ background: "#fff" }} onMouseEnter={e => (e.currentTarget.style.background = "#f9f9f9")} onMouseLeave={e => (e.currentTarget.style.background = "#fff")}>
+                <td style={tdStyle}>{c.login}</td>
+                <td style={tdStyle}>{c.name || "—"}</td>
+                <td style={tdStyle}>{c.allowedIp || "—"}</td>
+                <td style={{ ...tdStyle, textAlign: "center" }}>
+                  <button onClick={() => openEdit(c)} style={{
+                    padding: "3px 10px", background: "#e3f2fd", color: BLUE,
+                    border: `1px solid ${BLUE}`, borderRadius: 4, cursor: "pointer",
+                    fontSize: "0.75rem", fontWeight: 600, marginRight: 6,
+                  }}>Edit</button>
+                  <button onClick={() => handleDelete(c)} style={{
+                    padding: "3px 10px", background: "#ffebee", color: RED,
+                    border: `1px solid ${RED}`, borderRadius: 4, cursor: "pointer",
+                    fontSize: "0.75rem", fontWeight: 600,
+                  }}>Delete</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showCreate && (
+        <Modal title={editCashier ? "Edit cashier" : "Create cashier"} onClose={() => { setShowCreate(false); setEditCashier(null); resetForm(); }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={labelStyle}>Login *</span>
+              {editCashier ? (
+                <span style={{ fontSize: "0.85rem", color: "#333", fontWeight: 600 }}>{editCashier.login}</span>
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", flex: 1, gap: 0 }}>
+                  <span style={{
+                    padding: "7px 8px", background: "#f5f5f5", border: "1px solid #ccc",
+                    borderRight: "none", borderRadius: "4px 0 0 4px", fontSize: "0.82rem",
+                    color: "#666", whiteSpace: "nowrap",
+                  }}>{shopLogin}_</span>
+                  <input value={formLogin} onChange={e => setFormLogin(e.target.value)}
+                    style={{ ...inputStyle, borderRadius: "0 4px 4px 0" }} placeholder="cashier_login" />
+                </div>
+              )}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={labelStyle}>
+                Password *
+                <div style={{ fontSize: "0.65rem", fontWeight: 400, color: "#999" }}>Min 8 characters & 1 uppercase</div>
+              </span>
+              <input type="password" value={formPassword} onChange={e => setFormPassword(e.target.value)}
+                style={{ ...inputStyle, flex: 1 }} />
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={labelStyle}>Repeat password *</span>
+              <input type="password" value={formRepeat} onChange={e => setFormRepeat(e.target.value)}
+                style={{ ...inputStyle, flex: 1 }} />
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={labelStyle}>Name</span>
+              <input value={formName} onChange={e => setFormName(e.target.value)}
+                style={{ ...inputStyle, flex: 1 }} />
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={labelStyle}>
+                Allowed IP
+                <div style={{ fontSize: "0.65rem", fontWeight: 400, color: "#999" }}>comma separated</div>
+              </span>
+              <input value={formIp} onChange={e => setFormIp(e.target.value)}
+                style={{ ...inputStyle, flex: 1 }} />
+            </div>
+            {formError && (
+              <div style={{ color: RED, fontSize: "0.8rem", fontWeight: 600, textAlign: "center" }}>{formError}</div>
+            )}
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 4 }}>
+              <button onClick={handleSubmit} style={btnBlue}>{editCashier ? "Save" : "Create"}</button>
+              <button onClick={() => { setShowCreate(false); setEditCashier(null); resetForm(); }} style={btnGray}>Cancel</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
 function ApiServicePage({ token }: { token: string }) {
   const [copied, setCopied] = useState<string | null>(null);
   const baseUrl = typeof window !== "undefined" ? window.location.origin : "";
@@ -1153,7 +1400,7 @@ export default function ShopDashboard({ token, onLogout }: { token: string; onLo
           {currentPage === "transactions" && <TransactionsPage token={token} onLogout={onLogout} />}
           {currentPage === "jackpots" && <JackpotsPage token={token} onLogout={onLogout} />}
           {currentPage === "accounts_history" && <PlaceholderPage title="Accounts History" />}
-          {currentPage === "cashiers" && <PlaceholderPage title="Cashiers Management" />}
+          {currentPage === "cashiers" && <CashiersPage token={token} onLogout={onLogout} shopLogin={shopInfo?.login || ""} />}
           {currentPage === "promotions" && <PlaceholderPage title="Promotions" />}
           {currentPage === "downloads" && <PlaceholderPage title="Download Materials" />}
           {currentPage === "api_service" && <ApiServicePage token={token} />}

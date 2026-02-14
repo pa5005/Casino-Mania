@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import { createHmac, randomBytes } from "crypto";
 import { db } from "./db";
-import { shops, shopAccounts, transactions, jackpotsHistory, spinsLogs } from "@shared/schema";
+import { shops, shopAccounts, transactions, jackpotsHistory, spinsLogs, cashiers } from "@shared/schema";
 import { eq, desc, sql, like, and, or, gte, lte } from "drizzle-orm";
 
 const router = Router();
@@ -391,6 +391,88 @@ router.get("/jackpots", requireShopAuth, async (req: Request, res: Response) => 
     .where(and(...conditions))
     .orderBy(desc(jackpotsHistory.createdAt));
   return res.json(result);
+});
+
+router.get("/cashiers", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const result = await db.select().from(cashiers).where(eq(cashiers.shopId, shopId)).orderBy(desc(cashiers.createdAt));
+  return res.json(result.map(c => ({ ...c, password: undefined })));
+});
+
+router.post("/cashiers", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const shopLogin = (req as any).shopLogin;
+  const { login, password, name, allowedIp } = req.body;
+  if (!login || !password) {
+    return res.status(400).json({ error: "Login and password are required" });
+  }
+  if (login.length > 50) {
+    return res.status(400).json({ error: "Login must be at most 50 characters" });
+  }
+  if (/\s/.test(login)) {
+    return res.status(400).json({ error: "Login cannot contain spaces" });
+  }
+  if (/_/.test(login)) {
+    return res.status(400).json({ error: "Login cannot contain underscores" });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters" });
+  }
+  if (!/[A-Z]/.test(password)) {
+    return res.status(400).json({ error: "Password must contain at least 1 uppercase letter" });
+  }
+  const fullLogin = `${shopLogin}_${login}`;
+  const existing = await db.select().from(cashiers).where(and(eq(cashiers.shopId, shopId), eq(cashiers.login, fullLogin)));
+  if (existing.length > 0) {
+    return res.status(400).json({ error: "Cashier with this login already exists" });
+  }
+  const hashedPassword = createHmac("sha256", TOKEN_SECRET).update(password).digest("hex");
+  const [created] = await db.insert(cashiers).values({
+    shopId,
+    login: fullLogin,
+    password: hashedPassword,
+    name: name || null,
+    allowedIp: allowedIp || null,
+  }).returning();
+  return res.json({ ...created, password: undefined });
+});
+
+router.put("/cashiers/:id", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const cashierId = parseInt(req.params.id as string);
+  const { password, name, allowedIp } = req.body;
+  const [existing] = await db.select().from(cashiers).where(and(eq(cashiers.id, cashierId), eq(cashiers.shopId, shopId)));
+  if (!existing) {
+    return res.status(404).json({ error: "Cashier not found" });
+  }
+  const updates: any = {};
+  if (name !== undefined) updates.name = name || null;
+  if (allowedIp !== undefined) updates.allowedIp = allowedIp || null;
+  if (password) {
+    if (password.length < 8) {
+      return res.status(400).json({ error: "Password must be at least 8 characters" });
+    }
+    if (!/[A-Z]/.test(password)) {
+      return res.status(400).json({ error: "Password must contain at least 1 uppercase letter" });
+    }
+    updates.password = createHmac("sha256", TOKEN_SECRET).update(password).digest("hex");
+  }
+  if (Object.keys(updates).length === 0) {
+    return res.json({ ...existing, password: undefined });
+  }
+  const [updated] = await db.update(cashiers).set(updates).where(eq(cashiers.id, cashierId)).returning();
+  return res.json({ ...updated, password: undefined });
+});
+
+router.delete("/cashiers/:id", requireShopAuth, async (req: Request, res: Response) => {
+  const shopId = (req as any).shopId;
+  const cashierId = parseInt(req.params.id as string);
+  const [existing] = await db.select().from(cashiers).where(and(eq(cashiers.id, cashierId), eq(cashiers.shopId, shopId)));
+  if (!existing) {
+    return res.status(404).json({ error: "Cashier not found" });
+  }
+  await db.delete(cashiers).where(eq(cashiers.id, cashierId));
+  return res.json({ ok: true });
 });
 
 export default router;

@@ -118,7 +118,7 @@ export const shopAccounts = pgTable("shop_accounts", {
 export const cashiers = pgTable("cashiers", {
   id: serial("id").primaryKey(),
   shopId: integer("shop_id").notNull(),
-  login: varchar("login", { length: 100 }).notNull(),
+  login: varchar("login", { length: 100 }).notNull().unique(),
   password: varchar("password", { length: 255 }).notNull(),
   name: varchar("name", { length: 200 }),
   allowedIp: text("allowed_ip"),
