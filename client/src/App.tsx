@@ -317,6 +317,90 @@ function GameLoadingScreen({ progress, gameName }: { progress: number; gameName:
   );
 }
 
+function RotatePhoneOverlay() {
+  const [isMobile] = useState(() => {
+    return window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+  });
+  const [isPortrait, setIsPortrait] = useState(() => window.innerHeight > window.innerWidth);
+
+  useEffect(() => {
+    const check = () => setIsPortrait(window.innerHeight > window.innerWidth);
+    window.addEventListener("resize", check);
+    window.addEventListener("orientationchange", () => setTimeout(check, 300));
+    return () => {
+      window.removeEventListener("resize", check);
+      window.removeEventListener("orientationchange", check);
+    };
+  }, []);
+
+  if (!isMobile || !isPortrait) return null;
+
+  return (
+    <div style={{
+      position: "fixed",
+      inset: 0,
+      zIndex: 99999,
+      background: "linear-gradient(135deg, #050510 0%, #0a0a2e 30%, #120828 60%, #050510 100%)",
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center",
+      fontFamily: "'Inter', sans-serif",
+      gap: "24px",
+    }}>
+      <div style={{
+        animation: "rotatePhoneAnim 2.5s ease-in-out infinite",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}>
+        <svg width="80" height="120" viewBox="0 0 80 120" fill="none">
+          <rect x="10" y="10" width="60" height="100" rx="10" stroke="white" strokeWidth="3" fill="none" opacity="0.9"/>
+          <rect x="30" y="100" width="20" height="3" rx="1.5" fill="white" opacity="0.5"/>
+          <circle cx="40" cy="16" r="2" fill="white" opacity="0.4"/>
+        </svg>
+        <svg width="40" height="40" viewBox="0 0 40 40" fill="none" style={{ marginLeft: "8px" }}>
+          <path d="M5 20C5 10 15 5 25 5" stroke="#FFD700" strokeWidth="3" fill="none" strokeLinecap="round"/>
+          <path d="M20 2L26 5L20 8" fill="#FFD700"/>
+          <path d="M35 20C35 30 25 35 15 35" stroke="#FFD700" strokeWidth="3" fill="none" strokeLinecap="round"/>
+          <path d="M20 38L14 35L20 32" fill="#FFD700"/>
+        </svg>
+      </div>
+
+      <div style={{
+        fontSize: "clamp(22px, 6vw, 32px)",
+        fontWeight: 900,
+        background: "linear-gradient(135deg, #FFD700, #FFA500)",
+        WebkitBackgroundClip: "text",
+        WebkitTextFillColor: "transparent",
+        textAlign: "center",
+        letterSpacing: "3px",
+        textShadow: "none",
+        filter: "drop-shadow(0 0 20px rgba(255,215,0,0.3))",
+      }}>
+        ROTATE YOUR PHONE
+      </div>
+
+      <div style={{
+        fontSize: "clamp(14px, 3.5vw, 18px)",
+        color: "rgba(255,255,255,0.7)",
+        textAlign: "center",
+        padding: "0 40px",
+        lineHeight: 1.5,
+      }}>
+        Please turn your device sideways for the best gaming experience
+      </div>
+
+      <style>{`
+        @keyframes rotatePhoneAnim {
+          0%, 100% { transform: rotate(0deg); }
+          30%, 70% { transform: rotate(-90deg); }
+        }
+      `}</style>
+    </div>
+  );
+}
+
 function MobileSwipeOverlay({ onBarHidden }: { onBarHidden?: (hidden: boolean) => void }) {
   const [isMobile] = useState(() => {
     return window.innerWidth < 1024 && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
@@ -679,7 +763,8 @@ function App() {
 
   return (
     <>
-    <MobileSwipeOverlay onBarHidden={(hidden) => setMobileBarHidden(hidden)} />
+    <RotatePhoneOverlay />
+    {!needsRotation && <MobileSwipeOverlay onBarHidden={(hidden) => setMobileBarHidden(hidden)} />}
     <div
       className={needsRotation ? "app-safe-rotated" : "app-safe-normal"}
       style={{
