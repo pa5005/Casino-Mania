@@ -41,6 +41,7 @@ interface ShockwaveState {
 
 export default function MinesGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
+  const totalWin = useSlots(s => s.totalWin);
   const bet = useSlots(s => s.bet);
   const increaseBet = useSlots(s => s.increaseBet);
   const decreaseBet = useSlots(s => s.decreaseBet);
@@ -872,6 +873,9 @@ export default function MinesGame({ onBack }: { onBack: () => void }) {
           }}>
             <span style={{ fontSize: compact ? "11px" : mob ? "14px" : "16px" }}>💰</span>
             <span style={{ color: "#ffd700", fontSize: bfs, fontWeight: 800, textShadow: "0 0 12px rgba(255,215,0,0.5)" }}>${balance.toFixed(2)}</span>
+            <span style={{ width: "1px", height: compact ? "14px" : "18px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+            <span style={{ fontSize: compact ? "11px" : mob ? "14px" : "16px" }}>🏆</span>
+            <span style={{ color: "#2ecc71", fontSize: bfs, fontWeight: 800, textShadow: "0 0 12px rgba(46,204,113,0.5)" }}>${totalWin.toFixed(2)}</span>
           </div>
           {renderSoundToggle(compact ? "26px" : mob ? "34px" : "36px")}
         </div>

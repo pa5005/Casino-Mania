@@ -86,6 +86,7 @@ const AUTO_SPEEDS: Record<AutoSpeed, number> = { normal: 1000, fast: 500, turbo:
 
 export default function PlinkoGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
+  const totalWin = useSlots(s => s.totalWin);
   const isMuted = useAudio(s => s.isMuted);
   const { playHit, playSuccess, playImpact, playWin, playBigWin, playCoinExplosion, playBetChange, playPegTick } = useAudio();
   const playWhooshVariant = useAudio(s => s.playWhooshVariant);
@@ -1006,6 +1007,15 @@ export default function PlinkoGame({ onBack }: { onBack: () => void }) {
                   fontSize: isRotatedMobile ? "12px" : "14px",
                 }}>
                   ${balance.toFixed(2)}
+                </span>
+                <span style={{ width: "1px", height: "16px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+                <span style={{ fontSize: "14px" }}>🏆</span>
+                <span style={{
+                  color: "#2ecc71",
+                  fontWeight: 700,
+                  fontSize: isRotatedMobile ? "12px" : "14px",
+                }}>
+                  ${totalWin.toFixed(2)}
                 </span>
               </div>
             </div>

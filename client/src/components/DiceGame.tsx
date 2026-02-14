@@ -45,6 +45,7 @@ interface Particle {
 
 export default function DiceGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
+  const totalWin = useSlots(s => s.totalWin);
   const {
     playHit, playSuccess, playWin, playBigWin,
     playImpact, playWhoosh, playBetChange,
@@ -488,6 +489,15 @@ export default function DiceGame({ onBack }: { onBack: () => void }) {
                 fontWeight: "bold",
               }}>
                 ${balance.toFixed(2)}
+              </span>
+              <span style={{ width: "1px", height: "16px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+              <span style={{ fontSize: isRotatedMobile ? "0.8rem" : "0.95rem" }}>🏆</span>
+              <span style={{
+                color: "#2ecc71",
+                fontSize: isRotatedMobile ? "0.8rem" : "0.95rem",
+                fontWeight: "bold",
+              }}>
+                ${totalWin.toFixed(2)}
               </span>
             </div>
 

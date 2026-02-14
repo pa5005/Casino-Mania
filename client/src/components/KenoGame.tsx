@@ -77,6 +77,7 @@ type CellState = "default" | "selected" | "hit" | "miss" | "drawn";
 
 export default function KenoGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
+  const totalWin = useSlots(s => s.totalWin);
   const bet = useSlots(s => s.bet);
   const increaseBet = useSlots(s => s.increaseBet);
   const decreaseBet = useSlots(s => s.decreaseBet);
@@ -608,6 +609,11 @@ export default function KenoGame({ onBack }: { onBack: () => void }) {
               <span style={{ fontSize: rm ? "0.8rem" : "0.95rem" }}>💰</span>
               <span style={{ color: "#ffd700", fontSize: rm ? "0.8rem" : "0.95rem", fontWeight: "bold" }}>
                 ${balance.toFixed(2)}
+              </span>
+              <span style={{ width: "1px", height: "16px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+              <span style={{ fontSize: rm ? "0.8rem" : "0.95rem" }}>🏆</span>
+              <span style={{ color: "#2ecc71", fontSize: rm ? "0.8rem" : "0.95rem", fontWeight: "bold" }}>
+                ${totalWin.toFixed(2)}
               </span>
             </div>
 

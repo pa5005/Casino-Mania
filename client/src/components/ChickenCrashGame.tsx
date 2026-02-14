@@ -36,6 +36,7 @@ interface WinToast {
 
 export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
+  const totalWin = useSlots(s => s.totalWin);
   const bet = useSlots(s => s.bet);
   const increaseBet = useSlots(s => s.increaseBet);
   const decreaseBet = useSlots(s => s.decreaseBet);
@@ -771,6 +772,11 @@ export default function ChickenCrashGame({ onBack }: { onBack: () => void }) {
             <span style={{ fontSize: "0.9rem" }}>💰</span>
             <span style={{ color: "#ffd700", fontSize: isMobile ? "0.85rem" : "0.95rem", fontWeight: "bold" }}>
               ${balance.toFixed(2)}
+            </span>
+            <span style={{ width: "1px", height: "16px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+            <span style={{ fontSize: "0.9rem" }}>🏆</span>
+            <span style={{ color: "#2ecc71", fontSize: isMobile ? "0.85rem" : "0.95rem", fontWeight: "bold" }}>
+              ${totalWin.toFixed(2)}
             </span>
           </div>
         </div>

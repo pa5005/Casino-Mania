@@ -50,6 +50,7 @@ function arcPath(startDeg: number, endDeg: number, outerR: number, innerR: numbe
 
 export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
   const balance = useSlots(s => s.balance);
+  const totalWin = useSlots(s => s.totalWin);
   const bet = useSlots(s => s.bet);
   const increaseBet = useSlots(s => s.increaseBet);
   const decreaseBet = useSlots(s => s.decreaseBet);
@@ -578,6 +579,11 @@ export default function ColorRushReactor({ onBack }: { onBack: () => void }) {
               <span style={{ fontSize: isRotatedMobile ? "0.75rem" : "0.9rem" }}>💰</span>
               <span style={{ color: "#ffd700", fontSize: isRotatedMobile ? "0.75rem" : "0.9rem", fontWeight: "bold" }}>
                 ${balance.toFixed(2)}
+              </span>
+              <span style={{ width: "1px", height: "14px", background: "rgba(255,255,255,0.2)", margin: "0 2px" }}></span>
+              <span style={{ fontSize: isRotatedMobile ? "0.75rem" : "0.9rem" }}>🏆</span>
+              <span style={{ color: "#2ecc71", fontSize: isRotatedMobile ? "0.75rem" : "0.9rem", fontWeight: "bold" }}>
+                ${totalWin.toFixed(2)}
               </span>
             </div>
             <button onClick={toggleMute} style={{
